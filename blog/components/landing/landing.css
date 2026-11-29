@@ -80,7 +80,8 @@
   .poster-wall { position: relative; padding-block: 2px clamp(26px, 3vw, 43px); }
   .poster-stage { position: relative; overflow: clip; direction: ltr; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
   .poster-stage::before { content: ""; position: absolute; pointer-events: none; width: min(1360px,116%); height: 88%; left: 50%; bottom: 4%; transform: translateX(-50%); border-bottom: 1px solid var(--arc); border-radius: 50%; }
-  .fan-track { position: relative; inline-size: min(100%, 1220px); margin-inline: auto; block-size: clamp(237px, 25vw, 311px); container-type: inline-size; transform: translateX(var(--drag-shift, 0px)); }
+  /* Keep the poster layers together when phone or reduced-motion styles disable the transform. */
+  .fan-track { position: relative; inline-size: min(100%, 1220px); margin-inline: auto; block-size: clamp(237px, 25vw, 311px); container-type: inline-size; isolation: isolate; transform: translateX(var(--drag-shift, 0px)); }
   .topic-poster { padding: 0; border: 0; background: none; --step: 18.65cqi; --offset: 0px; --rise: 2px; --angle: -2deg; --scale: 1; --layer: 5;
     display: block; position: absolute; z-index: var(--layer); left: 50%; top: 26px; direction: rtl;
     width: clamp(168px, 23.1cqi, 275px); color: var(--paper-ink); border-radius: 5px;

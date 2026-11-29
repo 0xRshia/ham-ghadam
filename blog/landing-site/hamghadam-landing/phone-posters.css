@@ -13,24 +13,33 @@
   }
   .poster-wall .fan-track::-webkit-scrollbar { display: none; }
   .poster-wall .topic-poster {
+    --phone-slot: 0;
     flex: 0 0 calc(100% / 3);
     min-inline-size: 0;
+    order: var(--phone-slot);
     position: relative;
     inset: auto;
     scroll-snap-align: center;
+    scroll-snap-stop: always;
     transform: none;
+    pointer-events: none;
   }
-  .poster-wall [data-slot="-2"] { order: -2; }
-  .poster-wall [data-slot="-1"] { order: -1; }
-  .poster-wall [data-slot="1"] { order: 1; }
-  .poster-wall [data-slot="2"] { order: 2; }
-  /* Keep the snap targets evenly spaced while the wider printed cards overlap. */
+  .poster-wall [data-slot="-2"] { --phone-slot: -2; }
+  .poster-wall [data-slot="-1"] { --phone-slot: -1; }
+  .poster-wall [data-slot="1"] { --phone-slot: 1; }
+  .poster-wall [data-slot="2"] { --phone-slot: 2; }
   .poster-wall .poster-paper {
-    margin-inline: -22%;
+    --position: clamp(-2, calc(var(--phone-slot) - var(--poster-scroll, 0)), 2);
+    --distance: max(var(--position), calc(-1 * var(--position)));
+    margin-inline: -4%;
     padding: clamp(4px, 1.2vw, 7px) clamp(4px, 1.2vw, 7px) 0;
     transform-origin: center 77%;
-    transform: translateY(var(--rise)) rotate(var(--angle)) scale(var(--scale));
+    transform:
+      translate(calc(var(--position) * clamp(5px, 1.65vw, 11px)), calc(2px + var(--distance) * 16px))
+      rotate(calc(var(--position) * 7deg - max(0, 1 - var(--distance)) * 2deg))
+      scale(calc(1 - var(--distance) * .19));
     animation: none;
+    pointer-events: auto;
   }
   .poster-wall .print-title {
     padding: 5px 0 8px;
