@@ -7,7 +7,7 @@ export async function verifyLandingSwipe(browser, origin) {
     viewport: { width: 390, height: 900 },
     isMobile: true,
     hasTouch: true,
-    reducedMotion: 'reduce',
+    reducedMotion: 'no-preference',
   });
   try {
     await page.goto(origin);
@@ -32,7 +32,7 @@ export async function verifyLandingSwipe(browser, origin) {
         const rail = document.querySelector('.fan-track');
         const card = rail.querySelector('[data-slot="0"]').getBoundingClientRect();
         const bounds = rail.getBoundingClientRect();
-        return rail.scrollWidth > rail.clientWidth && Math.abs(card.x + card.width / 2 - bounds.x - bounds.width / 2) < 2;
+        return Math.abs(card.x + card.width / 2 - bounds.x - bounds.width / 2) < 2;
       });
       assert.ok(await track.evaluate(rail => {
         const paper = slot => rail.querySelector(`[data-slot="${slot}"] .poster-paper`).getBoundingClientRect();
@@ -45,7 +45,7 @@ export async function verifyLandingSwipe(browser, origin) {
     const session = await page.context().newCDPSession(page);
     const names = ['هنر و تجربه', 'موسیقی', 'کتاب و گفت‌وگو', 'بازی و دورهمی', 'قهوه و کافه'];
     for (const direction of [1, -1]) {
-      for (let step = 1; step <= names.length; step++) {
+      for (let step = 1; step <= names.length + 1; step++) {
         const bounds = await activePoster.boundingBox();
         const startX = Math.round(bounds.x + bounds.width / 2);
         const y = Math.round(bounds.y + bounds.height / 2);
@@ -54,18 +54,32 @@ export async function verifyLandingSwipe(browser, origin) {
           await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + direction * offset, y }] });
         }
         await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await activePoster.filter({ hasText: names[(names.length + direction * step) % names.length] }).waitFor();
+        const expected = (direction * step + 2 * names.length) % names.length;
+        await activePoster.filter({ hasText: names[expected] }).waitFor();
         assert.equal((await readableNames()).length, 3);
       }
+      await page.getByRole('button', {name:direction > 0 ? 'پوستر قبلی' : 'پوستر بعدی'}).click();
+      await activePoster.filter({ hasText: names[0] }).waitFor();
     }
-    await page.getByRole('button', {name:'پوستر بعدی'}).click();
-    await activePoster.filter({ hasText: 'موسیقی' }).waitFor();
-    assert.match(await page.locator('.poster-go').innerText(), /موسیقی/);
+    const nextButton = page.getByRole('button', {name:'پوستر بعدی'});
+    await nextButton.evaluate(button => { button.click(); button.click(); });
+    await page.waitForFunction(() => {
+      const target = [...document.querySelectorAll('.topic-poster')][2];
+      const offset = Number(target.style.getPropertyValue('--phone-position'));
+      return offset > -2 && offset < -0.25;
+    });
+    await activePoster.filter({ hasText: names[2] }).waitFor();
+    assert.match(await page.locator('.poster-go').innerText(), /کتاب/);
     await activePoster.press('End');
     await activePoster.filter({ hasText: 'قهوه و کافه' }).waitFor();
     await track.locator('[data-slot="-1"] .poster-paper').click();
     await activePoster.filter({ hasText: 'هنر و تجربه' }).waitFor();
     assert.equal((await readableNames()).length, 3);
+
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await nextButton.evaluate(button => button.click());
+    await activePoster.filter({ hasText: names[1] }).waitFor();
+    assert.equal(await activePoster.locator('.print-title').textContent(), names[1]);
 
     for (const width of [390, 900]) {
       await page.setViewportSize({width, height:900});

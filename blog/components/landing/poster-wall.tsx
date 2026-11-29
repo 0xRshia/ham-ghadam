@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Icon } from "@/components/icon";
 import { topics, type Topic } from "@/lib/landing-content";
-import { centerPhonePosters, isPhonePosterLayout, watchPhonePosters } from "@/landing-site/hamghadam-landing/phone-posters.js";
+import { isPhonePosterLayout, mountPhonePosters } from "@/landing-site/hamghadam-landing/phone-posters.js";
 
 type Gesture = { id: number; x: number; y: number; dragging: boolean };
 
@@ -27,19 +27,23 @@ export function PosterWall({ initialTopic, onExplore }: {
   });
   const links = useRef<(HTMLAnchorElement | null)[]>([]);
   const track = useRef<HTMLDivElement>(null);
+  const phonePosters = useRef<ReturnType<typeof mountPhonePosters>>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const selected = topics[active];
 
   useLayoutEffect(() => {
     if (!track.current) return;
-    return watchPhonePosters(track.current, direction => {
-      setSelection(({ active }) => ({ active: wrapIndex(active + direction), previous: active }));
+    const controller = mountPhonePosters(track.current, (index, focus) => {
+      setSelection(({ active }) => ({ active: index, previous: active }));
+      if (focus) links.current[index]?.focus({ preventScroll: true });
     });
+    phonePosters.current = controller;
+    return () => {
+      controller.dispose();
+      phonePosters.current = null;
+    };
   }, []);
-  useLayoutEffect(() => {
-    if (track.current) centerPhonePosters(track.current);
-  }, [active]);
 
   function select(index: number, focus = false) {
     const next = wrapIndex(index);
@@ -47,11 +51,17 @@ export function PosterWall({ initialTopic, onExplore }: {
     if (focus) links.current[next]?.focus({ preventScroll: true });
   }
 
-  function onPosterKey(event: KeyboardEvent<HTMLAnchorElement>, index: number) {
-    const destination = { ArrowLeft: index + 1, ArrowRight: index - 1, Home: 0, End: topics.length - 1 };
+  function step(direction: number, focus = false) {
+    if (!phonePosters.current?.step(direction, focus)) select(active + direction, focus);
+  }
+
+  function onPosterKey(event: KeyboardEvent<HTMLAnchorElement>) {
+    const destination = { ArrowLeft: 1, ArrowRight: -1, Home: 0, End: topics.length - 1 };
     if (!Object.hasOwn(destination, event.key)) return;
     event.preventDefault();
-    select(destination[event.key as keyof typeof destination], true);
+    const index = destination[event.key as keyof typeof destination];
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") step(index, true);
+    else if (!phonePosters.current?.select(index, true)) select(index, true);
   }
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
@@ -125,8 +135,12 @@ export function PosterWall({ initialTopic, onExplore }: {
             className={crossing ? "topic-poster wrap-slot" : "topic-poster"} data-slot={slot}
             href={topicHref(topic.id)} draggable={false} aria-current={index === active ? "true" : undefined}
             tabIndex={index === active ? 0 : -1}
-            onClick={event => { if (plainClick(event)) { event.preventDefault(); select(index); } }}
-            onKeyDown={event => onPosterKey(event, index)}>
+            onClick={event => {
+              if (!plainClick(event)) return;
+              event.preventDefault();
+              if (!phonePosters.current?.select(index)) select(index);
+            }}
+            onKeyDown={onPosterKey}>
             <span className="poster-paper">
               <span className="print-art"><img src={`/landing/topic-${topic.id}.webp`} width={960} height={384}
                 alt="" draggable={false} fetchPriority={index === 0 ? "high" : "auto"} /></span>
@@ -137,14 +151,14 @@ export function PosterWall({ initialTopic, onExplore }: {
       </div>
     </div>
     <div className="poster-controls wrap">
-      <button type="button" className="flip flip-prev" aria-label="پوستر قبلی" onClick={() => select(active - 1)}>
+      <button type="button" className="flip flip-prev" aria-label="پوستر قبلی" onClick={() => step(-1)}>
         <Icon name="arrow-left" className="ico" />
       </button>
       <a className="landing-button primary poster-go" href={topicHref(selected.id)}
         onClick={event => { if (plainClick(event)) { event.preventDefault(); onExplore(selected.id); } }}>
         {selected.action}<Icon name="arrow-left" className="ico" />
       </a>
-      <button type="button" className="flip" aria-label="پوستر بعدی" onClick={() => select(active + 1)}>
+      <button type="button" className="flip" aria-label="پوستر بعدی" onClick={() => step(1)}>
         <Icon name="arrow-left" className="ico" />
       </button>
     </div>
