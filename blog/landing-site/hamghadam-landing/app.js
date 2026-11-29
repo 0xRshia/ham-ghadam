@@ -1,4 +1,4 @@
-import { centerPhonePosters, isPhonePosterLayout, watchPhonePosters } from "./phone-posters.js";
+import { isPhonePosterLayout, mountPhonePosters } from "./phone-posters.js";
 
 const appOrigin = "https://web.hmghadam.app";
 const events = [
@@ -250,11 +250,16 @@ function showPoster(index, focus = false, announce = false) {
   destination.querySelector("span").textContent = active.dataset.action;
   selection.setAttribute("aria-labelledby", active.id);
   if (focus) active.focus({preventScroll: true});
-  centerPhonePosters(track);
   if (announce) {
     announcement.textContent = topicNames.get(active.dataset.topicKey) + "، پوستر "
       + (currentPoster + 1).toLocaleString("fa-IR") + " از " + posters.length.toLocaleString("fa-IR");
   }
+}
+
+const phonePosters = mountPhonePosters(track, (index, focus) => showPoster(index, focus, true));
+
+function stepPoster(direction, focus = false) {
+  if (!phonePosters.step(direction, focus)) showPoster(currentPoster + direction, focus, true);
 }
 
 track.setAttribute("role", "tablist");
@@ -266,19 +271,23 @@ posters.forEach((poster, index) => {
   poster.addEventListener("click", event => {
     if (!plainClick(event)) return;
     event.preventDefault();
-    showPoster(index);
+    if (!phonePosters.select(index)) showPoster(index);
   });
   poster.addEventListener("keydown", event => {
     const target = rtlTabDestination(event.key, index, posters.length);
     if (target !== undefined || event.key === " ") {
       event.preventDefault();
-      showPoster(target ?? index, true);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        stepPoster(event.key === "ArrowLeft" ? 1 : -1, true);
+      } else if (!phonePosters.select(target ?? index, true)) {
+        showPoster(target ?? index, true);
+      }
     }
   });
 });
 previous.hidden = next.hidden = false;
-previous.addEventListener("click", () => showPoster(currentPoster - 1, false, true));
-next.addEventListener("click", () => showPoster(currentPoster + 1, false, true));
+previous.addEventListener("click", () => stepPoster(-1));
+next.addEventListener("click", () => stepPoster(1));
 
 destination.addEventListener("click", event => {
   if (!plainClick(event)) return;
@@ -293,9 +302,9 @@ destination.addEventListener("click", event => {
 function previewAddressTopic() {
   const index = posters.findIndex(poster => poster.dataset.topicKey === activeTopic);
   showPoster(index >= 0 ? index : 0);
+  phonePosters.reset();
 }
 previewAddressTopic();
-watchPhonePosters(track, direction => showPoster(currentPoster + direction, false, true));
 wall.classList.add("wall-ready");
 
 let gesture = null;
