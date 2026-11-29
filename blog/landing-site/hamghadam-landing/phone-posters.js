@@ -4,41 +4,48 @@ export function isPhonePosterLayout() {
 }
 
 /** @param {HTMLElement} track */
-function selectionOffset(track) {
+function scrollPosition(track) {
   const selected = track.querySelector('[data-slot="0"]');
   const card = selected.getBoundingClientRect();
   const rail = track.getBoundingClientRect();
-  return card.left + card.width / 2 - rail.left - rail.width / 2;
+  return (rail.left + rail.width / 2 - card.left - card.width / 2) / card.width;
 }
 
 /** @param {HTMLElement} track */
 export function centerPhonePosters(track) {
-  if (isPhonePosterLayout()) track.scrollLeft += selectionOffset(track);
+  if (!isPhonePosterLayout()) return;
+  track.style.removeProperty("--poster-scroll");
+  track.scrollLeft -= scrollPosition(track) * track.clientWidth / 3;
 }
 
-/** @param {HTMLElement} track @param {(direction: number) => void} turn */
+/** @param {HTMLElement} track @param {(steps: number) => void} turn */
 export function watchPhonePosters(track, turn) {
   function settle() {
     if (!isPhonePosterLayout()) return;
-    const offset = selectionOffset(track);
-    if (Math.abs(offset) > track.clientWidth / 6) turn(offset > 0 ? 1 : -1);
+    const steps = Math.round(scrollPosition(track));
+    if (steps) turn(-steps);
   }
 
-  let timer;
-  function afterScroll() {
-    clearTimeout(timer);
-    timer = setTimeout(settle, 150);
-  }
   const nativeEnd = "onscrollend" in track;
-  const event = nativeEnd ? "scrollend" : "scroll";
-  const listener = nativeEnd ? settle : afterScroll;
-  track.addEventListener(event, listener);
+  let timer;
+  function scroll() {
+    if (!isPhonePosterLayout()) return;
+    // Follow the swipe along the curve so the arriving card is already raised at the snap point.
+    track.style.setProperty("--poster-scroll", String(scrollPosition(track)));
+    if (!nativeEnd) {
+      clearTimeout(timer);
+      timer = setTimeout(settle, 150);
+    }
+  }
+  track.addEventListener("scroll", scroll, { passive: true });
+  if (nativeEnd) track.addEventListener("scrollend", settle);
   const observer = new ResizeObserver(() => centerPhonePosters(track));
   observer.observe(track);
   centerPhonePosters(track);
   return () => {
     clearTimeout(timer);
-    track.removeEventListener(event, listener);
+    track.removeEventListener("scroll", scroll);
+    track.removeEventListener("scrollend", settle);
     observer.disconnect();
   };
 }

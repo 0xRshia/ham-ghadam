@@ -37,28 +37,33 @@ export async function verifyLandingSwipe(browser, origin) {
       assert.ok(await track.evaluate(rail => {
         const paper = slot => rail.querySelector(`[data-slot="${slot}"] .poster-paper`).getBoundingClientRect();
         const [left, front, right] = [-1, 0, 1].map(paper);
-        return left.right > front.left && front.right > right.left && front.top < Math.min(left.top, right.top);
-      }), 'the raised center poster overlaps both neighboring posters');
+        return left.right < front.left && front.right < right.left && front.top < Math.min(left.top, right.top);
+      }), 'the raised center poster has a visible gap on both sides');
       assert.deepEqual(await readableNames(), ['هنر و تجربه', 'موسیقی', 'قهوه و کافه']);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
-    const bounds = await activePoster.boundingBox();
-    const startX = Math.round(bounds.x + bounds.width / 3);
-    const y = Math.round(bounds.y + bounds.height / 2);
     const session = await page.context().newCDPSession(page);
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] });
-    for (const offset of [15, 30, 45, 60, 75, 90]) {
-      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + offset, y }] });
+    const names = ['هنر و تجربه', 'موسیقی', 'کتاب و گفت‌وگو', 'بازی و دورهمی', 'قهوه و کافه'];
+    for (const direction of [1, -1]) {
+      for (let step = 1; step <= names.length; step++) {
+        const bounds = await activePoster.boundingBox();
+        const startX = Math.round(bounds.x + bounds.width / 2);
+        const y = Math.round(bounds.y + bounds.height / 2);
+        await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] });
+        for (const offset of [15, 30, 45, 60, 75, 90]) {
+          await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + direction * offset, y }] });
+        }
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await activePoster.filter({ hasText: names[(names.length + direction * step) % names.length] }).waitFor();
+        assert.equal((await readableNames()).length, 3);
+      }
     }
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await activePoster.filter({ hasText: 'موسیقی' }).waitFor();
-    assert.equal((await readableNames()).length, 3);
-    assert.match(await page.locator('.poster-go').innerText(), /موسیقی/);
     await page.getByRole('button', {name:'پوستر بعدی'}).click();
-    await activePoster.filter({ hasText: 'کتاب و گفت‌وگو' }).waitFor();
+    await activePoster.filter({ hasText: 'موسیقی' }).waitFor();
+    assert.match(await page.locator('.poster-go').innerText(), /موسیقی/);
     await activePoster.press('End');
     await activePoster.filter({ hasText: 'قهوه و کافه' }).waitFor();
-    await track.locator('[data-slot="-1"]').click();
+    await track.locator('[data-slot="-1"] .poster-paper').click();
     await activePoster.filter({ hasText: 'هنر و تجربه' }).waitFor();
     assert.equal((await readableNames()).length, 3);
 
