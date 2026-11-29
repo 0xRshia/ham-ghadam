@@ -9,8 +9,6 @@
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    /* Keep poster layers below the sticky header when the track is no longer transformed. */
-    isolation: isolate;
     transform: none;
   }
   .poster-wall .fan-track::-webkit-scrollbar { display: none; }
