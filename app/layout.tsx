@@ -11,7 +11,7 @@ import { squirrelRewardReceivePath, squirrelRewardStorageKey } from "@/lib/squir
 
 // Keep the external SDK out of documents that can have a pending reward token.
 const notificationSdk = `
-  if (window.location.hostname !== "game.hmghadam.com" &&
+  if (window.location.hostname !== "game.hmghadam.app" &&
       window.location.pathname.replace(/\\/$/, "") !== ${JSON.stringify(squirrelRewardReceivePath)}) {
     let rewardPending = false;
     try { rewardPending = !!window.sessionStorage.getItem(${JSON.stringify(squirrelRewardStorageKey)}); } catch {}

@@ -14,6 +14,6 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default async function SquirrelGamePage() {
   const host = (await headers()).get("host")?.toLowerCase();
-  const homeHref = host === "game.hmghadam.com" ? squirrelAccountOrigin + "/" : "/";
+  const homeHref = host === "game.hmghadam.app" ? squirrelAccountOrigin + "/" : "/";
   return <ArGame homeHref={homeHref} />;
 }

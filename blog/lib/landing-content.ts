@@ -1,4 +1,4 @@
-export const eventApp = "https://app.hmghadam.com";
+export const eventApp = "https://app.hmghadam.app";
 export const eventCalendar = `${eventApp}/events?view=all`;
 export const eventMap = `${eventApp}/map`;
 export const instagram = "https://www.instagram.com/hmghadam.app/";

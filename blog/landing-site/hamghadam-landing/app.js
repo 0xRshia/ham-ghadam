@@ -1,6 +1,6 @@
 import { centerPhonePosters, isPhonePosterLayout, watchPhonePosters } from "./phone-posters.js";
 
-const appOrigin = "https://app.hmghadam.com";
+const appOrigin = "https://app.hmghadam.app";
 const events = [
   {
     title: "زیر نیم کاسه (نمایشگاه)", id: "9d11bd86-2f20-466d-81e2-49c90cbb8d07", poster: "delgosha",

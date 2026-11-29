@@ -2,7 +2,7 @@
 
 هم‌قدم اکنون برنامهٔ فارسی و راست‌به‌چپ کشف و اطلاع‌رسانی رویداد است. خرید فقط برای رویدادهای قیمت‌دار فعال است؛ [حالت اطلاع‌رسانی](discovery-mode.md) رفتار فعال نسخهٔ فعلی را مشخص می‌کند. این راهنما رفتار کد موجود در همین مخزن را توضیح می‌دهد؛ منبع قراردادهای اجرایی `app/api/`، مدل داده `db/schema.ts` و مهاجرت‌های `drizzle/` است.
 
-نسخهٔ مستندات API پس از استقرار این کد در [app.hmghadam.com/docs](https://app.hmghadam.com/docs) و قرارداد قابل دریافت در [app.hmghadam.com/docs/openapi.json](https://app.hmghadam.com/docs/openapi.json) قرار می‌گیرد. در توسعه نیز همین مسیرها روی مبدأ محلی کار می‌کنند. این پوشه به‌طور کامل روی وب منتشر نمی‌شود؛ فقط صفحهٔ Swagger و فایل OpenAPI مسیر HTTP دارند.
+نسخهٔ مستندات API پس از استقرار این کد در [app.hmghadam.app/docs](https://app.hmghadam.app/docs) و قرارداد قابل دریافت در [app.hmghadam.app/docs/openapi.json](https://app.hmghadam.app/docs/openapi.json) قرار می‌گیرد. در توسعه نیز همین مسیرها روی مبدأ محلی کار می‌کنند. این پوشه به‌طور کامل روی وب منتشر نمی‌شود؛ فقط صفحهٔ Swagger و فایل OpenAPI مسیر HTTP دارند.
 
 ## مسیر مطالعه
 
@@ -20,7 +20,7 @@
 | ورود، خرید، میزبان، مدیریت و قابلیت‌های محصول | [جریان‌های کاربردی](workflows.md) |
 | قرارداد HTTP، دسترسی، مثال و فهرست تمام مسیرها | [API فارسی](api.md) |
 | قرارداد ماشین‌خوان OpenAPI 3.0.3 | [openapi.json](openapi.json) |
-| استقرار روی app.hmghadam.com و بررسی انتشار | [استقرار و عملیات](deployment.md) |
+| استقرار روی app.hmghadam.app و بررسی انتشار | [استقرار و عملیات](deployment.md) |
 | بررسی PR و انتشار خودکار main و stage؛ راه‌اندازی محیط آزمایشی | [CI/CD با GitHub Actions](cicd.md) |
 | اجرای کانتینری، پشتیبان و بازیابی | [Docker](docker.md) |
 | نشست، مالکیت، پرداخت و محدودیت‌های امنیتی | [امنیت](security.md) |

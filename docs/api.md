@@ -14,7 +14,7 @@
 
 [فهرست مستندات](README.md) · [قرارداد کامل OpenAPI](openapi.json)
 
-مبدأ محیط اصلی `https://app.hmghadam.com` و پیشوند مسیرهای API برابر `/api` است. پس از استقرار نسخهٔ دارای مستندات، [Swagger UI](https://app.hmghadam.com/docs) و [OpenAPI JSON](https://app.hmghadam.com/docs/openapi.json) روی همان دامنه ارائه می‌شوند. در توسعه، `/docs` از مبدأ محلی درخواست می‌فرستد و به تولید متصل نمی‌شود.
+مبدأ محیط اصلی `https://app.hmghadam.app` و پیشوند مسیرهای API برابر `/api` است. پس از استقرار نسخهٔ دارای مستندات، [Swagger UI](https://app.hmghadam.app/docs) و [OpenAPI JSON](https://app.hmghadam.app/docs/openapi.json) روی همان دامنه ارائه می‌شوند. در توسعه، `/docs` از مبدأ محلی درخواست می‌فرستد و به تولید متصل نمی‌شود.
 
 قرارداد OpenAPI 3.0.3 تمام ۱۱۴ عملیات صریح در ۷۱ Route موجود را پوشش می‌دهد: پارامترها، بدنه، نوع پاسخ، کدهای وضعیت، دسترسی و محدودیت‌های دامنه. `x-source` هر عملیات مسیر فایل پیاده‌سازی را نشان می‌دهد. مسیرهای ساخته‌شده توسط خود چارچوب، مانند پاسخ خودکار به متد پشتیبانی‌نشده، عملیات جداگانهٔ محصول محسوب نمی‌شوند.
 
@@ -69,9 +69,9 @@ Try it out و Execute عملیات واقعی‌اند؛ ثبت رزرو، در�
 ## نمونهٔ خواندن داده
 
 ```sh
-curl --fail-with-body https://app.hmghadam.com/api/health
-curl --fail-with-body https://app.hmghadam.com/api/events
-curl --fail-with-body https://app.hmghadam.com/docs/openapi.json
+curl --fail-with-body https://app.hmghadam.app/api/health
+curl --fail-with-body https://app.hmghadam.app/api/events
+curl --fail-with-body https://app.hmghadam.app/docs/openapi.json
 ```
 
 برای ورود پیامکی از ترمینال، `HG_PHONE` باید شمارهٔ واقعی خود شما باشد. فرمان زیر درخواست پیامک واقعی دارد و فایل پاسخ باید برای challengeId خوانده شود:
@@ -81,9 +81,9 @@ curl --fail-with-body https://app.hmghadam.com/docs/openapi.json
 export HG_PHONE
 node -e 'process.stdout.write(JSON.stringify({phone:process.env.HG_PHONE}))' |
   curl --fail-with-body --cookie-jar hg-cookies.txt \
-    -H 'Origin: https://app.hmghadam.com' \
+    -H 'Origin: https://app.hmghadam.app' \
     -H 'Content-Type: application/json' \
-    --data-binary @- https://app.hmghadam.com/api/auth/request
+    --data-binary @- https://app.hmghadam.app/api/auth/request
 ```
 
 `HG_CHALLENGE_ID` را از پاسخ و `HG_CODE` را از پیامک تنظیم کنید:
@@ -94,10 +94,10 @@ node -e 'process.stdout.write(JSON.stringify({phone:process.env.HG_PHONE}))' |
 export HG_CHALLENGE_ID HG_CODE
 node -e 'process.stdout.write(JSON.stringify({challengeId:process.env.HG_CHALLENGE_ID,code:process.env.HG_CODE}))' |
   curl --fail-with-body --cookie-jar hg-cookies.txt \
-    -H 'Origin: https://app.hmghadam.com' \
+    -H 'Origin: https://app.hmghadam.app' \
     -H 'Content-Type: application/json' \
-    --data-binary @- https://app.hmghadam.com/api/auth/verify
-curl --fail-with-body --cookie hg-cookies.txt https://app.hmghadam.com/api/profile
+    --data-binary @- https://app.hmghadam.app/api/auth/verify
+curl --fail-with-body --cookie hg-cookies.txt https://app.hmghadam.app/api/profile
 ```
 
 فایل کوکی یک اعتبارنامه است؛ آن را وارد Git یا گزارش عمومی نکنید. این دستورها اجرای کاربر را توضیح می‌دهند و بخشی از آزمون خودکار نیستند.

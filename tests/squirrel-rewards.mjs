@@ -9,8 +9,8 @@ import { nodeSourceModules } from "./node-source-module.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "squirrel-rewards-"));
 const databasePath = join(scratch, "rewards.sqlite");
-const gameOrigin = "https://game.hmghadam.com";
-const appOrigin = "https://app.hmghadam.com";
+const gameOrigin = "https://game.hmghadam.app";
+const appOrigin = "https://app.hmghadam.app";
 const rewardPath = "/game/reward";
 const realNow = Date.now;
 const realFetch = globalThis.fetch;
@@ -19,7 +19,7 @@ let database;
 
 try {
   Object.assign(process.env, {
-    APP_ORIGIN: "https://app.hmghadam.com",
+    APP_ORIGIN: "https://app.hmghadam.app",
     DATABASE_PATH: databasePath,
     MEDIA_PATH: join(scratch, "media"),
     TEMP_LOGIN_ENABLED: "false",
@@ -47,6 +47,7 @@ try {
     assert.equal(preflight(gameOrigin).status, 204);
     assert.equal(preflight(gameOrigin).headers.get("Access-Control-Allow-Origin"), gameOrigin);
     assert.equal(preflight(gameOrigin).headers.get("Access-Control-Allow-Credentials"), "true");
+    assert.equal(preflight("https://game.hmghadam.com").status, 403);
     assert.equal(preflight("https://stage.hmghadam.app").status, 403);
   }
   const { walletOverview } = await load("lib/wallet.ts");

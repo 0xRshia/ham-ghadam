@@ -83,7 +83,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: production
-      url: https://app.hmghadam.com
+      url: https://app.hmghadam.app
     steps:
       - name: Deploy the checked main commit
         env:

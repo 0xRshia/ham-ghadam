@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default async function SquirrelRewardReceivePage() {
-  if ((await headers()).get("host")?.toLowerCase() === "game.hmghadam.com") notFound();
+  if ((await headers()).get("host")?.toLowerCase() === "game.hmghadam.app") notFound();
   return <SquirrelRewardReceive />;
 }
