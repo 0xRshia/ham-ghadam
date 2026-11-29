@@ -34,7 +34,7 @@ try {
     const response=await POST(new Request(origin+'/api/auth/request',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.10'},body:JSON.stringify({phone,...extra})}));
     const result=await response.json();assert.equal(response.status,expected,JSON.stringify(result));return {phone,result};
   }
-  for(const origin of ['https://app.hmghadam.app','https://stage.hmghadam.app']){
+  for(const origin of ['https://web.hmghadam.app','https://stage.hmghadam.app']){
     const {phone,result}=await request(origin);
     const sent=calls.at(-1),code=/^Code: (\d{6})$/m.exec(sent.MessageText)[1];
     assert.equal(sent.MessageText.split('\n').at(-1),`@${new URL(origin).hostname} #${code}`);
@@ -44,24 +44,24 @@ try {
     assert(challenge.hash && !challenge.hash.includes(code),'Only a hash is persisted');
   }
   const plainBefore = calls.length;
-  await request('https://app.hmghadam.app', 200, { smsFormat: 'plain' });
+  await request('https://web.hmghadam.app', 200, { smsFormat: 'plain' });
   assert.equal(calls.length, plainBefore + 1);
   assert(!calls.at(-1).MessageText.includes('@'), 'Game login requests a plain code on the first send');
   for (const formatError of ['-21', -21, '-32', -32]) {
     const before=calls.length;results=[formatError,'message-retry-accepted'];
-    await request('https://app.hmghadam.app');
+    await request('https://web.hmghadam.app');
     assert.equal(calls.length,before+2,'An explicit link or content rejection retries with the plain SMS');
     assert(!calls.at(-1).MessageText.includes('@'));assert.equal(calls.at(-1).udh,calls.at(-2).udh);
     assert.equal(/^Code: (\d{6})$/m.exec(calls.at(-1).MessageText)[1],/^Code: (\d{6})$/m.exec(calls.at(-2).MessageText)[1]);
   }
   for(const error of ['-18',new Error('Delivery outcome unknown')]){
     const previousCalls=calls.length,count=db.prepare('SELECT COUNT(*) n FROM challenges').get().n;
-    results=[error];await request('https://app.hmghadam.app',503);
+    results=[error];await request('https://web.hmghadam.app',503);
     assert.equal(calls.length,previousCalls+1,'Other errors/uncertain deliveries are not retried');
     assert.equal(db.prepare('SELECT COUNT(*) n FROM challenges').get().n,count,'Failed challenges are removed');
   }
   // The server enforces the two-minute resend cooldown and reports its deadline.
-  const post=phone=>POST(new Request('https://app.hmghadam.app/api/auth/request',{method:'POST',headers:{Origin:'https://app.hmghadam.app','Content-Type':'application/json'},body:JSON.stringify({phone})}));
+  const post=phone=>POST(new Request('https://web.hmghadam.app/api/auth/request',{method:'POST',headers:{Origin:'https://web.hmghadam.app','Content-Type':'application/json'},body:JSON.stringify({phone})}));
   const limitKey=phone=>'otp-phone:'+phone,cooldownMs=120000;
   const cooldownPhone='09990009991';
   const first=await post(cooldownPhone),firstBody=await first.json();

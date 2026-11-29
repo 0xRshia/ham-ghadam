@@ -52,7 +52,7 @@ for (const next of ["/game", "/game/reward/receive"]) {
   assert.equal(new URL(authHref("/login", next, null), "https://example.test").searchParams.get("next"), next);
   assert.equal(new URL(authHref("/signup", next, null), "https://example.test").searchParams.get("next"), next);
 }
-for (const next of ["/game/", "/game/reward/receive#secret", "/game/reward/receive?token=secret", "/game/reward/redeem", "https://app.hmghadam.app/game/reward/receive"]) {
+for (const next of ["/game/", "/game/reward/receive#secret", "/game/reward/receive?token=secret", "/game/reward/redeem", "https://web.hmghadam.app/game/reward/receive"]) {
   assert.equal(loginDestination(next), "/account");
   assert.equal(authHref("/login", next, null), "/login");
 }

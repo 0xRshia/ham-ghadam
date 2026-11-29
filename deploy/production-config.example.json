@@ -10,6 +10,6 @@
   "database_path": "/data/hmghadam.sqlite",
   "media_path": "/data/media",
   "health_url": "http://127.0.0.1:3000/api/health",
-  "public_health_url": "https://app.hmghadam.app/api/health",
+  "public_health_url": "https://web.hmghadam.app/api/health",
   "wait_seconds": 180
 }

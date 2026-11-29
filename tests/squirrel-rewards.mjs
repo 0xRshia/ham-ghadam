@@ -10,7 +10,7 @@ import { nodeSourceModules } from "./node-source-module.mjs";
 const scratch = mkdtempSync(join(tmpdir(), "squirrel-rewards-"));
 const databasePath = join(scratch, "rewards.sqlite");
 const gameOrigin = "https://game.hmghadam.app";
-const appOrigin = "https://app.hmghadam.app";
+const appOrigin = "https://web.hmghadam.app";
 const rewardPath = "/game/reward";
 const realNow = Date.now;
 const realFetch = globalThis.fetch;
@@ -19,7 +19,7 @@ let database;
 
 try {
   Object.assign(process.env, {
-    APP_ORIGIN: "https://app.hmghadam.app",
+    APP_ORIGIN: "https://web.hmghadam.app",
     DATABASE_PATH: databasePath,
     MEDIA_PATH: join(scratch, "media"),
     TEMP_LOGIN_ENABLED: "false",
