@@ -61,6 +61,22 @@ export async function verifyLandingSwipe(browser, origin) {
     await track.locator('[data-slot="-1"]').click();
     await activePoster.filter({ hasText: 'هنر و تجربه' }).waitFor();
     assert.equal((await readableNames()).length, 3);
+
+    const overlap = await activePoster.locator('.print-art').evaluate(art => {
+      const header = document.querySelector('.site-header, .landing-header');
+      const image = art.getBoundingClientRect();
+      window.scrollBy({ top: image.top + image.height / 2 - header.offsetHeight / 2, behavior: 'instant' });
+      const poster = art.getBoundingClientRect();
+      const headerBounds = header.getBoundingClientRect();
+      const x = poster.left + poster.width / 2;
+      const y = headerBounds.top + headerBounds.height / 2;
+      return {
+        posterAtHeader: poster.top < y && y < poster.bottom,
+        headerOnTop: header.contains(document.elementFromPoint(x, y)),
+      };
+    });
+    assert.ok(overlap.posterAtHeader, 'the center poster scrolls into the sticky header area');
+    assert.ok(overlap.headerOnTop, 'the sticky header stays above the center poster');
   } finally {
     await page.close();
   }
