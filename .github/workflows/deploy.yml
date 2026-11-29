@@ -118,7 +118,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: staging
-      url: https://stage.hmghadam.com
+      url: https://stage.hmghadam.app
     steps:
       - name: Deploy the checked stage commit
         env:

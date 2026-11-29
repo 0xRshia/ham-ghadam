@@ -103,7 +103,7 @@ def import_ci_image(branch, commit, artifact_id, image, state):
 def deploy(branch, commit, artifact_id):
     production = branch == "main"
     project = "hmghadam-blog" if production else "hmghadam-blog-stage"
-    domain = "hmghadam.com" if production else "blog-stage.hmghadam.com"
+    domain = "hmghadam.app" if production else "blog-stage.hmghadam.app"
     port = "9090" if production else "9190"
     env_file = Path("/opt") / project / "shared" / (".env.production" if production else ".env.stage")
     state = Path("/var/lib") / f"{project}-release"

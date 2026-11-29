@@ -31,7 +31,7 @@ function campaignLimit() {
     return Number.isSafeInteger(limit) && limit > 0 ? limit : 0;
   }
   const origin = env.APP_ORIGIN?.replace(/\/$/, "");
-  return origin && [squirrelAccountOrigin, "https://hmghadam.com", "https://stage.hmghadam.com"].includes(origin) ? 1000 : 0;
+  return origin && [squirrelAccountOrigin, "https://hmghadam.app", "https://stage.hmghadam.app"].includes(origin) ? 1000 : 0;
 }
 
 function dedicatedGame(req: Request) {
@@ -41,7 +41,7 @@ function dedicatedGame(req: Request) {
 function playerAccount(req: Request) {
   if (!dedicatedGame(req)) return requireUser(req);
   // Cached clients must refresh before starting a public win on the old Stage backend.
-  if (config().APP_ORIGIN?.replace(/\/$/, "") === "https://stage.hmghadam.com") {
+  if (config().APP_ORIGIN?.replace(/\/$/, "") === "https://stage.hmghadam.app") {
     throw new ApiError(409, refreshRequired);
   }
   return null;

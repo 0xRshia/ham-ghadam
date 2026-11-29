@@ -11,7 +11,7 @@ export async function testGameEntryHosts(base) {
   });
   const query = "?ref=one&code=%2Fa%2Bb&ref=two&blank=";
   const game = "https://game.hmghadam.com/game";
-  for (const host of ["app.hmghadam.com", "stage.hmghadam.com"]) {
+  for (const host of ["app.hmghadam.com", "stage.hmghadam.app"]) {
     for (const path of ["/game", "/play/squirrel"]) {
       assert.deepEqual(await request(host, path + query), [307, game + query]);
       assert.deepEqual(await request(host, path + "/" + query), [308, path + query]);

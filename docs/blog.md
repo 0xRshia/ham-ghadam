@@ -1,6 +1,6 @@
 # وبلاگ مستقل هم‌قدم
 
-وبلاگ در `blog/` یک سرویس مستقل Next.js App Router روی Node 24 است. دامنهٔ عمومی `https://hmghadam.com`، فهرست نوشته‌ها `/blog`، مقاله `/blog/[slug]`، صفحهٔ محتوایی `/pages/[slug]` و مدیریت `/admin` است. برنامهٔ رویدادها در `app.hmghadam.com` با پایگاه، نشست، کانتینر و فرایند انتشار خودش باقی می‌ماند.
+وبلاگ در `blog/` یک سرویس مستقل Next.js App Router روی Node 24 است. دامنهٔ عمومی `https://hmghadam.app`، فهرست نوشته‌ها `/blog`، مقاله `/blog/[slug]`، صفحهٔ محتوایی `/pages/[slug]` و مدیریت `/admin` است. برنامهٔ رویدادها در `app.hmghadam.com` با پایگاه، نشست، کانتینر و فرایند انتشار خودش باقی می‌ماند.
 
 صفحهٔ عمومی `/` نسخهٔ استاتیک [لندینگ](../blog/landing-site/index.html) است. Nginx فقط همان مسیر و دارایی‌های `/hamghadam-landing/` را از این بسته می‌خواند. فهرست و صفحات مجله، رسانه و مدیریت همچنان از سرویس وبلاگ می‌آیند. برای تغییر صفحهٔ عمومی، فایل‌های `blog/landing-site/` را در مخزن به‌روز کنید. تنظیمات صفحهٔ اصلی در پنل فقط صفحهٔ جایگزینِ خود سرویس وبلاگ را تغییر می‌دهند. رویدادهای منتخب در فایل `hamghadam-landing/app.js` تاریخ پایان دارند و پس از انقضای همهٔ آن‌ها، صفحه به تقویم زندهٔ برنامه پیوند می‌دهد.
 
@@ -45,13 +45,13 @@ dev و start هر دو روی `http://localhost:9090` هستند و هم‌زم�
 
 تغییر نامک، نامک‌های قبلی را به مقصد فعلی هدایت می‌کند و مانع استفادهٔ تصادفی از مسیر قدیمی برای مقاله‌ای دیگر می‌شود. تغییر هم‌زمان از دو تب با خطای نسخه متوقف می‌شود تا متن تازهٔ مدیر دیگر بازنویسی نشود. زمان و تاریخ نمایشی فارسی‌اند؛ زمان ذخیره‌شده UTC است. محتوای منتشرشده، metadata و structured data در HTML سرور حضور دارند. Sitemap و robots از وضعیت فعلی خوانده می‌شوند؛ پیش‌نویس، انتشار آینده و noindex از sitemap حذف می‌شوند.
 
-پس از انتشار نوشتهٔ واقعی، `https://hmghadam.com/sitemap.xml` را در Search Console ثبت و خروجی یک مقاله را با Rich Results Test بررسی کنید. کد فنی و structured data تضمین رتبه یا حتی ایندکس‌شدن نیستند؛ محتوای مفید، کیفیت نگارش و ارزیابی موتور جست‌وجو تعیین‌کننده‌اند. [راهنمای SEO گوگل](https://developers.google.com/search/docs/fundamentals/seo-starter-guide).
+پس از انتشار نوشتهٔ واقعی، `https://hmghadam.app/sitemap.xml` را در Search Console ثبت و خروجی یک مقاله را با Rich Results Test بررسی کنید. کد فنی و structured data تضمین رتبه یا حتی ایندکس‌شدن نیستند؛ محتوای مفید، کیفیت نگارش و ارزیابی موتور جست‌وجو تعیین‌کننده‌اند. [راهنمای SEO گوگل](https://developers.google.com/search/docs/fundamentals/seo-starter-guide).
 
 ## تنظیم تولید
 
 | متغیر | کاربرد |
 | --- | --- |
-| `BLOG_ORIGIN` | `https://hmghadam.com`؛ مبنای canonical، CSRF و Secure cookie |
+| `BLOG_ORIGIN` | `https://hmghadam.app`؛ مبنای canonical، CSRF و Secure cookie |
 | `BLOG_DATA_DIR` | مسیر مطلق SQLite و رسانه؛ داخل Compose برابر `/data` |
 | `BLOG_ADMIN_USERNAME` | نام کاربری مستقل مدیر وبلاگ |
 | `BLOG_ADMIN_PASSWORD_HASH` | هش کامل خروجی فرمان password، داخل کوتیشن تکی |
@@ -82,9 +82,9 @@ curl --fail http://127.0.0.1:9090/api/health
 
 ساخت از ریشهٔ مخزن با `blog/Dockerfile` انجام می‌شود. `blog/Dockerfile.dockerignore` بر فایل ignore ریشه مقدم است و فقط کد وبلاگ و دارایی‌های برند لازم را وارد context می‌کند. تصویر نهایی Node 24 با کاربر `node`، UID/GID برابر 1000، اجرا می‌شود. SQLite آزمایشی مرحلهٔ build به runtime منتقل نمی‌شود. volume تازه مجوز پوشهٔ `/data` تصویر را می‌گیرد؛ برای دادهٔ بازیابی‌شده مالکیت 1000 لازم است.
 
-Nginx در vhost دارای گواهی `hmghadam.com` باید Host را حفظ و `X-Real-IP`، `X-Forwarded-Proto`، `X-Forwarded-Host` و `X-Forwarded-For` را خودش بازنویسی کند؛ هیچ هدر IP دریافتی از اینترنت نباید بدون بازنویسی معتبر تلقی شود. سقف درخواست `6m` برای آپلود ۵ MiB کافی است. پیش از ویرایش از فایل فعال Nginx نسخه بگیرید و تنها پس از موفقیت `nginx -t` سرویس را reload کنید. app و staging را به vhost وبلاگ منتقل نکنید.
+Nginx در vhost دارای گواهی `hmghadam.app` باید Host را حفظ و `X-Real-IP`، `X-Forwarded-Proto`، `X-Forwarded-Host` و `X-Forwarded-For` را خودش بازنویسی کند؛ هیچ هدر IP دریافتی از اینترنت نباید بدون بازنویسی معتبر تلقی شود. سقف درخواست `6m` برای آپلود ۵ MiB کافی است. پیش از ویرایش از فایل فعال Nginx نسخه بگیرید و تنها پس از موفقیت `nginx -t` سرویس را reload کنید. app و staging را به vhost وبلاگ منتقل نکنید.
 
-برای انتشار لندینگ، محتوای `blog/landing-site/` را به یک پوشهٔ جدید در `/var/www/hmghadam-landing/<server_name>/releases/<commit>/` کپی کنید. پیوند `current` را به نسخهٔ کامل تغییر دهید. نام میزبان در تولید `hmghadam.com` و در آزمون `blog-stage.hmghadam.com` است. [قطعهٔ Nginx](../blog/nginx-landing.conf) را یک بار در بلوک HTTPS هر میزبان نصب کنید. برای بازگشت، پیوند `current` را به انتشار قبلی برگردانید. اگر لندینگی پیش از آن نصب نبوده، با حذف include و یک reload معتبر، صفحهٔ پیش‌فرض سرویس وبلاگ بازمی‌گردد.
+برای انتشار لندینگ، محتوای `blog/landing-site/` را به یک پوشهٔ جدید در `/var/www/hmghadam-landing/<server_name>/releases/<commit>/` کپی کنید. پیوند `current` را به نسخهٔ کامل تغییر دهید. نام میزبان در تولید `hmghadam.app` و در آزمون `blog-stage.hmghadam.app` است. [قطعهٔ Nginx](../blog/nginx-landing.conf) را یک بار در بلوک HTTPS هر میزبان نصب کنید. برای بازگشت، پیوند `current` را به انتشار قبلی برگردانید. اگر لندینگی پیش از آن نصب نبوده، با حذف include و یک reload معتبر، صفحهٔ پیش‌فرض سرویس وبلاگ بازمی‌گردد.
 
 بررسی نهایی باید HTTPS صفحهٔ اصلی، `/blog`، `/admin/login`، `/robots.txt`، `/sitemap.xml`، سلامت SQLite، فایل قلم و CSS، 404 واقعی، ورود و ذخیرهٔ مدیر، و سلامت مستقل `app.hmghadam.com` را پوشش دهد. health صرفاً آمادگی SQLite را می‌سنجد؛ موفقیت ورود و صحت محتوا نیازمند بررسی جداست.
 
@@ -145,7 +145,7 @@ curl --fail http://127.0.0.1:9090/api/health
 
 ## محیط آزمایشی وبلاگ
 
-نسخهٔ آزمایشی همان برنامهٔ مستقل `blog/` از شاخهٔ `stage` در `https://blog-stage.hmghadam.com` اجرا می‌شود. مسیرهای `/`، `/blog`، `/blog/[slug]`، `/pages/[slug]` و `/admin` با وبلاگ تولید یکسان‌اند؛ داده و ورود مدیر مستقل‌اند. `stage.hmghadam.com` همچنان محیط آزمایشی برنامهٔ رویدادهاست و مسیر `/blog` آن به مجلهٔ قدیمی همان برنامه تعلق دارد. وجود سورس `blog/` در شاخهٔ `stage` به‌تنهایی آن را در سرویس رویدادها منتشر نمی‌کند.
+نسخهٔ آزمایشی همان برنامهٔ مستقل `blog/` از شاخهٔ `stage` در `https://blog-stage.hmghadam.app` اجرا می‌شود. مسیرهای `/`، `/blog`، `/blog/[slug]`، `/pages/[slug]` و `/admin` با وبلاگ تولید یکسان‌اند؛ داده و ورود مدیر مستقل‌اند. `stage.hmghadam.app` همچنان محیط آزمایشی برنامهٔ رویدادهاست و مسیر `/blog` آن به مجلهٔ قدیمی همان برنامه تعلق دارد. وجود سورس `blog/` در شاخهٔ `stage` به‌تنهایی آن را در سرویس رویدادها منتشر نمی‌کند.
 
 | مورد | مقدار وبلاگ آزمایشی |
 | --- | --- |
@@ -153,22 +153,22 @@ curl --fail http://127.0.0.1:9090/api/health
 | volume پایدار | `hmghadam-blog-stage_blog-data` |
 | env مستقل پیشنهادی | `/opt/hmghadam-blog-stage/shared/.env.stage` |
 | backend و سلامت داخلی | `127.0.0.1:9190` / `http://127.0.0.1:9190/api/health` |
-| Nginx و گواهی مستقل | `blog/nginx.stage.conf` / `blog-stage.hmghadam.com` |
+| Nginx و گواهی مستقل | `blog/nginx.stage.conf` / `blog-stage.hmghadam.app` |
 | image پیش‌فرض | `hamghadam-blog-stage:local`؛ برای انتشار، برچسب دقیق نسخه را تنظیم کنید |
 
 ### آماده‌سازی DNS، HTTPS و ورود
 
-رکورد A دامنهٔ `blog-stage.hmghadam.com` باید به سرور وب اشاره کند؛ AAAA فقط در صورت دسترسی واقعی همان سرور با IPv6 تنظیم شود. پورت‌های عمومی 80 و 443 باید برای HTTP challenge و HTTPS باز باشند؛ پورت 9190 فقط روی loopback می‌ماند. ابتدا فقط بلوک HTTP از [پیکربندی آزمایشی](../blog/nginx.stage.conf) را در یک vhost تازه نصب و پوشهٔ `/var/www/letsencrypt` را آماده کنید. پس از `nginx -t` و reload، گواهی همین نام را با Certbot و webroot بگیرید:
+رکورد A دامنهٔ `blog-stage.hmghadam.app` باید به سرور وب اشاره کند؛ AAAA فقط در صورت دسترسی واقعی همان سرور با IPv6 تنظیم شود. پورت‌های عمومی 80 و 443 باید برای HTTP challenge و HTTPS باز باشند؛ پورت 9190 فقط روی loopback می‌ماند. ابتدا فقط بلوک HTTP از [پیکربندی آزمایشی](../blog/nginx.stage.conf) را در یک vhost تازه نصب و پوشهٔ `/var/www/letsencrypt` را آماده کنید. پس از `nginx -t` و reload، گواهی همین نام را با Certbot و webroot بگیرید:
 
 ```sh
-certbot certonly --webroot -w /var/www/letsencrypt -d blog-stage.hmghadam.com
+certbot certonly --webroot -w /var/www/letsencrypt -d blog-stage.hmghadam.app
 ```
 
-سپس فایل کامل Nginx را فعال کنید و دوباره فقط پس از موفقیت `nginx -t` سرویس را reload کنید. vhostها و گواهی‌های `hmghadam.com`، `app.hmghadam.com` و `stage.hmghadam.com` حفظ شوند. تمدید خودکار گواهی و hook اجرای `nginx -t` و reload بعد از تمدید نیز لازم است.
+سپس فایل کامل Nginx را فعال کنید و دوباره فقط پس از موفقیت `nginx -t` سرویس را reload کنید. vhostها و گواهی‌های `hmghadam.app`، `app.hmghadam.com` و `stage.hmghadam.app` حفظ شوند. تمدید خودکار گواهی و hook اجرای `nginx -t` و reload بعد از تمدید نیز لازم است.
 
-فایل [نمونهٔ env](../blog/.env.stage.example) را به مسیر مستقل جدول کپی و مالکیت root و مجوز `0600` را تنظیم کنید. با `npm --prefix blog run password` برای این محیط رمز و هش تازه بسازید؛ هش خام را داخل کوتیشن تکی قرار دهید. از رمز، هش، env، پایگاه SQLite، نشست یا volume تولید کپی نکنید. محیط تازه با محتوای اولیهٔ برنامه و بدون مقاله آغاز می‌شود؛ محتوای آزمایشی را در مدیر همین دامنه بسازید. Compose مبدأ canonical و CSRF را به دامنهٔ آزمایشی و مسیر داده را به `/data` محدود می‌کند. تنظیم لینک ورود به برنامه در مدیر آزمایشی می‌تواند به `https://stage.hmghadam.com` اشاره کند.
+فایل [نمونهٔ env](../blog/.env.stage.example) را به مسیر مستقل جدول کپی و مالکیت root و مجوز `0600` را تنظیم کنید. با `npm --prefix blog run password` برای این محیط رمز و هش تازه بسازید؛ هش خام را داخل کوتیشن تکی قرار دهید. از رمز، هش، env، پایگاه SQLite، نشست یا volume تولید کپی نکنید. محیط تازه با محتوای اولیهٔ برنامه و بدون مقاله آغاز می‌شود؛ محتوای آزمایشی را در مدیر همین دامنه بسازید. Compose مبدأ canonical و CSRF را به دامنهٔ آزمایشی و مسیر داده را به `/data` محدود می‌کند. تنظیم لینک ورود به برنامه در مدیر آزمایشی می‌تواند به `https://stage.hmghadam.app` اشاره کند.
 
-برای مقایسهٔ طراحی، می‌توان فقط متن و رسانهٔ مقاله‌ای را که هم‌اکنون در سایت عمومی منتشر شده است، به‌صورت رکورد تازه در پایگاه آزمایشی وارد کرد؛ پایگاه یا نشست تولید منتقل نمی‌شود. در نصب اولیه، مقالهٔ عمومی `hmghadam` و تصویرش به همین روش وارد شدند؛ شناسهٔ رکورد آزمایشی مستقل است، `noIndex` فعال است و پیوند برنامه به `stage.hmghadam.com` می‌رود. اعتبارنامهٔ مستقل مدیر در فایل محلی نادیده‌گرفته‌شدهٔ `.env.blog-stage-access` با مجوز `0600` نگهداری می‌شود؛ این فایل نباید وارد Git یا image شود.
+برای مقایسهٔ طراحی، می‌توان فقط متن و رسانهٔ مقاله‌ای را که هم‌اکنون در سایت عمومی منتشر شده است، به‌صورت رکورد تازه در پایگاه آزمایشی وارد کرد؛ پایگاه یا نشست تولید منتقل نمی‌شود. در نصب اولیه، مقالهٔ عمومی `hmghadam` و تصویرش به همین روش وارد شدند؛ شناسهٔ رکورد آزمایشی مستقل است، `noIndex` فعال است و پیوند برنامه به `stage.hmghadam.app` می‌رود. اعتبارنامهٔ مستقل مدیر در فایل محلی نادیده‌گرفته‌شدهٔ `.env.blog-stage-access` با مجوز `0600` نگهداری می‌شود؛ این فایل نباید وارد Git یا image شود.
 
 Nginx روی همهٔ پاسخ‌ها `X-Robots-Tag: noindex, nofollow, noarchive` و `Cache-Control: no-store` می‌دهد و `/robots.txt` را با `Disallow: /` پاسخ می‌دهد. کش پراکسی غیرفعال است و هدرهای اعتماد پراکسی توسط Nginx بازنویسی می‌شوند. این تنظیم‌ها مانع ایندکس و کش می‌شوند، اما جای احراز هویت یا کنترل دسترسی عمومی را نمی‌گیرند؛ اطلاعات خصوصی را در این محیط منتشر نکنید.
 
@@ -184,9 +184,9 @@ docker compose -f blog/compose.stage.yaml --project-name hmghadam-blog-stage bui
 docker compose -f blog/compose.stage.yaml --project-name hmghadam-blog-stage up -d --no-build blog
 docker compose -f blog/compose.stage.yaml --project-name hmghadam-blog-stage ps
 curl --fail http://127.0.0.1:9190/api/health
-curl --fail https://blog-stage.hmghadam.com/api/health
-curl --fail https://blog-stage.hmghadam.com/robots.txt
-curl --head --fail https://blog-stage.hmghadam.com/blog
+curl --fail https://blog-stage.hmghadam.app/api/health
+curl --fail https://blog-stage.hmghadam.app/robots.txt
+curl --head --fail https://blog-stage.hmghadam.app/blog
 ```
 
 برای ارتقای محیط دارای داده، ابتدا image جاری را با برچسب rollback حفظ و پس از ساخت image جدید، پیش از `up` از دادهٔ آزمایشی پشتیبان سازگار بگیرید. فرمان‌های بخش پشتیبان با `blog/compose.stage.yaml`، پروژهٔ `hmghadam-blog-stage` و مسیر جداگانهٔ `/var/backups/hmghadam-blog-stage/snapshots` اجرا می‌شوند؛ SQLite و رسانهٔ آزمایشی با هم نگهداری و بازیابی شوند. برای بازگشت کد، `BLOG_IMAGE` را به image قبلی همین محیط برگردانید و `up -d --no-build` بزنید. env و volume را نگه دارید و از `down --volumes` برای ارتقا استفاده نکنید.
@@ -195,7 +195,7 @@ curl --head --fail https://blog-stage.hmghadam.com/blog
 
 ### انتشار خودکار وبلاگ
 
-پس از موفقیت آزمون‌ها و ساخت image در [گردش کار وبلاگ](../.github/workflows/blog.yml)، تغییرات وبلاگ روی `stage` در کانتینر آزمایشی و روی `main` در [وبلاگ عمومی](https://hmghadam.com) منتشر می‌شوند. اجرای PR فقط اعتبارسنجی است. اجرای دوبارهٔ workflow روی شاخهٔ مقصد نیز همین بررسی‌ها را انجام می‌دهد.
+پس از موفقیت آزمون‌ها و ساخت image در [گردش کار وبلاگ](../.github/workflows/blog.yml)، تغییرات وبلاگ روی `stage` در کانتینر آزمایشی و روی `main` در [وبلاگ عمومی](https://hmghadam.app) منتشر می‌شوند. اجرای PR فقط اعتبارسنجی است. اجرای دوبارهٔ workflow روی شاخهٔ مقصد نیز همین بررسی‌ها را انجام می‌دهد.
 
 راه‌اندازی یک‌باره روی میزبان دارای هر دو وبلاگ، با root و از checkout بازبینی‌شده انجام می‌شود:
 

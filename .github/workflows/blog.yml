@@ -79,7 +79,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-      url: ${{ github.ref_name == 'main' && 'https://hmghadam.com' || 'https://blog-stage.hmghadam.com' }}
+      url: ${{ github.ref_name == 'main' && 'https://hmghadam.app' || 'https://blog-stage.hmghadam.app' }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -106,5 +106,5 @@ jobs:
       - name: Verify the public production revision
         if: github.ref == 'refs/heads/main'
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 15 https://hmghadam.com/api/health |
+          curl --fail --silent --show-error --retry 3 --max-time 15 https://hmghadam.app/api/health |
             jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .service == "hamghadam-blog" and .revision == $sha'

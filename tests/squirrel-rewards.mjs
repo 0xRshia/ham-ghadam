@@ -47,7 +47,7 @@ try {
     assert.equal(preflight(gameOrigin).status, 204);
     assert.equal(preflight(gameOrigin).headers.get("Access-Control-Allow-Origin"), gameOrigin);
     assert.equal(preflight(gameOrigin).headers.get("Access-Control-Allow-Credentials"), "true");
-    assert.equal(preflight("https://stage.hmghadam.com").status, 403);
+    assert.equal(preflight("https://stage.hmghadam.app").status, 403);
   }
   const { walletOverview } = await load("lib/wallet.ts");
   const { advanceWorldGame, ballisticShot, beginWorldCatch, currentWorldMovementVersion, initialWorldGame,
@@ -222,7 +222,7 @@ try {
   assert.equal((await claim(claimInput(old.play.body), { cookie: old.cookie })).status, 410);
 
   delete process.env.SQUIRREL_REWARD_LIMIT;
-  process.env.APP_ORIGIN = "https://stage.hmghadam.com";
+  process.env.APP_ORIGIN = "https://stage.hmghadam.app";
   assert.equal((await start({ host: process.env.APP_ORIGIN, cookie: other.cookie })).status, 200);
   assert.equal((await start({ host: gameOrigin })).status, 409, "A cached game cannot mint a Stage win");
   assert.equal((await start({ host: process.env.APP_ORIGIN, origin: gameOrigin })).status, 403);
