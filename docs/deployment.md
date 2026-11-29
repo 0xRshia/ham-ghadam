@@ -1,8 +1,14 @@
-# استقرار و عملیات روی hmghadam.com
+# استقرار و عملیات روی app.hmghadam.com
 
 [فهرست مستندات](README.md) · [اجرای Docker](docker.md)
 
-مستندات بخشی از همان سرویس برنامه هستند. `/` همچنان برنامه را ارائه می‌کند و `/docs` و `/docs/openapi.json` پس از انتشار این نسخه در دسترس می‌شوند. دامنه یا سرویس جداگانه‌ای برای Swagger لازم نیست. انتشار سرور Docker از طریق [CI/CD](cicd.md) پس از بررسی موفق push یا merge به `main` برای `app.hmghadam.com` و به `stage` برای `stage.hmghadam.com` انجام می‌شود. راه‌اندازی و دادهٔ مستقل محیط آزمایشی در [بخش staging](cicd.md#محیط-آزمایشی-stage) توضیح داده شده‌اند. دستورهای زیر برای ساخت و عملیات دستی نیز قابل استفاده‌اند.
+مستندات بخشی از همان سرویس برنامه هستند. `/` همچنان برنامه را ارائه می‌کند و `/docs` و `/docs/openapi.json` پس از انتشار این نسخه در دسترس می‌شوند. دامنه یا سرویس جداگانه‌ای برای Swagger لازم نیست. انتشار سرور Docker از طریق [CI/CD](cicd.md) پس از بررسی موفق push یا merge به `main` برای `app.hmghadam.com` و به `stage` برای `stage.hmghadam.app` انجام می‌شود. راه‌اندازی و دادهٔ مستقل محیط آزمایشی در [بخش staging](cicd.md#محیط-آزمایشی-stage) توضیح داده شده‌اند. دستورهای زیر برای ساخت و عملیات دستی نیز قابل استفاده‌اند.
+
+## انتقال دامنه
+
+رکورد DNS و گواهی هر مقصد را پیش از انتقال ترافیک همان میزبان فعال کنید. فایل [انتقال دامنه‌های قبلی](../deploy/legacy-domains.nginx.conf) جایگزین بلوک‌های قبلی همان نام‌ها می‌شود. گواهی معتبر هر نام قدیمی برای انتقال HTTPS لازم است. پاسخ 308 مسیر، query و متد درخواست را حفظ می‌کند. مسیر HTTP اعتبارسنجی Certbot از webroot در `/var/www/letsencrypt` سرو می‌شود.
+
+برای گواهی‌های جدید، [hook بارگذاری مجدد Nginx](../deploy/domain-certificate-renewed.sh) را با مجوز اجرایی در `/etc/letsencrypt/renewal-hooks/deploy/` نصب کنید. پس از تغییر، `nginx -t`، سلامت مقصد و هدر `Location` دامنهٔ قدیمی را برای HTTP و HTTPS بررسی کنید.
 
 ## انتشار Node
 
@@ -18,7 +24,7 @@ npm run test:build-assets
 npm run test:docs:node
 ```
 
-برای سرویس تولید `APP_ORIGIN=https://hmghadam.com`، مسیرهای مطلق پایدار SQLite/رسانه و پرچم‌های آزمایشی false باشند. مهاجرت باید پیش از راه‌اندازی نسخهٔ جدید اعمال شود؛ entrypoint Docker و نمونهٔ systemd این مرحله را دارند. اجرای مستقیم standalone نیازمند اجرای جداگانهٔ `npm run db:migrate:node` با env مقصد است.
+برای سرویس تولید `APP_ORIGIN=https://app.hmghadam.com`، مسیرهای مطلق پایدار SQLite/رسانه و پرچم‌های آزمایشی false باشند. مهاجرت باید پیش از راه‌اندازی نسخهٔ جدید اعمال شود؛ entrypoint Docker و نمونهٔ systemd این مرحله را دارند. اجرای مستقیم standalone نیازمند اجرای جداگانهٔ `npm run db:migrate:node` با env مقصد است.
 
 `npm run start:node` فایل `dist/standalone/server.js` را اجرا می‌کند. پوشهٔ خروجی را کامل منتقل کنید؛ فقط کپی‌کردن server.js کافی نیست، زیرا کد سرور و دارایی‌های عمومی هم در خروجی بسته‌بندی شده‌اند. دادهٔ SQLite و تصاویر را بیرون پوشهٔ انتشار نگه دارید تا تعویض نسخه آن‌ها را حذف نکند.
 
@@ -26,7 +32,7 @@ npm run test:docs:node
 
 اگر پراکسی فعلی همهٔ مسیرها را با `location /` به برنامه می‌فرستد، `/docs` و دارایی‌های `/docs/...` نیز از همان مسیر عبور می‌کنند. پوشهٔ مخزن `docs/` را به‌صورت ریشهٔ فایل استاتیک Nginx روی `/docs` نگاشت نکنید؛ آن کار Route برنامه و دسترسی JSON را دور می‌زند. از rewrite کلی به index.html نیز برای برنامهٔ سروری استفاده نکنید.
 
-نمونه‌های `deploy/nginx.conf` و `deploy/mvp.service` متعلق به پیکربندی قبلی `dev.rshi.info` و مسیرهای `/opt/mvp` هستند؛ آن‌ها را بدون تطبیق دامنه، مسیر گواهی، کاربر سرویس و Node روی hmghadam.com کپی نکنید. این تغییر مستندات، تنظیم فعال پراکسی سرور شما را ویرایش نمی‌کند.
+نمونه‌های `deploy/nginx.conf` و `deploy/mvp.service` متعلق به پیکربندی قبلی `dev.rshi.info` و مسیرهای `/opt/mvp` هستند؛ آن‌ها را بدون تطبیق دامنه، مسیر گواهی، کاربر سرویس و Node روی app.hmghadam.com کپی نکنید. این تغییر مستندات، تنظیم فعال پراکسی سرور شما را ویرایش نمی‌کند.
 
 پراکسی باید Host را حفظ و `X-Forwarded-Proto` و هدرهای IP مورد استفاده را خودش بازنویسی کند. اعتماد به پراکسی (`VINEXT_TRUST_PROXY=1` در تنظیم موجود) فقط با محدودبودن دسترسی مستقیم backend مناسب است. درخواست HTTPS باید در runtime به‌درستی HTTPS شناخته شود تا کوکی Secure صادر شود. سقف آپلود پراکسی باید اجازهٔ درخواست ۲۱ MiB را بدهد؛ نمونهٔ موجود `client_max_body_size 21m` دارد.
 
@@ -50,7 +56,7 @@ curl --fail-with-body --request OPTIONS \
 
 `https://game.hmghadam.com/` به `/game` روی همان دامنه هدایت می‌شود. Nginx پوستهٔ بازی و فایل‌های AR را از سرویس بازی روی `127.0.0.1:3100` می‌گیرد. مرورگر نشست و تأیید برد بازی عمومی را مستقیماً از `app.hmghadam.com` می‌گیرد تا برد و کیف پول در یک پایگاه باشند. فقط دامنهٔ بازی برای درخواست‌های مرورگری نشست و تأیید برد مجاز است. ورود و دریافت اعتبار روی `app.hmghadam.com/game/reward/receive` انجام می‌شود. مسیر نصب PWA همچنان `/game` است.
 
-در نسخهٔ جدید، خود برنامه درخواست‌های `/game` و `/play/squirrel` را روی میزبان‌های `stage.hmghadam.com` و `app.hmghadam.com` با وضعیت 307 و تمام پارامترهای نشانی به دامنهٔ بازی می‌فرستد. این رفتار در هر محیط با انتشار همان نسخه فعال می‌شود. برای نسخه‌های قدیمی‌تر، نصب قطعهٔ Nginx زیر روی همان میزبان نیز انتقال را فعال می‌کند.
+در نسخهٔ جدید، خود برنامه درخواست‌های `/game` و `/play/squirrel` را روی میزبان‌های `stage.hmghadam.app` و `app.hmghadam.com` با وضعیت 307 و تمام پارامترهای نشانی به دامنهٔ بازی می‌فرستد. این رفتار در هر محیط با انتشار همان نسخه فعال می‌شود. برای نسخه‌های قدیمی‌تر، نصب قطعهٔ Nginx زیر روی همان میزبان نیز انتقال را فعال می‌کند.
 
 برای راه‌اندازی روی سرور تازه، رکورد DNS عمومی `game` را به سرور Stage وصل کنید. در صورت استفاده از پراکسی DNS، باید مسیر اعتبارسنجی گواهی و اتصال HTTPS به سرور مبدأ برقرار باشد. برای صدور اولیهٔ گواهی، این بلوک HTTP موقت را در Nginx فعال کنید:
 
@@ -87,11 +93,11 @@ curl --fail --output /dev/null https://game.hmghadam.com/game/vendor/xr/xr.js
 ## بررسی پس از انتشار
 
 ```sh
-curl --fail-with-body https://hmghadam.com/api/health
-curl --fail-with-body --output /dev/null https://hmghadam.com/docs
-curl --fail-with-body --output /dev/null https://hmghadam.com/docs/openapi.json
-curl --fail-with-body --output /dev/null https://hmghadam.com/docs/swagger/swagger-ui-bundle.js
-curl --fail-with-body --output /dev/null https://hmghadam.com/docs/swagger/swagger-ui.css
+curl --fail-with-body https://app.hmghadam.com/api/health
+curl --fail-with-body --output /dev/null https://app.hmghadam.com/docs
+curl --fail-with-body --output /dev/null https://app.hmghadam.com/docs/openapi.json
+curl --fail-with-body --output /dev/null https://app.hmghadam.com/docs/swagger/swagger-ui-bundle.js
+curl --fail-with-body --output /dev/null https://app.hmghadam.com/docs/swagger/swagger-ui.css
 ```
 
 در مرورگر `/docs` را باز کنید: عنوان فارسی، گروه‌ها و مدل‌ها باید بارگیری شوند و خطای دریافت قرارداد وجود نداشته باشد. یک GET عمومی مانند سلامت را اجرا کنید. مسیر اصلی `/` و ورود واقعی را نیز بررسی کنید. برای آزمون تولید، از ساخت رزرو یا درخواست پیامک صرفاً جهت بررسی نمایش مستندات استفاده نکنید.

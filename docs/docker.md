@@ -11,7 +11,7 @@ cp .env.docker.example .env.docker
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-راز تولیدشده را در `OTP_SECRET` قرار دهید. برای دامنهٔ اصلی `APP_ORIGIN=https://hmghadam.com` و برای دسترسی مستقیم محلی پیش‌فرض `http://localhost:3000` است. تغییر `APP_PORT` باید با Origin هماهنگ باشد. سرویس‌های مورد نیاز را با مقادیر واقعی تنظیم کنید. فایل env از Git و image حذف می‌شود و نباید commit شود.
+راز تولیدشده را در `OTP_SECRET` قرار دهید. برای دامنهٔ اصلی `APP_ORIGIN=https://app.hmghadam.com` و برای دسترسی مستقیم محلی پیش‌فرض `http://localhost:3000` است. تغییر `APP_PORT` باید با Origin هماهنگ باشد. سرویس‌های مورد نیاز را با مقادیر واقعی تنظیم کنید. فایل env از Git و image حذف می‌شود و نباید commit شود.
 
 ```sh
 docker compose --env-file .env.docker config --quiet
@@ -27,7 +27,7 @@ image از `node:22-bookworm-slim`، `npm ci` و ساخت Node موجود است
 
 volume با نام منطقی `app-data` شامل `/data/hmghadam.sqlite`، فایل‌های WAL و `/data/media` است. volume تازه مالکیت image را می‌گیرد؛ در واردکردن داده یا bind mount، مجوز نوشتن UID/GID 1000 را رعایت کنید. فقط یک نمونهٔ برنامه برای هر volume نگه دارید. `docker compose down` volume را حفظ می‌کند؛ افزودن `--volumes` داده را حذف می‌کند و برای ارتقای معمول مناسب نیست.
 
-برای دسترسی عمومی، پراکسی HTTPS جلوی سرویس، `APP_ORIGIN=https://hmghadam.com` و `VINEXT_TRUST_PROXY=1` لازم است؛ پراکسی باید Host را حفظ و X-Forwarded-Proto را بازنویسی کند. دسترسی مستقیم به درگاه backend را محدود کنید. هنگام دسترسی مستقیم Node، اعتماد پراکسی را خاموش بگذارید. TLS خارج از Compose فعلی است. نمونهٔ Nginx قدیمی مخزن باید قبل از استفاده با دامنه و گواهی واقعی تطبیق داده شود.
+برای دسترسی عمومی، پراکسی HTTPS جلوی سرویس، `APP_ORIGIN=https://app.hmghadam.com` و `VINEXT_TRUST_PROXY=1` لازم است؛ پراکسی باید Host را حفظ و X-Forwarded-Proto را بازنویسی کند. دسترسی مستقیم به درگاه backend را محدود کنید. هنگام دسترسی مستقیم Node، اعتماد پراکسی را خاموش بگذارید. TLS خارج از Compose فعلی است. نمونهٔ Nginx قدیمی مخزن باید قبل از استفاده با دامنه و گواهی واقعی تطبیق داده شود.
 
 ## ارتقا و زمان‌بندی
 

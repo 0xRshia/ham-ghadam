@@ -34,7 +34,7 @@ try {
     const response=await POST(new Request(origin+'/api/auth/request',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.10'},body:JSON.stringify({phone,...extra})}));
     const result=await response.json();assert.equal(response.status,expected,JSON.stringify(result));return {phone,result};
   }
-  for(const origin of ['https://app.hmghadam.com','https://stage.hmghadam.com']){
+  for(const origin of ['https://app.hmghadam.com','https://stage.hmghadam.app']){
     const {phone,result}=await request(origin);
     const sent=calls.at(-1),code=/^Code: (\d{6})$/m.exec(sent.MessageText)[1];
     assert.equal(sent.MessageText.split('\n').at(-1),`@${new URL(origin).hostname} #${code}`);

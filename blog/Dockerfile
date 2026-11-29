@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app/blog
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    BLOG_ORIGIN=https://hmghadam.com \
+    BLOG_ORIGIN=https://hmghadam.app \
     BLOG_DATA_DIR=/tmp/build-blog-data
 COPY blog/package.json blog/package-lock.json ./
 RUN npm ci --no-audit --no-fund

@@ -12,6 +12,6 @@
   "app_port": 3100,
   "bind_ip": "127.0.0.1",
   "health_url": "http://127.0.0.1:3100/api/health",
-  "public_health_url": "https://stage.hmghadam.com/api/health",
+  "public_health_url": "https://stage.hmghadam.app/api/health",
   "wait_seconds": 180
 }

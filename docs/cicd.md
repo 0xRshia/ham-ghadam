@@ -4,7 +4,7 @@
 
 گردش کار [deploy.yml](../.github/workflows/deploy.yml) برای pull request به `main` یا `stage` بررسی‌ها را اجرا می‌کند. هر push یا merge به یکی از این شاخه‌ها، پس از موفقیت همان بررسی‌ها، نسخهٔ بررسی‌شده را در محیط همان شاخه روی سرور Docker منتشر می‌کند. اجرای دستی نیز از بخش Actions و گزینهٔ Run workflow روی شاخهٔ مقصد در دسترس است.
 
-مقصد تولید `https://app.hmghadam.com` است. health داخلی روی `127.0.0.1:3000/api/health` و health عمومی روی همان دامنهٔ برنامه بررسی می‌شوند. مقصد آزمایشی `https://stage.hmghadam.com` با backend مستقل روی `127.0.0.1:3100` است. پراکسی و گواهی تولید هنگام راه‌اندازی staging حفظ می‌شوند.
+مقصد تولید `https://app.hmghadam.com` است. health داخلی روی `127.0.0.1:3000/api/health` و health عمومی روی همان دامنهٔ برنامه بررسی می‌شوند. مقصد آزمایشی `https://stage.hmghadam.app` با backend مستقل روی `127.0.0.1:3100` است. پراکسی و گواهی تولید هنگام راه‌اندازی staging حفظ می‌شوند.
 
 ## بررسی‌ها و انتشار
 
@@ -61,7 +61,7 @@ docker ps --filter label=com.docker.compose.project=ham-ghadam
 
 ## محیط آزمایشی stage
 
-شاخهٔ `stage` برای آزمون قابلیت‌ها روی [stage.hmghadam.com](https://stage.hmghadam.com) منتشر می‌شود. job مشترک تمام بررسی‌های تولید، از جمله پذیرش شرایط و قرارداد و ساخت تصویر استوری را اجرا می‌کند؛ فقط پس از موفقیت آن، job `Deploy staging` همان commit کامل را منتشر می‌کند. کنترل‌گر دوباره آخرین commit شاخهٔ `stage` را پیش و پس از ساخت بررسی می‌کند. ادغام با `main` و انتشار تولید مرحله‌ای جداست.
+شاخهٔ `stage` برای آزمون قابلیت‌ها روی [stage.hmghadam.app](https://stage.hmghadam.app) منتشر می‌شود. job مشترک تمام بررسی‌های تولید، از جمله پذیرش شرایط و قرارداد و ساخت تصویر استوری را اجرا می‌کند؛ فقط پس از موفقیت آن، job `Deploy staging` همان commit کامل را منتشر می‌کند. کنترل‌گر دوباره آخرین commit شاخهٔ `stage` را پیش و پس از ساخت بررسی می‌کند. ادغام با `main` و انتشار تولید مرحله‌ای جداست.
 
 ### منابع و هزینه
 
@@ -81,10 +81,10 @@ staging از همان سرور موجود، Docker و Nginx استفاده می�
 
 راه‌اندازی اولیه با دسترسی root انجام می‌شود. [نمونهٔ تنظیمات](../deploy/staging-config.example.json)، [env](../deploy/staging.env.example)، [درگاه SSH](../deploy/staging-ssh.sh) و [Nginx](../deploy/staging.nginx.conf) مرجع مقادیر هستند. پیش از فعال‌سازی Nginx، [قطعهٔ انتقال نشانی بازی](../deploy/game-entry.nginx.conf) را در `/etc/nginx/snippets/hamghadam-game-entry.conf` نصب کنید.
 
-1. یک env متعلق به root با دسترسی `0600` بسازید. `APP_ORIGIN=https://stage.hmghadam.com`، `APP_PORT=127.0.0.1:3100` و `VINEXT_TRUST_PROXY=1` باشند. برای `OTP_SECRET` و سایر رازهای لازم مقدار تصادفی مستقل بسازید. پایگاه، رسانه، env یا اعتبارنامه‌های تولید به staging کپی نشوند.
+1. یک env متعلق به root با دسترسی `0600` بسازید. `APP_ORIGIN=https://stage.hmghadam.app`، `APP_PORT=127.0.0.1:3100` و `VINEXT_TRUST_PROXY=1` باشند. برای `OTP_SECRET` و سایر رازهای لازم مقدار تصادفی مستقل بسازید. پایگاه، رسانه، env یا اعتبارنامه‌های تولید به staging کپی نشوند.
 2. سورس شاخهٔ `stage` را در مسیر اولیه آماده و Compose را با پروژهٔ `ham-ghadam-stage` و فایل env مطلق بالا بیاورید. volume تازه، migrationها و دادهٔ آزمایشی را دارد؛ هر محیط یک نمونهٔ برنامه و volume خودش را نگه می‌دارد.
 3. نسخهٔ [کنترل‌گر](../deploy/production-deploy.py) را جداگانه در `/usr/local/sbin/hamghadam-stage-deploy` نصب و درگاه staging را در `/usr/local/libexec/hamghadam-stage-deploy-ssh` قرار دهید. فایل اجرایی تولید جایگزین نشود. حساب اختصاصی `hamghadam-stage-deploy` بدون عضویت Docker، کلید محدودشده با `restrict` و forced command همین درگاه، و sudoers متعلق به root دارد. درگاه فقط کنترل‌گر مرحله را با `--config /etc/hamghadam-stage-deploy/config.json` اجرا می‌کند؛ sudoers را با `visudo -cf` بررسی کنید.
-4. DNS دامنهٔ `stage` به سرور موجود اشاره کند. ابتدا challenge HTTP و گواهی اختصاصی `stage.hmghadam.com` را آماده، سپس vhost نمونه را نصب و `nginx -t` را پیش از reload اجرا کنید. نمونهٔ HTTPS به فایل گواهی موجود نیاز دارد؛ vhost و گواهی تولید حفظ شوند. timer تمدید رایگان Certbot باید فعال باشد. hook متعلق به root در `/etc/letsencrypt/renewal-hooks/deploy/50-hamghadam-stage-nginx` پس از تمدید گواهی staging، `nginx -t` و سپس reload سرویس Nginx را اجرا می‌کند تا گواهی تازه واقعاً به درخواست‌ها ارائه شود.
+4. DNS دامنهٔ `stage` به سرور موجود اشاره کند. ابتدا challenge HTTP و گواهی اختصاصی `stage.hmghadam.app` را آماده، سپس vhost نمونه را نصب و `nginx -t` را پیش از reload اجرا کنید. نمونهٔ HTTPS به فایل گواهی موجود نیاز دارد؛ vhost و گواهی تولید حفظ شوند. timer تمدید رایگان Certbot باید فعال باشد. hook متعلق به root در `/etc/letsencrypt/renewal-hooks/deploy/50-hamghadam-stage-nginx` پس از تمدید گواهی staging، `nginx -t` و سپس reload سرویس Nginx را اجرا می‌کند تا گواهی تازه واقعاً به درخواست‌ها ارائه شود.
 5. رازهای زیر را در Settings → Secrets and variables → Actions مخزن قرار دهید؛ نام و کلیدشان از تولید مستقل است. workflow محیط `staging` را برای نمایش مقصد انتشار استفاده می‌کند. محدودیت شاخه در شرط job و کنترل‌گر root اعمال می‌شود؛ سیاست محافظت شاخهٔ GitHub environment جزو این تنظیم نیست. کلید میزبان از مسیر مستقل تأیید شود.
 
 | راز مخزن برای staging | مقدار |
@@ -108,10 +108,10 @@ staging از همان سرور موجود، Docker و Nginx استفاده می�
 /usr/local/sbin/hamghadam-stage-deploy --config /etc/hamghadam-stage-deploy/config.json status
 docker ps --filter label=com.docker.compose.project=ham-ghadam-stage
 systemctl list-timers certbot.timer
-curl --fail-with-body https://stage.hmghadam.com/api/health
-curl --fail-with-body --output /dev/null https://stage.hmghadam.com/docs
-curl --fail-with-body https://stage.hmghadam.com/robots.txt
-curl --head --fail https://stage.hmghadam.com/
+curl --fail-with-body https://stage.hmghadam.app/api/health
+curl --fail-with-body --output /dev/null https://stage.hmghadam.app/docs
+curl --fail-with-body https://stage.hmghadam.app/robots.txt
+curl --head --fail https://stage.hmghadam.app/
 ```
 
 صفحهٔ اصلی، جزئیات رویداد، نقشه، تصویر استوری و ورود میزبان را در مرورگر نیز بررسی کنید. metadata و پشتیبان‌ها در state/volume همان محیط حفظ می‌شوند و مصرف دیسک releaseها و imageها باید پایش شود.

@@ -279,12 +279,12 @@ test("production config rejects insecure or missing origins and relative data di
   assert.equal(origin(), "http://127.0.0.1:9090");
   process.env.BLOG_ORIGIN = "http://[::1]:9090";
   assert.equal(origin(), "http://[::1]:9090");
-  process.env.BLOG_ORIGIN = "http://hmghadam.com";
+  process.env.BLOG_ORIGIN = "http://hmghadam.app";
   assert.throws(() => origin(), /HTTPS/);
   delete process.env.BLOG_ORIGIN;
   assert.throws(() => origin(), /configured/);
-  process.env.BLOG_ORIGIN = "https://hmghadam.com";
-  assert.equal(origin(), "https://hmghadam.com");
+  process.env.BLOG_ORIGIN = "https://hmghadam.app";
+  assert.equal(origin(), "https://hmghadam.app");
   process.env.BLOG_DATA_DIR = "relative";
   assert.throws(() => dataDirectory(), /absolute/);
   process.env.BLOG_DATA_DIR = directory;
