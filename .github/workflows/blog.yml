@@ -103,8 +103,9 @@ jobs:
           ssh -T -i "$key_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$key_dir/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=15 \
             "${DEPLOY_USER:?}@${DEPLOY_HOST:?}" "deploy-blog $GITHUB_SHA $IMAGE_ARTIFACT" < "$RUNNER_TEMP/blog-release/blog-image.tar.gz"
-      - name: Verify the public production revision
-        if: github.ref == 'refs/heads/main'
+      - name: Verify the public blog revision
+        env:
+          BLOG_ORIGIN: ${{ github.ref_name == 'main' && 'https://hmghadam.app' || 'https://blog-stage.hmghadam.app' }}
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 15 https://hmghadam.app/api/health |
+          curl --fail --silent --show-error --retry 3 --max-time 15 "$BLOG_ORIGIN/api/health" |
             jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .service == "hamghadam-blog" and .revision == $sha'

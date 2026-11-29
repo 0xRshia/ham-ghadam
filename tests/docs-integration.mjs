@@ -10,8 +10,8 @@ export async function testGameEntryHosts(base) {
     }).on("error", reject);
   });
   const query = "?ref=one&code=%2Fa%2Bb&ref=two&blank=";
-  const game = "https://game.hmghadam.com/game";
-  for (const host of ["app.hmghadam.com", "stage.hmghadam.app"]) {
+  const game = "https://game.hmghadam.app/game";
+  for (const host of ["web.hmghadam.app", "stage.hmghadam.app"]) {
     for (const path of ["/game", "/play/squirrel"]) {
       assert.deepEqual(await request(host, path + query), [307, game + query]);
       assert.deepEqual(await request(host, path + "/" + query), [308, path + query]);
@@ -19,7 +19,7 @@ export async function testGameEntryHosts(base) {
     assert.deepEqual(await request(host, "/game/reward/receive"), [200, undefined]);
     assert.deepEqual(await request(host, "/game/squirrel.webmanifest"), [200, undefined]);
   }
-  for (const host of ["game.hmghadam.com", "localhost", "example.org"]) {
+  for (const host of ["game.hmghadam.app", "localhost", "example.org"]) {
     assert.deepEqual(await request(host, "/game" + query), [200, undefined]);
   }
   console.log("PASS game entry hosts, duplicate query parameters and account routes");

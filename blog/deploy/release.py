@@ -132,8 +132,7 @@ def deploy(branch, commit, artifact_id):
 
     def verify():
         verify_service(f"http://127.0.0.1:{port}", commit)
-        if production:
-            verify_service(f"https://{domain}", commit)
+        verify_service(f"https://{domain}", commit)
 
     with (state / "release.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

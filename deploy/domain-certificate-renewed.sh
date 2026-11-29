@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 case "${RENEWED_LINEAGE##*/}" in
-    hmghadam.app|stage.hmghadam.app|blog-stage.hmghadam.app|app.hmghadam.app|game.hmghadam.app|www.hmghadam.app|www.hmghadam.com)
+    hmghadam.app|web.hmghadam.app|stage.hmghadam.app|blog-stage.hmghadam.app|\
+    game.hmghadam.app|www.hmghadam.app|app.hmghadam.com|game.hmghadam.com|www.hmghadam.com)
         nginx -t
         systemctl reload nginx
         ;;

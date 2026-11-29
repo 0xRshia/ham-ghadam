@@ -1,6 +1,6 @@
 # هم‌قدم
 
-مجلهٔ مستقل `hmghadam.app` در پوشهٔ `blog/` قرار دارد و برنامهٔ رویدادها در `app.hmghadam.com` باقی می‌ماند. مجله با Next.js استاندارد، پایگاه داده و ورود مدیر مستقل اجرا می‌شود. [راهنمای وبلاگ، پنل مدیریت، سئو و استقرار](docs/blog.md).
+مجلهٔ مستقل `hmghadam.app` در پوشهٔ `blog/` قرار دارد و برنامهٔ رویدادها در `web.hmghadam.app` باقی می‌ماند. مجله با Next.js استاندارد، پایگاه داده و ورود مدیر مستقل اجرا می‌شود. [راهنمای وبلاگ، پنل مدیریت، سئو و استقرار](docs/blog.md).
 
 برنامهٔ فارسی و راست‌به‌چپ کشف و اطلاع‌رسانی رویداد، با رابط اقتباس‌شده از Evenline. در نسخهٔ فعلی فقط رویدادهای قیمت‌دار دکمهٔ خرید دارند و رویداد بدون قیمت اطلاعاتی است؛ سوابق قبلی حفظ می‌شوند. برنامه از ساختار App Router، React و vinext استفاده می‌کند و روی Node با SQLite و فایل محلی، یا Cloudflare Workers با D1 و R2 اجرا می‌شود.
 
@@ -8,7 +8,7 @@
 
 [مستندات کامل فارسی](docs/README.md) · [راهنمای API](docs/api.md) · [قرارداد OpenAPI](docs/openapi.json)
 
-پس از استقرار، Swagger UI در **https://app.hmghadam.com/docs** و فایل ماشین‌خوان در **https://app.hmghadam.com/docs/openapi.json** در دسترس خواهد بود. در اجرای محلی همان مسیر `/docs` را باز کنید.
+پس از استقرار، Swagger UI در **https://web.hmghadam.app/docs** و فایل ماشین‌خوان در **https://web.hmghadam.app/docs/openapi.json** در دسترس خواهد بود. در اجرای محلی همان مسیر `/docs` را باز کنید.
 
 ## شروع توسعه
 
@@ -35,7 +35,7 @@ npm run dev
 
 ## بررسی تغییرات
 
-GitHub Actions بررسی PRهای `main` و `stage` و [انتشار خودکار هر دو محیط](docs/cicd.md) روی سرور Docker را انجام می‌دهد: `main` به `app.hmghadam.com` و `stage` به [stage.hmghadam.app](https://stage.hmghadam.app). محیط آزمایشی پایگاه، رسانه، رازها و دادهٔ نمونهٔ مستقل دارد. انتشار پس از موفقیت آزمون‌ها، با حفظ volume و env همان محیط، پشتیبان سازگار و بررسی سلامت صورت می‌گیرد.
+GitHub Actions بررسی PRهای `main` و `stage` و [انتشار خودکار هر دو محیط](docs/cicd.md) روی سرور Docker را انجام می‌دهد: `main` به `web.hmghadam.app` و `stage` به [stage.hmghadam.app](https://stage.hmghadam.app). محیط آزمایشی پایگاه، رسانه، رازها و دادهٔ نمونهٔ مستقل دارد. انتشار پس از موفقیت آزمون‌ها، با حفظ volume و env همان محیط، پشتیبان سازگار و بررسی سلامت صورت می‌گیرد.
 
 ```sh
 npm run test:docs
