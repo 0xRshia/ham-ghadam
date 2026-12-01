@@ -9,7 +9,7 @@ export function SiteFrame({ header, footer, children }: {
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  if (pathname === "/" || /^\/blog\/[^/]+\/?$/.test(pathname)) return children;
+  if (pathname === "/" || pathname === "/blog" || pathname === "/blog/" || /^\/blog\/[^/]+\/?$/.test(pathname)) return children;
 
   return <>
     {header}
