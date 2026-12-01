@@ -493,3 +493,15 @@ export const squirrelRewardCoupons = sqliteTable("squirrel_reward_coupons", {
   session_id: text("session_id").notNull().unique().references(() => squirrelRewardSessions.id),
   issued_at: integer("issued_at").notNull(),
 });
+
+export const entryTickets = sqliteTable("entry_tickets", {
+  id: text("id").primaryKey(),
+  phone: text("phone").notNull(),
+  attendee_name: text("attendee_name").notNull(),
+  qr_code: text("qr_code").notNull().unique(),
+  issued_at: integer("issued_at").notNull(),
+  created_at: integer("created_at").notNull(),
+}, t => [
+  uniqueIndex("idx_entry_tickets_qr").on(t.qr_code),
+  index("idx_entry_tickets_phone").on(t.phone, t.issued_at),
+]);

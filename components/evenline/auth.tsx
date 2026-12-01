@@ -54,7 +54,7 @@ function AuthForm({ mode }: { mode: AuthMode }) {
   async function signedIn(user: User, request: number) {
     if (!isCurrent(request)) return;
     const destination = loginDestination(next, user.isHost, user.isAdmin);
-    const needsOnboarding = mode === "signup" && !user.isHost && !user.isAdmin;
+    const needsOnboarding = mode === "signup" && !user.isHost && !user.isAdmin && destination !== "/account/ticket";
     // The account host redirects /game across origins. Let the document follow
     // that redirect and carry the newly issued session to the reward page.
     if (!needsOnboarding && isGameLoginDestination(destination)) {
