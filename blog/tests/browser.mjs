@@ -26,7 +26,7 @@ export async function verifyLandingSwipe(browser, origin) {
         });
       }).map(title => title.textContent);
     });
-    for (const width of [320, 390, 430, 600, 390]) {
+    for (const width of [320, 390, 430, 480, 600, 650, 390]) {
       await page.setViewportSize({width, height:900});
       await page.waitForFunction(() => {
         const rail = document.querySelector('.fan-track');
@@ -35,10 +35,27 @@ export async function verifyLandingSwipe(browser, origin) {
         return Math.abs(card.x + card.width / 2 - bounds.x - bounds.width / 2) < 2;
       });
       assert.ok(await track.evaluate(rail => {
-        const paper = slot => rail.querySelector(`[data-slot="${slot}"] .poster-paper`).getBoundingClientRect();
-        const [left, front, right] = [-1, 0, 1].map(paper);
-        return left.right < front.left && front.right < right.left && front.top < Math.min(left.top, right.top);
-      }), 'the raised center poster has a visible gap on both sides');
+        const [leftPaper, frontPaper, rightPaper] = [-1, 0, 1].map(slot =>
+          rail.querySelector(`[data-slot="${slot}"] .poster-paper`));
+        const [left, front, right] = [leftPaper, frontPaper, rightPaper].map(paper => paper.getBoundingClientRect());
+        const y = front.top + front.height / 2;
+        const overlapsBehind = (paper, start, end) => {
+          for (let x = Math.ceil(start); x < end; x++) {
+            const cards = document.elementsFromPoint(x, y).filter(element => element.matches('.poster-paper'));
+            if (cards[0] === frontPaper && cards.includes(paper)) return true;
+          }
+          return false;
+        };
+        return front.top < Math.min(left.top, right.top)
+          && overlapsBehind(leftPaper, front.left, left.right)
+          && overlapsBehind(rightPaper, right.left, front.right);
+      }), `${width}px: the raised center poster overlaps both neighbors`);
+      assert.ok(await track.evaluate(rail => {
+        const bounds = rail.getBoundingClientRect();
+        const left = rail.querySelector('[data-slot="-2"] .poster-paper').getBoundingClientRect();
+        const right = rail.querySelector('[data-slot="2"] .poster-paper').getBoundingClientRect();
+        return left.right <= bounds.left && right.left >= bounds.right;
+      }), `${width}px: the two outer posters stay offscreen at rest`);
       assert.deepEqual(await readableNames(), ['هنر و تجربه', 'موسیقی', 'قهوه و کافه']);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }

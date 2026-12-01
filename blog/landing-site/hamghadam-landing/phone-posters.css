@@ -11,13 +11,15 @@
   .poster-wall .topic-poster {
     --phone-slot: 0;
     --position: var(--phone-position, var(--phone-slot));
+    --distance: min(2, max(var(--position), calc(-1 * var(--position))));
     grid-area: 1 / 1;
     inline-size: calc(100% / 3);
     min-inline-size: 0;
     position: relative;
     inset: auto;
     z-index: var(--phone-layer, var(--layer));
-    transform: translateX(calc(var(--position) * 100%));
+    /* Tighten the visible fan while keeping the wrap point offscreen. */
+    transform: translateX(calc(var(--position) * (70% + 15% * var(--distance))));
     pointer-events: none;
   }
   .poster-wall .fan-track .topic-poster { transition: none; }
@@ -27,7 +29,6 @@
   .poster-wall [data-slot="1"] { --phone-slot: 1; }
   .poster-wall [data-slot="2"] { --phone-slot: 2; }
   .poster-wall .poster-paper {
-    --distance: min(2, max(var(--position), calc(-1 * var(--position))));
     margin-inline: -4%;
     padding: clamp(4px, 1.2vw, 7px) clamp(4px, 1.2vw, 7px) 0;
     transform-origin: center 77%;
