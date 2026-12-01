@@ -206,7 +206,7 @@ async function main() {
     const text =
       typeof args["sms-template"] === "string"
         ? args["sms-template"].replaceAll("{name}", names).replaceAll("{url}", ticketUrl)
-        : `سلام ${names} عزیز،\nبلیت ورود هم‌قدم شما صادر شد.\nبرای مشاهدهٔ بلیت در پروفایل خود وارد شوید:\n${ticketUrl}`;
+        : `سلام ${names} عزیز،\nبلیت ورود هم‌قدم شما صادر شد.\nبرای مشاهدهٔ بلیت در پروفایل خود، با همین شماره وارد هم‌قدم شوید یا ثبت‌نام کنید:\n${ticketUrl}`;
     const result = await sendIdekavanSms({
       apiKey,
       sender,

@@ -70,7 +70,7 @@ async function renderTicketPng(ticket: EntryTicket, qrDataUrl: string): Promise<
   }
 
   const [symbol, wordmark, qrImage] = await Promise.all([
-    loadImage("/favicon.svg"),
+    loadImage("/brand/hamghadam-logo-white-on-orange.png"),
     loadImage("/brand/hamghadam-wordmark.svg"),
     loadImage(qrDataUrl),
   ]);
@@ -90,7 +90,12 @@ async function renderTicketPng(ticket: EntryTicket, qrDataUrl: string): Promise<
   ctx.fillStyle = "#ffffff";
   ctx.fill();
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(546, 76, 68, 68, 16);
+  ctx.clip();
   ctx.drawImage(symbol, 546, 76, 68, 68);
+  ctx.restore();
   ctx.drawImage(wordmark, 417, 86, 116, 48);
 
   const print = (
@@ -209,7 +214,7 @@ export function EntryTicketCard({ ticket }: { ticket: EntryTicket }) {
       <article className={styles.frame} aria-label={`بلیت ورود ${ticket.attendee_name}`}>
         <div className={styles.card}>
           <div className={styles.brand}>
-            <img className={styles.logoMark} src="/favicon.svg" alt="" width={38} height={38} />
+            <img className={styles.logoMark} src="/brand/hamghadam-logo-white-on-orange.png" alt="" width={38} height={38} />
             <img className={styles.wordmark} src="/brand/hamghadam-wordmark.svg" alt="هم‌قدم" height={26} />
           </div>
           <h2 className={styles.title}>بلیت ورود</h2>

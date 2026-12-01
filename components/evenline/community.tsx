@@ -26,10 +26,11 @@ import { EntryTicketBody, ProfileEntryTickets } from "./entry-ticket";
 import type { EmailStatus } from "./email-settings";
 export { Avatar } from "./avatar";
 
-export function AccountGate({ children, next }: { children: ReactNode; next?: string }) {
+export function AccountGate({ children, next, title, description, showSignup = false }: { children: ReactNode; next?: string; title?: string; description?: string; showSignup?: boolean }) {
   const { user, loading } = useAuth();
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
-  return loading ? <LoadingState /> : user ? children : <div className="el-empty"><Illustration kind="password" /><h2>{copy.welcomeBack}</h2><p>{copy.accountRequired}</p><AppLink className="el-button el-button-primary" href={loginHref}>{copy.login}</AppLink></div>;
+  const signupHref = next ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
+  return loading ? <LoadingState /> : user ? children : <div className="el-empty"><Illustration kind="password" /><h2>{title ?? copy.welcomeBack}</h2><p>{description ?? copy.accountRequired}</p><AppLink className="el-button el-button-primary" href={loginHref}>{copy.login}</AppLink>{showSignup && <AppLink className="el-button el-button-secondary" href={signupHref}>{copy.createAccount}</AppLink>}</div>;
 }
 export function EmptyContent({ title = copy.noContent }: { title?: string }) {
   return <div className="el-empty el-empty-compact"><Illustration kind="events" /><h2>{title}</h2><AppLink className="el-button el-button-primary" href="/events">{copy.findEvents}</AppLink></div>;
@@ -176,7 +177,12 @@ export function EntryTicketPage() {
   return (
     <main>
       <Header title="بلیت ورود" back="/account" />
-      <AccountGate next="/account/ticket">
+      <AccountGate
+        next="/account/ticket"
+        title="بلیت ورود هم‌قدم"
+        description="برای مشاهدهٔ بلیت ورود در پروفایل، با همین شمارهٔ همراه وارد شوید یا در هم‌قدم ثبت‌نام کنید."
+        showSignup
+      >
         <EntryTicketBody empty={<EmptyContent title="بلیت ورودی برای این شماره ثبت نشده است" />} />
       </AccountGate>
     </main>
