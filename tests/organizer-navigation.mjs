@@ -83,6 +83,7 @@ const componentUrl = moduleUrl("components/evenline/community.tsx", {
   "./source-icon": dataModule(`export const Illustration = () => null;export const FigmaIcon = () => null;`),
   "./event-card": dataModule(`export const EventCard = () => null;`),
   "./avatar": dataModule(`export const Avatar = () => null;export const AvatarEditor = () => null;`),
+  "./entry-ticket": dataModule(`export const EntryTicketBody = () => null;export const ProfileEntryTickets = () => null;`),
 });
 const { OrganizerPage, OrganizerCard, OrganizerRow } = await import(componentUrl);
 function elements(node) {
