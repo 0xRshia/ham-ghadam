@@ -1086,6 +1086,73 @@
         }
       }
     },
+    "/api/account/entry-tickets": {
+      "get": {
+        "tags": [
+          "حساب"
+        ],
+        "summary": "بلیت‌های ورود صادرشده برای شمارهٔ همراه کاربر",
+        "operationId": "getApiAccountEntryTickets",
+        "description": "فهرست بلیت‌های ورود صادرشده برای شمارهٔ همراه حساب جاری را همراه با کد QR قابل اسکن برمی‌گرداند.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/account/entry-tickets/route.ts",
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "attendee_name": {
+                            "type": "string"
+                          },
+                          "qr_code": {
+                            "type": "string"
+                          },
+                          "issued_at": {
+                            "type": "integer",
+                            "format": "int64",
+                            "description": "زمان صدور بر حسب میلی‌ثانیه"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "attendee_name",
+                          "qr_code",
+                          "issued_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "tickets"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
     "/api/account/email": {
       "get": {
         "tags": [

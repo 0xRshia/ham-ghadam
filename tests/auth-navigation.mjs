@@ -44,6 +44,10 @@ assert.equal(new URL(authHref("/login", sellerOrderPath, null), "https://example
 assert.equal(loginDestination(sellerOrderPath, true, true), sellerOrderPath, "Staff who also have another role return to the order after login");
 assert.equal(authBackHref("login", sellerOrderPath, null), "/menu/mansha", "Back opens the public menu instead of looping to login");
 assert.equal(authHref("/login", `${sellerOrderPath}?staff=1`, null), "/login", "Auth does not accept arbitrary variants of the order path");
+assert.equal(loginDestination("/account/ticket"), "/account/ticket");
+assert.equal(loginDestination("/account/ticket", true, true), "/account/ticket", "Ticket SMS links return hosts and admins to their entry ticket");
+assert.equal(authBackHref("login", "/account/ticket", null), "/", "Back from ticket login returns home instead of looping");
+assert.equal(new URL(authHref("/login", "/account/ticket", null), "https://example.test").searchParams.get("next"), "/account/ticket");
 for (const next of ["/game", "/game/reward/receive"]) {
   assert.equal(loginDestination(next), next);
   assert.equal(authBackHref("login", next, null), "/game", "Back leaves the reward login loop");

@@ -22,12 +22,14 @@ import { Header, Button, LoadingState, ErrorState, useFavorites } from "./primit
 import { Illustration, FigmaIcon } from "./source-icon";
 import { EventCard } from "./event-card";
 import { Avatar, AvatarEditor } from "./avatar";
+import { EntryTicketBody, ProfileEntryTickets } from "./entry-ticket";
 import type { EmailStatus } from "./email-settings";
 export { Avatar } from "./avatar";
 
-export function AccountGate({ children }: { children: ReactNode }) {
+export function AccountGate({ children, next }: { children: ReactNode; next?: string }) {
   const { user, loading } = useAuth();
-  return loading ? <LoadingState /> : user ? children : <div className="el-empty"><Illustration kind="password" /><h2>{copy.welcomeBack}</h2><p>{copy.accountRequired}</p><AppLink className="el-button el-button-primary" href="/login">{copy.login}</AppLink></div>;
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+  return loading ? <LoadingState /> : user ? children : <div className="el-empty"><Illustration kind="password" /><h2>{copy.welcomeBack}</h2><p>{copy.accountRequired}</p><AppLink className="el-button el-button-primary" href={loginHref}>{copy.login}</AppLink></div>;
 }
 export function EmptyContent({ title = copy.noContent }: { title?: string }) {
   return <div className="el-empty el-empty-compact"><Illustration kind="events" /><h2>{title}</h2><AppLink className="el-button el-button-primary" href="/events">{copy.findEvents}</AppLink></div>;
@@ -56,6 +58,7 @@ function ProfileContent() {
   return <>
     <div className="el-profile-identity"><Avatar large name={user.name} src={profile.avatar_url} /><h2>{user.name || copy.profile}</h2><p><bdi>{faDigits(user.phone)}</bdi></p></div>
     <div className="el-profile-stats"><AppLink href="/favorites"><strong>{fa(ids.length)}</strong><span>{copy.favorites}</span></AppLink><AppLink href="/following"><strong>{fa(counts.following)}</strong><span>{copy.following}</span></AppLink><AppLink className="el-profile-wallet" href="/wallet" aria-label={`${walletCopy.title}: ${fa(wallet.balance)} ${walletCopy.credits}`}><strong>{fa(wallet.balance)}</strong><span>{walletCopy.title}</span></AppLink></div>
+    <ProfileEntryTickets />
     <section className="el-profile-panel"><Tabs value={tab} onChange={setTab} /><div id="profile-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {tab === "events" && (events.length ? <div className="el-list-stack">{events.map(event => <EventCard key={event.id} event={event} variant="list" />)}</div> : <EmptyContent title={copy.favoriteEmpty} />)}
       {tab === "collections" && <div className="el-list-stack">{collections.error && <ErrorState message={collections.error} retry={collections.reload} />}<div className="el-collection-carousel">{collections.data?.collections.map(collection => <CollectionCard key={collection.id} collection={collection} />)}</div><form className="el-collection-create" onSubmit={async event => { event.preventDefault(); const title = String(new FormData(event.currentTarget).get("title") ?? ""); setCreating(true);setError("");try { const result = await api<{ id: string }>("/api/collections",{title});navigate(`/collections/${result.id}/edit`); } catch(error){setError((error as Error).message);}finally{setCreating(false);} }}><label className="el-input-field"><span>{copy.newCollection}</span><input name="title" required minLength={2} maxLength={100} /></label><Button disabled={creating}>{copy.createCollection}</Button></form>{error && <ErrorState message={error} />}</div>}
@@ -168,4 +171,14 @@ function OrganizerProfile({ id, back, onBack }: { id: string; back: string; onBa
 }
 export function NotificationsPage() {
   return <main className="el-notifications-page"><Header title={copy.notifications} /><AccountGate><NotificationsContent /></AccountGate></main>;
+}
+export function EntryTicketPage() {
+  return (
+    <main>
+      <Header title="بلیت ورود" back="/account" />
+      <AccountGate next="/account/ticket">
+        <EntryTicketBody empty={<EmptyContent title="بلیت ورودی برای این شماره ثبت نشده است" />} />
+      </AccountGate>
+    </main>
+  );
 }
