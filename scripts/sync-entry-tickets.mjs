@@ -206,7 +206,7 @@ async function main() {
     const text =
       typeof args["sms-template"] === "string"
         ? args["sms-template"].replaceAll("{name}", names).replaceAll("{url}", ticketUrl)
-        : `سلام ${names} عزیز،\nبلیت ورود هم‌قدم شما صادر شد.\nبرای مشاهدهٔ بلیت در پروفایل خود، با همین شماره وارد هم‌قدم شوید یا ثبت‌نام کنید:\n${ticketUrl}`;
+        : `سلام ${names} عزیز\n\nبلیط ایونت اجرای زنده کومر به همراه کارائوکه برای شما صادر شد\n\nبرای مشاهده بلیط در پروفایل خود با همین شماره وارد وبسایت همقدم شوید یا ثبت نام کنید\n\n${ticketUrl}\n\nبا تشکر از حضورتون\nتیم همقدم\nلطفا نیم ساعت قبل اجرا در مکان حضور داشته باشید\n\nآدرس:تهران، پاسداران، نبش بوستان پنجم، ساختمان سام (سام فود هال)، طبقه B، گیم سنتر جست`;
     const result = await sendIdekavanSms({
       apiKey,
       sender,
