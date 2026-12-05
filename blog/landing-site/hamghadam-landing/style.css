@@ -378,6 +378,8 @@ details.venue { border-block-end: 1px solid var(--line-strong); scroll-margin-bl
 .footer-brand p, .footer nav { font-size: 14px; color: var(--copy); }
 .footer nav a { gap: 4px; }
 .footer .ico { inline-size: 16px; block-size: 16px; }
+.footer .trust-seal { flex: none; cursor: pointer; }
+.footer .trust-seal img { display: block; inline-size: 80px; block-size: auto; }
 .mobile-nav { display: none; }
 /* The system preference also applies when scripts are unavailable. */
 @media (prefers-color-scheme: dark) {
@@ -426,6 +428,7 @@ details.venue { border-block-end: 1px solid var(--line-strong); scroll-margin-bl
   .chips { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
   .chip { padding-inline: 12px; }
   .empty-state, .footer-inner { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .footer .trust-seal img { inline-size: 60px; }
   .empty-state h3 { font-size: 18px; }
   .places-section, .host-section, .journal-section, .faq-section { margin-block-start: 42px; }
   .places-panel { grid-template-columns: minmax(0,1fr); gap: 20px; }
