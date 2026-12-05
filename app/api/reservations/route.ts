@@ -123,8 +123,7 @@ export const POST = (req: Request) =>
       (event.sample === 1 && config().SEED_SAMPLE_EVENTS !== "true")
     )
       throw new ApiError(404, faContent.eventNotFound);
-    // Events without an explicit price are informational only; never issue
-    // "free" tickets for them, including through tiers or a direct API call.
+    // Reject new on-site bookings for informational or externally sold events.
     if (!eventPurchasable(event)) throw new ApiError(403, NOT_PURCHASABLE_MESSAGE);
     const tiers = await getTicketTiers(event.id);
     if (tiers.length && !selection) throw new ApiError(400, faContent.selectTier);

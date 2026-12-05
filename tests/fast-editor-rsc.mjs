@@ -27,18 +27,21 @@ try {
   `);
   adapter = (await load("db/node.ts")).database();
   const { fastEvent, fastOrganizers } = await load("lib/fast-events.ts");
+  const { createEventCategory, listEventCategories } = await load("lib/event-categories.ts");
+  const customCategory = await createEventCategory("کوهنوردی");
   const { renderToReadableStream } = await import("react-server-dom-webpack/server.node");
   async function assertSerializable(label) {
     // These are the actual props passed by the edit page to its client editor.
-    const props = { initial: await fastEvent("organizer-event"), organizers: await fastOrganizers() };
+    const props = { initial: await fastEvent("organizer-event"), organizers: await fastOrganizers(), categories: await listEventCategories() };
     assert.equal(props.initial.ticketTiers.length, 2);
     assert.equal(props.initial.gallery.length, 1);
+    assert.ok(props.categories.some(category => category.id === customCategory.id));
     const errors = [];
     const stream = await renderToReadableStream(props, {}, { onError(error) { errors.push(error); return "editor-serialization-test"; } });
     const flight = await new Response(stream).text();
     assert.equal(errors.length, 0, errors[0]?.message);
     assert.doesNotMatch(flight, /\d+:E\{/);
-    console.log(`PASS ${label}: real editor props with ticket tiers, gallery and organizer directory serialize through React Flight`);
+    console.log(`PASS ${label}: real editor props with ticket tiers, gallery, organizer directory and custom categories serialize through React Flight`);
   }
   await assertSerializable("Linked organizer");
   connection.prepare("UPDATE events SET host_id=NULL,organizer_name=? WHERE id=?").run("برگزارکنندهٔ مستقل", "organizer-event");

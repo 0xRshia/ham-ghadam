@@ -323,6 +323,8 @@ curl --fail-with-body --cookie hg-cookies.txt https://web.hmghadam.app/api/profi
 
 تمام مسیرهای `/api/fast` با کوکی `hg_fast_session` محافظت می‌شوند؛ login و logout در `/api/fast/session` است. `/api/fast/organizers` حساب‌های ثبت‌شدهٔ مجاز را فهرست می‌کند. `/api/fast/events` فهرست/ساخت و `/api/fast/events/[id]` دریافت، ویرایش، انتشار و حذف را دارد. زیرمسیرهای `tiers` و `program` و مسیر `event-series` قرارداد دامنهٔ موجود را با مجوز مستقل ارائه می‌دهند. مدل‌های FastEventInput و FastEventUpload در OpenAPI، revision و فرمان تصاویر را مشخص می‌کنند. [قواعد و راه‌اندازی](fast-admin.md).
 
+`POST /api/fast/categories` با `label` یک دستهٔ سفارشی می‌سازد و `category: { id, label }` برمی‌گرداند. نام تکراری پاسخ 409 می‌گیرد. پاسخ `GET /api/events` و `GET /api/host` فهرست `categories` را برای نمایش و انتخاب می‌دهد؛ شناسهٔ `all` فقط در فهرست عمومی برای فیلتر است.
+
 در ایجاد/ویرایش رویداد `/api/fast/events`، برگزارکننده یا با `host_id` حساب مجاز مشخص می‌شود یا با `host_id=null` و `organizer_name` مستقل (۱ تا ۱۰۰ نویسه پس از trim). نام مستقل فقط روی رویداد است، حساب ایجاد نمی‌کند و پس از رزرو قابل تغییر نیست. جزئیات رویداد `organizer_name` مستقل را بازمی‌گرداند؛ در فهرست `/fast` این فیلد نام نمایشی برگزارکننده در هر دو حالت است.
 
 در FastEventInput، فیلد اختیاری `instagram_url` نام کاربری یا پیوند پروفایل اینستاگرام را می‌پذیرد و به لینک استاندارد HTTPS تبدیل می‌کند. خالی/null آن را حذف می‌کند؛ نبود آن در ویرایش مقدار قبلی را حفظ می‌کند. پاسخ Event لینک استاندارد یا null را بازمی‌گرداند.

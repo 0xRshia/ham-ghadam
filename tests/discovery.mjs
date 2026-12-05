@@ -50,6 +50,7 @@ try {
   assert.equal(db.prepare("SELECT teaser_url AS teaser FROM events WHERE id='organizer-event'").get().teaser, null);
   const { normalizeEventTeaser } = await load("lib/event-teaser.ts");
   const teaser = "https://www.instagram.com/reel/TeaserExample/?igsh=shared";
+  const externalBookingUrl = "https://tickets.example.test/workshop?session=2#book";
   const videoTeaser = "https://media.example.test/teaser.mp4?token=signed";
   for (const value of [teaser, videoTeaser, "https://youtu.be/TeaserExample", "https://www.instagram.com/p/TeaserExample/"])
     assert.equal(normalizeEventTeaser(` ${value} `), value);
@@ -76,6 +77,7 @@ try {
   const event = await load("app/api/fast/events/[id]/route.ts");
   const publicEvent = await load("app/api/events/[id]/route.ts");
   const publicEvents = await load("app/api/events/route.ts");
+  const fastCategories = await load("app/api/fast/categories/route.ts");
   const hostEvents = await load("app/api/host/route.ts");
   const publicDirectory = await load("app/api/organizers/route.ts");
   const publicProfile = await load("app/api/organizers/[id]/route.ts");
@@ -189,11 +191,31 @@ try {
   assert.deepEqual(JSON.parse(db.prepare("SELECT interests FROM user_profiles WHERE user_id='reader'").get().interests), ["books","music"]);
   const edited = (await call(event.PUT, "PUT", `/api/fast/events/${retiredEvent.id}`, { ...retiredInput, category: "art", revision: migrated.revision }, retiredEvent.id)).result.event;
   assert.equal(edited.category, "art");
+  assert.ok(catalog.categories.some(category => category.id === "sports" && category.label === "ورزشی"));
+  const categoryPath = "/api/fast/categories";
+  await call(fastCategories.POST, "POST", categoryPath, { label: "کوهنوردی" }, undefined, 401, "");
+  await call(fastCategories.POST, "POST", categoryPath, { label: "ورزشی" }, undefined, 409);
+  await call(fastCategories.POST, "POST", categoryPath, { label: "\u202eوارونه" }, undefined, 400);
+  const custom = (await call(fastCategories.POST, "POST", categoryPath, { label: "  کوهنوردی  " }, undefined, 201)).result.category;
+  assert.equal(custom.label, "کوهنوردی");
+  await call(fastCategories.POST, "POST", categoryPath, { label: "كوهنوردي" }, undefined, 409);
+  const customEvent = (await call(event.PUT, "PUT", `/api/fast/events/${edited.id}`, { ...retiredInput, category: custom.id, revision: edited.revision }, edited.id)).result.event;
+  assert.equal(customEvent.category_label, custom.label);
+  const updatedCatalog = (await call(publicEvents.GET, "GET", "/api/events", undefined, undefined, 200, "")).result;
+  assert.deepEqual(updatedCatalog.categories.find(category => category.id === custom.id), custom);
+  const { filterEvents, defaultCatalogFilters } = await load("lib/event-catalog.ts");
+  assert.deepEqual(filterEvents(updatedCatalog.events, { ...defaultCatalogFilters, query: "كوهنوردي" }, Date.now()).map(item => item.id), [edited.id]);
+  assert.deepEqual(filterEvents(updatedCatalog.events, { ...defaultCatalogFilters, category: custom.id }, Date.now()).map(item => item.id), [edited.id]);
   const hostToken = randomBytes(32).toString("hex");
   db.prepare("INSERT INTO sessions(hash,user_id,expires_at) VALUES(?,'host',?)").run(await hash(hostToken), Date.now() + 60000);
+  const hostCategories = (await call(hostEvents.GET, "GET", "/api/host", undefined, undefined, 200, `hg_session=${hostToken}`)).result.categories;
+  assert.deepEqual(hostCategories.find(category => category.id === custom.id), custom);
+  console.log("PASS authorized custom categories, normalized duplicate checks, public sports category, and category filtering and search");
   await call(hostEvents.POST, "POST", "/api/host", { ...input, category: "halloween", organizerAgreement }, undefined, 400, `hg_session=${hostToken}`);
-  const hostArt = (await call(hostEvents.POST, "POST", "/api/host", { ...input, category: "art", teaser: videoTeaser, organizerAgreement }, undefined, 201, `hg_session=${hostToken}`)).result;
-  assert.equal((await call(publicEvent.GET, "GET", `/api/events/${hostArt.id}`, undefined, hostArt.id, 200, "")).result.event.teaser, videoTeaser);
+  const hostArt = (await call(hostEvents.POST, "POST", "/api/host", { ...input, category: "art", teaser: videoTeaser, external_booking_url: externalBookingUrl, organizerAgreement }, undefined, 201, `hg_session=${hostToken}`)).result;
+  const hostArtPublic = (await call(publicEvent.GET, "GET", `/api/events/${hostArt.id}`, undefined, hostArt.id, 200, "")).result.event;
+  assert.equal(hostArtPublic.teaser, videoTeaser);
+  assert.equal(hostArtPublic.external_booking_url, externalBookingUrl);
   await call(hostEvents.POST, "POST", "/api/host", { ...input, teaser: "javascript:alert(1)", organizerAgreement }, undefined, 400, `hg_session=${hostToken}`);
   console.log("PASS retiring Halloween preserves existing events, allows edits, removes obsolete interests and rejects new assignment");
 
@@ -264,6 +286,25 @@ try {
   const priced = (await call(events.POST, "POST", "/api/fast/events", { ...input, title: "رویداد قیمت‌دار", price: "150000", published: true }, undefined, 201)).result.event;
   // Priced events pass the purchase gate; without a configured gateway checkout fails closed.
   await call(reservations.POST, "POST", "/api/reservations", { eventId: priced.id, quantity: 1, requestKey: "discovery-priced-reservation" }, undefined, 503, readerCookie);
+  const { externalBookingAvailability, normalizeExternalBookingUrl } = await load("lib/external-booking.ts");
+  for (const invalid of ["javascript:alert(1)", "//tickets.example.test", "http://tickets.example.test", "https://name:secret@tickets.example.test", "https://127.0.0.1", "https://tickets.local/"]) {
+    assert.equal(normalizeExternalBookingUrl(invalid), undefined);
+    await call(event.PUT, "PUT", `/api/fast/events/${priced.id}`, { ...input, revision: priced.revision, external_booking_url: invalid }, priced.id, 400);
+  }
+  const external = (await call(event.PUT, "PUT", `/api/fast/events/${priced.id}`, { ...input, revision: priced.revision, external_booking_url: ` ${externalBookingUrl} ` }, priced.id)).result.event;
+  assert.equal(external.price, priced.price);
+  assert.equal((await call(publicEvent.GET, "GET", `/api/events/${priced.id}`, undefined, priced.id, 200, "")).result.event.external_booking_url, externalBookingUrl);
+  assert.equal(eventPurchasable(external), false);
+  assert.equal(externalBookingAvailability(external, Date.now()), "open");
+  assert.equal(externalBookingAvailability(external, external.registration_ends_at), "closed");
+  assert.equal(externalBookingAvailability({ ...external, remaining: 0 }, Date.now()), "sold_out");
+  await call(reservations.POST, "POST", "/api/reservations", { eventId: priced.id, quantity: 1, requestKey: "discovery-external-reservation" }, undefined, 403, readerCookie);
+  const retained = (await call(event.PUT, "PUT", `/api/fast/events/${priced.id}`, { ...input, revision: external.revision }, priced.id)).result.event;
+  assert.equal(retained.external_booking_url, externalBookingUrl);
+  const restored = (await call(event.PUT, "PUT", `/api/fast/events/${priced.id}`, { ...input, revision: retained.revision, external_booking_url: "" }, priced.id)).result.event;
+  assert.equal(restored.external_booking_url, null);
+  assert.equal(eventPurchasable(restored), true);
+  console.log("PASS external bookings keep the listed price, preserve and clear links, reject invalid destinations, respect availability and block on-site reservations");
   await call(reservation.POST, "POST", "/api/reservations/organizer-booking", { action: "retry" }, "organizer-booking", 404, readerCookie);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM reservations").get().n, reservationCount);
   assert.equal(db.prepare("SELECT status FROM reservations WHERE id='organizer-booking'").get().status, "confirmed");

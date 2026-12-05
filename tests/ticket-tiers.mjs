@@ -37,6 +37,12 @@ function reserve(id, items, { quantity=items.reduce((sum,item)=>sum+item.quantit
 assert.throws(()=>reserve('rollback',[{tierId:'regular',quantity:1},{tierId:'regular',quantity:1}]));
 assert.equal(db.prepare("SELECT COUNT(*) count FROM reservations WHERE id='rollback'").get().count,0,'A failed item insert rolls back the order');
 assert.equal(sql(reserveSql,['legacy-race','buyer','event',1,'legacy-race',now,now+900000,'Buyer',0]).length,0,'Legacy reservation cannot bypass tiers added concurrently');
+db.prepare("UPDATE events SET external_booking_url=? WHERE id='event'").run('https://tickets.example.test/event');
+assert.equal(reserve('external-tier',[{tierId:'regular',quantity:1}]),undefined,'A booking URL added concurrently blocks tiered checkout');
+db.prepare("UPDATE event_ticket_tiers SET active=0 WHERE event_id='event'").run();
+assert.equal(sql(reserveSql,['external-base','buyer','event',1,'external-base',now,now+900000,'Buyer',0]).length,0,'A booking URL added concurrently blocks single-price checkout');
+db.prepare("UPDATE events SET external_booking_url=NULL WHERE id='event'").run();
+db.prepare("UPDATE event_ticket_tiers SET active=1 WHERE event_id='event'").run();
 const selected=[{tierId:'regular',quantity:2},{tierId:'premium',quantity:1}];
 const first=reserve('first',selected);
 assert.equal(first.total,5000);assert.equal(first.amount_rial,50000);assert.equal(first.quantity,3);

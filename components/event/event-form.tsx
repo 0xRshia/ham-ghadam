@@ -22,7 +22,7 @@ import {
 import { parsePersianDate, persianInput } from "@/lib/persian-date";
 import { validRegistrationDeadline } from "@/lib/registration";
 import { useDeadlineClock } from "@/hooks/use-deadline-clock";
-import { categories, date, digits, fa } from "@/lib/types";
+import { categories as builtInCategories, date, digits, fa, type EventCategory } from "@/lib/types";
 import styles from "./event-form.module.css";
 import { EventScheduleFields } from "./event-schedule-fields";
 import { initialManualSchedule, manualScheduleFields, manualDraftEnd } from "@/lib/manual-event-schedule";
@@ -46,11 +46,13 @@ function timeLabel(minutes: number) {
 }
 
 export function EventForm({
+  categories = builtInCategories,
   saving,
   onSavingChange,
   onCreated,
   onCancel,
 }: {
+  categories?: EventCategory[];
   saving: boolean;
   onSavingChange: (saving: boolean) => void;
   onCreated: () => Promise<void>;

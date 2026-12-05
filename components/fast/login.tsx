@@ -6,7 +6,7 @@ import { api } from "@/lib/client";
 import { fastCopy as t } from "@/locales/fast-fa";
 import styles from "./fast.module.css";
 
-export function FastLogin({ configured }: { configured: boolean }) {
+export function FastLogin({ configured, openOps = false }: { configured: boolean; openOps?: boolean }) {
   const navigate = useAppNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -16,7 +16,11 @@ export function FastLogin({ configured }: { configured: boolean }) {
       event.preventDefault(); if (busy) return;
       const data = new FormData(event.currentTarget);
       setBusy(true); setError("");
-      try { await api("/api/fast/session", { username: data.get("username"), password: data.get("password") }); navigate("/fast", { replace: true }); }
+      try {
+        await api("/api/fast/session", { username: data.get("username"), password: data.get("password") });
+        if (openOps) window.location.replace("/fast/ops");
+        else navigate("/fast", { replace: true });
+      }
       catch (error) { setError((error as Error).message); setBusy(false); }
     }}>
       <label className={`${styles.field} ${styles.wide}`}>{t.username}<input name="username" required autoComplete="username" dir="ltr" maxLength={100} disabled={busy} /></label>

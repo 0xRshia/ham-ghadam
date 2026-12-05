@@ -1,7 +1,7 @@
 "use client";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { useState } from "react";
-import { CalendarPlus, Heart, Share2 } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Heart, Share2 } from "lucide-react";
 import { AppLink } from "@/components/event/app-navigation";
 import { useResource } from "@/hooks/use-resource";
 import { eventLocationUrl } from "@/lib/location-url";
@@ -11,7 +11,7 @@ import { normalizeEventTeaser } from "@/lib/event-teaser";
 import { eventTeaserCopy } from "@/locales/event-teaser-fa";
 import { type EventDetailData, clock, date } from "@/lib/types";
 import { copy } from "@/locales/fa";
-import { Header, ErrorState, LoadingState, SourceIcon, useFavorites } from "./primitives";
+import { Button, Header, ErrorState, LoadingState, SourceIcon, useFavorites } from "./primitives";
 import { DateBadge, ListedPrice, listedPrice } from "./event-card";
 import { EventDescription } from "./event-description";
 import { FigmaIcon } from "./source-icon";
@@ -27,6 +27,7 @@ import { RegistrationCountdown } from "@/components/event/registration-countdown
 import { useDeadlineClock } from "@/hooks/use-deadline-clock";
 import { eventSoldOut, registrationClosesAt, registrationState } from "@/lib/registration";
 import { eventPurchasable } from "@/lib/product-mode";
+import { externalBookingAvailability, normalizeExternalBookingUrl } from "@/lib/external-booking";
 import { EventPurchase } from "./event-purchase";
 
 function calendarFile(event: EventDetailData) {
@@ -47,7 +48,7 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   const [celebrating, setCelebrating] = useState(false);
   const { ids, toggle, loading: favoriteLoading, error: favoriteError } = useFavorites();
   const saved = ids.includes(id);
-  const now = useDeadlineClock(event ? registrationClosesAt(event) : undefined, 60000, event?.serverNow);
+  const now = useDeadlineClock(event ? registrationClosesAt(event) ?? event.registration_ends_at ?? undefined : undefined, 60000, event?.serverNow);
   if (loading) return <main><Header /><LoadingState /></main>;
   if (error || !event) return <main><Header /><ErrorState message={error || copy.notFound} retry={reload} /></main>;
   const location = eventLocationUrl(event);
@@ -55,8 +56,11 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   const teaser = normalizeEventTeaser(event.teaser ?? event.teaser_url);
   const price = listedPrice(event);
   const purchasable = eventPurchasable(event);
+  const externalBooking = event.price > 0 ? normalizeExternalBookingUrl(event.external_booking_url) : null;
   const availability = now === null ? "checking" : registrationState(event, now);
-  return <main className={`el-detail${purchasable ? " el-bottom-space" : ""}`}>
+  const externalNow = now ?? event.serverNow;
+  const externalAvailability = externalNow === undefined ? "checking" : externalBookingAvailability(event, externalNow);
+  return <main className={`el-detail${purchasable || externalBooking ? " el-bottom-space" : ""}`}>
     <Header actions={<><button className="el-icon-button" aria-label={copy.share} onClick={() => setSharing(true)}><Share2 size={24} aria-hidden="true" /></button><button className="el-icon-button el-favorite-button" aria-label={saved ? copy.saved : copy.save} aria-pressed={saved} disabled={favoriteLoading} data-celebrating={celebrating && saved ? "true" : undefined} onClick={() => { setCelebrating(!saved); void toggle(id); }}><span className="el-heart-motion" onAnimationEnd={() => setCelebrating(false)}><Heart size={24} fill={saved ? "currentColor" : "none"} aria-hidden="true" /></span>{celebrating && saved && <span className="el-heart-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>}</button></>} />
     <div className="el-detail-content">
       <div className="el-detail-hero">
@@ -70,7 +74,7 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
       <h1>{event.title}</h1>
       <div className="el-event-calendar"><DateBadge value={event.starts_at} endsAt={event.ends_at} schedule={event.schedule} /><div><strong>{eventDetailDateLabel(event)}</strong><p style={{ whiteSpace: "pre-line" }}>{event.schedule ? scheduleTimeLabel(event) : <>{clock(event.starts_at)} {copy.until} {clock(event.ends_at)}</>}</p></div>{exactEventWindow(event) && <button className="el-calendar-button" aria-label={copy.calendar} onClick={() => calendarFile(event)}><CalendarPlus size={24} aria-hidden="true" /></button>}</div>
       {price !== null && <section className="el-detail-section el-detail-price"><h2>{copy.pricePerPerson}</h2><p><ListedPrice value={price} originalPrice={event.original_price} /></p></section>}
-      {!purchasable && eventSoldOut(event) && <section className="el-detail-section el-detail-price"><h2>{copy.remaining}</h2><p>{copy.soldOut}</p></section>}
+      {!purchasable && !externalBooking && eventSoldOut(event) && <section className="el-detail-section el-detail-price"><h2>{copy.remaining}</h2><p>{copy.soldOut}</p></section>}
       <EventDescription key={event.id} text={event.description} />
       {(event.organizer || event.organizer_name) && <section className="el-detail-section el-detail-organizer"><h2>برگزارکننده</h2>{event.organizer ? <OrganizerRow organizer={event.organizer} /> : <p>{event.organizer_name}</p>}</section>}
       {instagram && <a className="el-event-instagram" href={instagram} target="_blank" rel="noopener noreferrer"><SourceIcon asset={{ src: "/icons/instagram.svg", width: 16, height: 16 }} size={16} /><span>{copy.instagramProfile}</span><bdi dir="ltr">@{new URL(instagram).pathname.split("/")[1]}</bdi></a>}
@@ -88,6 +92,12 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
       {favoriteError && <ErrorState message={favoriteError} />}
     </div>
     {purchasable && <EventPurchase event={event} open={availability === "open"} closedLabel={availability === "sold_out" ? copy.soldOut : availability === "checking" ? copy.getTicket : copy.closed} />}
+    {externalBooking && <footer className="el-action-footer el-external-booking">
+      {externalAvailability === "open" ? <>
+        <p>پرداخت در <bdi dir="ltr">{new URL(externalBooking).hostname}</bdi></p>
+        <a className="el-button el-button-primary" href={externalBooking} rel="noreferrer">خرید بلیت در سایت دیگر <ArrowUpRight size={18} aria-hidden="true" /></a>
+      </> : <Button disabled>{externalAvailability === "sold_out" ? copy.soldOut : externalAvailability === "checking" ? copy.getTicket : copy.closed}</Button>}
+    </footer>}
     {playingVideo && event.program?.video_url && <EventVideo url={event.program.video_url} poster={event.image} title={event.title} onClose={()=>setPlayingVideo(false)}/>}
     {sharing && <EventShare event={event} onClose={() => setSharing(false)} />}
   </main>;

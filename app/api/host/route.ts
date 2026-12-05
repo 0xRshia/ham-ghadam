@@ -3,7 +3,8 @@ import { decodeEvent } from "@/lib/event-schedule";
 import { faContent } from "@/locales/domain-fa";
 import { database } from "@/db";
 import { eventSelect } from "@/lib/events";
-import { readEventInput, readEventTeaser } from "@/lib/event-input";
+import { listEventCategories } from "@/lib/event-categories";
+import { readEventInput, readEventTeaser, readExternalBookingUrl } from "@/lib/event-input";
 import {
   ApiError,
   boundary,
@@ -28,7 +29,7 @@ export const GET = (req: Request) =>
       throw new ApiError(400, faContent.invalidPageNumber);
     const page = Number(pageValue);
     const selected = url.searchParams.get("event") || "all";
-    const [events, attendees, sales, totals, attendeeCount] = await db.batch([
+    const [[events, attendees, sales, totals, attendeeCount], categories] = await Promise.all([db.batch([
       db
         .prepare(eventSelect + " WHERE e.host_id=?2 ORDER BY e.starts_at DESC")
         .bind(Date.now(), host.id),
@@ -52,9 +53,10 @@ export const GET = (req: Request) =>
           "SELECT COUNT(*) total FROM reservations r JOIN events e ON e.id=r.event_id WHERE e.host_id=?1 AND r.status IN ('confirmed','paid_unfulfilled') AND (?2='all' OR e.id=?2)",
         )
         .bind(host.id, selected),
-    ]);
+    ]), listEventCategories()]);
     return json({
       events: (events.results as Record<string, unknown>[]).map(decodeEvent),
+      categories,
       attendees: attendees.results,
       sales: sales.results,
       stats: totals.results[0],
@@ -96,9 +98,10 @@ export const POST = (req: Request) =>
       if (!r) throw new ApiError(409, "اطلاعات رویداد تغییر کرده است. صفحه را تازه کنید.");
       return json({ ok: true });
     }
-    const { title, description, venue, address, city, category, start, end, schedule, registrationEnd, location, price, originalPrice, capacity } = readEventInput(data);
+    const { title, description, venue, address, city, category, start, end, schedule, registrationEnd, location, price, originalPrice, capacity } = readEventInput(data, undefined, await listEventCategories());
     const scheduleJson = schedule ? JSON.stringify(schedule) : null;
     const teaser = readEventTeaser(data);
+    const externalBookingUrl = readExternalBookingUrl(data);
     const agreement = readOrganizerAgreement(data.organizerAgreement);
     const id = crypto.randomUUID();
     const contractEvent = { id, host_id: host.id, title, starts_at: start, ends_at: end, schedule_json: scheduleJson, venue, address, city, capacity, price, maps_url: location.url };
@@ -107,7 +110,7 @@ export const POST = (req: Request) =>
       await db.batch([
         db
           .prepare(
-            "INSERT INTO events(id,host_id,title,description,category,venue,address,city,lat,lng,starts_at,ends_at,price,capacity,image,published,sample,created_at,maps_url,registration_ends_at,original_price,teaser_url,schedule_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,?,?,?,?,?,?)",
+            "INSERT INTO events(id,host_id,title,description,category,venue,address,city,lat,lng,starts_at,ends_at,price,capacity,image,published,sample,created_at,maps_url,registration_ends_at,original_price,teaser_url,schedule_json,external_booking_url) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,?,?,?,?,?,?,?)",
           )
           .bind(
             id,
@@ -131,6 +134,7 @@ export const POST = (req: Request) =>
             originalPrice,
             teaser,
             scheduleJson,
+            externalBookingUrl,
           ),
         organizerAgreementStatement(contractEvent, host.id, agreement),
         ...media.rows.map((row) =>

@@ -91,6 +91,7 @@ try {
       before.events = before.events.map(({ teaser, ...event }) => ({ ...event, teaser_url: teaser }));
       before.reservations = before.reservations.map(reservation => ({ ...reservation, squirrel_coupon_code: null, squirrel_coupon_discount: 0 }));
     }
+    before.events = before.events.map(event => ({ ...event, external_booking_url: null }));
     if (branch === "stage") {
       before.squirrel_reward_sessions = before.squirrel_reward_sessions.map(session => ({
         ...session, reward_mode: "coupon", user_id: null, handoff_hash: null, handoff_expires_at: null,
@@ -131,6 +132,9 @@ try {
       const revision = db.prepare("SELECT revision FROM events WHERE id='organizer-event'").get().revision;
       db.exec("UPDATE events SET teaser_url=NULL WHERE id='organizer-event'");
       assert.deepEqual(plain(db.prepare("SELECT teaser_url,revision FROM events WHERE id='organizer-event'").get()), { teaser_url: null, revision: revision + 1 });
+      const externalBookingUrl = "https://tickets.example.test/event";
+      db.prepare("UPDATE events SET external_booking_url=? WHERE id='organizer-event'").run(externalBookingUrl);
+      assert.deepEqual(plain(db.prepare("SELECT external_booking_url,revision FROM events WHERE id='organizer-event'").get()), { external_booking_url: externalBookingUrl, revision: revision + 2 });
       assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
       assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
       if (branch === "stage-wallet") {

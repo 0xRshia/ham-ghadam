@@ -12,7 +12,8 @@ import { DeferredLoading } from "@/components/ui/deferred-loading";
 const AdvancedProgram = dynamic(() => import("./advanced-program"), { loading: DeferredLoading });
 import { useResource } from "@/hooks/use-resource";
 import { api, ClientError } from "@/lib/client";
-import { categories, digits } from "@/lib/types";
+import { digits, type EventCategory } from "@/lib/types";
+import { FastCategorySelect } from "./category-select";
 import { IMAGE_FILE_ACCEPT, MAX_GALLERY_IMAGES } from "@/lib/media-policy";
 import { persianInput } from "@/lib/persian-date";
 import type { FastEvent, FastOrganizer } from "@/lib/fast-types";
@@ -29,7 +30,7 @@ import { EventCoordinatesField } from "@/components/event/event-coordinates-fiel
 import { EVENT_COORDINATE_INPUT_ERROR, formatEventCoordinates, parseEventCoordinates, splitEventCoordinates } from "@/lib/event-coordinates";
 import { EventPriceFields } from "@/components/event/event-price-fields";
 
-type Draft = { title: string; description: string; teaser: string; category: string; host_id: string | null; organizer_id: string | null; organizer_name: string; instagram_handle: string; instagram_url: string; venue: string; address: string; city: string; maps_url: string; coordinates: string; registrationDate: string; registrationTime: string; price: string; original_price: string; capacity: string };
+type Draft = { title: string; description: string; teaser: string; category: string; host_id: string | null; organizer_id: string | null; organizer_name: string; instagram_handle: string; instagram_url: string; venue: string; address: string; city: string; maps_url: string; coordinates: string; registrationDate: string; registrationTime: string; price: string; original_price: string; external_booking_url: string; capacity: string };
 type ImageDraft = { id: string; url: string; file?: File };
 const time = (value: number | null) => value === null ? "" : new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
 
@@ -44,6 +45,7 @@ function initialDraft(event?: FastEvent): Draft {
     // Zero is the stored "not specified" value; show it as an empty optional field.
     price: event?.price ? String(event.price) : "",
     original_price: event?.original_price == null ? "" : String(event.original_price),
+    external_booking_url: event?.external_booking_url ?? "",
     capacity: event?.capacity == null ? "" : String(event.capacity),
   };
 }
@@ -57,7 +59,7 @@ function AdvancedSettings({ event, disabled }: { event: FastEvent; disabled: boo
   </fieldset>;
 }
 
-export function FastEventEditor({ initial, organizers }: { initial?: FastEvent; organizers: FastOrganizer[] }) {
+export function FastEventEditor({ initial, organizers, categories }: { initial?: FastEvent; organizers: FastOrganizer[]; categories: EventCategory[] }) {
   const navigate = useAppNavigate();
   const directory = useResource<{ organizers: FastOrganizer[] }>("/api/fast/organizers", { organizers });
   const availableOrganizers = directory.data?.organizers ?? organizers;
@@ -169,7 +171,7 @@ export function FastEventEditor({ initial, organizers }: { initial?: FastEvent; 
         {field("title", f.eventTitle, { required: true, maxLength: 120, wide: true })}
         <div className={`${styles.field} ${styles.wide}`}><label htmlFor="event-description">{f.aboutEvent}</label><textarea id="event-description" required maxLength={4000} rows={8} disabled={busy} value={draft.description} onChange={e => change("description", e.target.value)} aria-describedby="event-description-help" /><small id="event-description-help" className={styles.muted}>بین پاراگراف‌ها یک خط خالی بگذارید. خط‌های جدید و فاصلهٔ پاراگراف‌ها در صفحهٔ رویداد حفظ می‌شوند.</small></div>
         <EventTeaserField className={`${styles.field} ${styles.wide}`} value={draft.teaser} onChange={value => change("teaser", value)} disabled={busy} />
-        <label className={styles.field}>{f.category}<select value={draft.category} disabled={busy} onChange={e => change("category", e.target.value)}>{categories.filter(item => item.id !== "all").map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+        <FastCategorySelect label={f.category} value={draft.category} categories={categories} disabled={busy} onChange={value => change("category", value)} />
         <OrganizerField organizers={availableOrganizers} hostId={draft.host_id} organizerId={draft.organizer_id} name={draft.organizer_name} instagramHandle={draft.instagram_handle} disabled={busy} identityLocked={!!locked} onInstagramChange={value => change("instagram_handle", value)} onChange={value => { setDraft(current => ({ ...current, ...value, organizer_name: value.organizer_name ?? "" })); setDirty(true); setSaved(false); }} />
         <label className={`${styles.field} ${styles.wide}`}>{t.instagram}<input type="text" dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={2048} placeholder="@hamghadam" aria-describedby="event-instagram-hint" disabled={busy} value={draft.instagram_url} onChange={e => change("instagram_url", e.target.value)} /><small id="event-instagram-hint" className={styles.muted}>{t.eventInstagramHint}</small></label>
         {field("venue", f.venueName, { required: true, maxLength: 120, disabled: locked })}
@@ -193,7 +195,7 @@ export function FastEventEditor({ initial, organizers }: { initial?: FastEvent; 
         {(draft.registrationDate || draft.registrationTime) && <fieldset className={styles.dateGroup} disabled={busy}><legend>{f.registrationDeadline}</legend><div className={`${styles.calendar} ${styles.field}`}><EventDateTimeField label={f.registrationDeadline} dateValue={draft.registrationDate} time={draft.registrationTime} onDateChange={value => change("registrationDate", value)} onTimeChange={value => change("registrationTime", value)} disabled={busy} /></div></fieldset>}
       </section>
       <section className={styles.card}><h2>{t.priceAndCapacity}</h2><div className={styles.grid}>
-        <EventPriceFields price={draft.price} originalPrice={draft.original_price} onChange={change} disabled={busy} fieldClassName={styles.field} hintClassName={styles.muted} />
+        <EventPriceFields price={draft.price} originalPrice={draft.original_price} externalBookingUrl={draft.external_booking_url} onChange={change} disabled={busy} fieldClassName={styles.field} hintClassName={styles.muted} />
         {field("capacity", f.optionalCapacity, { inputMode: "numeric", placeholder: t.unlimited })}
       </div></section>
       <section className={styles.card}><h2><ImagePlus size={18} /> {t.images}</h2><p className={styles.muted}>{f.imageRequirements}</p>

@@ -32,6 +32,7 @@ declare namespace Cloudflare {
     ADMIN_PHONES?: string;
     FAST_ADMIN_USERNAME?: string;
     FAST_ADMIN_PASSWORD_HASH?: string;
+    OPS_ANALYTICS_INGEST_TOKEN?: string;
     // TODO(PRODUCTION): REMOVE_TEMP_LOGIN
     TEMP_LOGIN_ENABLED?: string;
     SEED_SAMPLE_EVENTS?: string;

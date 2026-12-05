@@ -1,5 +1,6 @@
 import { faContent } from "@/locales/domain-fa";
 import type { Organizer } from "./community-types";
+export type EventCategory = { id: string; label: string };
 export type EventItem = {
   schedule?: import("./event-schedule").FlexibleSchedule | null;
   sheet_managed?: boolean;
@@ -11,9 +12,11 @@ export type EventItem = {
   instagram_url?: string | null;
   teaser?: string | null;
   teaser_url?: string | null;
+  external_booking_url?: string | null;
   title: string;
   description: string;
   category: string;
+  category_label?: string | null;
   venue: string;
   address: string;
   city: string;
@@ -60,6 +63,7 @@ export type EventCatalog = {
   events: EventItem[];
   suggestions: EventSuggestion[];
   serverNow?: number;
+  categories?: EventCategory[];
 };
 export type User = { id: string; phone: string; name: string; isHost: boolean; isAdmin: boolean };
 // TODO(PRODUCTION): REMOVE_TEMP_LOGIN — remove the immediate-user response when retiring demo login.
@@ -89,13 +93,14 @@ export type Reservation = {
   phone?: string;
   name?: string;
 };
-export const categories = [
+export const categories: EventCategory[] = [
   { id: "all", label: faContent.allEventsLegacy },
   { id: "music", label: faContent.music },
   { id: "art", label: faContent.art },
   { id: "books", label: faContent.books },
   { id: "games", label: faContent.games },
   { id: "coffee", label: faContent.coffee },
+  { id: "sports", label: faContent.sports },
   { id: "uncategorized", label: "بدون دسته‌بندی" },
 ];
 const numberFormatter = new Intl.NumberFormat("fa-IR");

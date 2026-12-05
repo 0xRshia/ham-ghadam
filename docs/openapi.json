@@ -1440,6 +1440,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventCategory"
+                      }
+                    },
                     "events": {
                       "type": "array",
                       "items": {
@@ -1465,6 +1471,7 @@
                   },
                   "required": [
                     "events",
+                    "categories",
                     "serverNow",
                     "suggestions"
                   ]
@@ -1657,7 +1664,7 @@
         ],
         "summary": "ساخت یا بازیابی رزرو رویداد قیمت‌دار با کلید یکتا",
         "operationId": "postApiReservations",
-        "description": "فقط رویداد با قیمت بیشتر از صفر و زمان شروع/پایان دقیق قابل خرید است؛ رویداد بدون قیمت یا تکرارشونده 403 می‌گیرد. ۱ تا ۶ بلیت؛ مبلغ در سرور محاسبه و رزرو تا ۱۵ دقیقه برای پرداخت نگه داشته می‌شود. کوپن معتبر بازی حداکثر ۳۰۰٬۰۰۰ تومان از مبلغ این سفارش کم می‌کند و کل مبلغ صفر می‌تواند فوراً تأیید شود. ظرفیت صفر یا پرشده 409 می‌دهد. نام در صورت حذف از حساب گرفته می‌شود و باید معتبر باشد؛ شماره از حساب است. requestKey تکراری با رویداد، تعداد، رده یا کوپن متفاوت 409 می‌دهد. حداکثر ۶۰ درخواست در ساعت برای کاربر.",
+        "description": "خرید داخل هم‌قدم برای رویداد با قیمت مثبت و زمان شروع/پایان دقیق است. درخواست رزرو جدید برای رویداد بدون قیمت، تکرارشونده یا دارای پیوند ثبت‌نام بیرونی 403 می‌گیرد. ۱ تا ۶ بلیت؛ مبلغ در سرور محاسبه و رزرو تا ۱۵ دقیقه برای پرداخت نگه داشته می‌شود. کوپن معتبر بازی حداکثر ۳۰۰٬۰۰۰ تومان از مبلغ این سفارش کم می‌کند و کل مبلغ صفر می‌تواند فوراً تأیید شود. ظرفیت صفر یا پرشده 409 می‌دهد. نام در صورت حذف از حساب گرفته می‌شود و باید معتبر باشد؛ شماره از حساب است. requestKey تکراری با رویداد، تعداد، رده یا کوپن متفاوت 409 می‌دهد. حداکثر ۶۰ درخواست در ساعت برای کاربر.",
         "security": [
           {
             "SessionCookie": []
@@ -3898,6 +3905,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventCategory"
+                      }
+                    },
                     "events": {
                       "type": "array",
                       "items": {
@@ -3979,6 +3992,7 @@
                   },
                   "required": [
                     "events",
+                    "categories",
                     "attendees",
                     "sales",
                     "stats",
@@ -7274,6 +7288,88 @@
         }
       }
     },
+    "/api/fast/categories": {
+      "post": {
+        "tags": [
+          "مدیریت سریع"
+        ],
+        "summary": "افزودن دسته‌بندی رویداد",
+        "operationId": "createFastEventCategory",
+        "description": "نام یکتا پس از نرمال‌سازی؛ دسته در فرم رویداد و کاتالوگ ارائه می‌شود.",
+        "security": [
+          {
+            "FastSessionCookie": []
+          }
+        ],
+        "x-source": "app/api/fast/categories/route.ts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "label"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "دسته‌بندی افزوده شد",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "category"
+                  ],
+                  "properties": {
+                    "category": {
+                      "$ref": "#/components/schemas/EventCategory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
     "/api/fast/events": {
       "get": {
         "tags": [
@@ -9782,14 +9878,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "music",
-                "art",
-                "books",
-                "games",
-                "coffee",
-                "uncategorized"
-              ]
+              "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
             }
           },
           "notification_preferences": {
@@ -10096,6 +10185,22 @@
         ],
         "description": "زمان هر بخش باید در بازهٔ رویداد باشد؛ شناسه‌های بخش‌ها یکتا هستند. revision دریافتی برای ذخیرهٔ بعدی لازم است."
       },
+      "EventCategory": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
       "Event": {
         "type": "object",
         "properties": {
@@ -10129,14 +10234,12 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "music",
-              "art",
-              "books",
-              "games",
-              "coffee",
-              "uncategorized"
-            ]
+            "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
+          },
+          "category_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "نام نمایشی دسته‌بندی افزوده‌شده از پنل؛ برای دسته‌های ثابت null است."
           },
           "venue": {
             "type": "string"
@@ -10255,7 +10358,10 @@
           },
           "sheet_managed": {
             "type": "boolean",
-            "description": "اطلاعات اصلی و پوستر از شیت مدیریت می‌شوند؛ فقط دسته‌بندی، قیمت و تخفیف، گالری و تیزر با PUT پنل قابل تغییرند."
+            "description": "اطلاعات اصلی و پوستر از شیت مدیریت می‌شوند؛ فقط دسته‌بندی، قیمت، تخفیف، پیوند ثبت‌نام، گالری و تیزر با PUT پنل قابل تغییرند."
+          },
+          "external_booking_url": {
+            "$ref": "#/components/schemas/ExternalBookingUrl"
           },
           "teaser_url": {
             "type": "string",
@@ -10956,14 +11062,7 @@
             "properties": {
               "category": {
                 "type": "string",
-                "enum": [
-                  "music",
-                  "art",
-                  "books",
-                  "games",
-                  "coffee",
-                  "uncategorized"
-                ]
+                "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
               },
               "ticket_items": {
                 "type": "array",
@@ -11414,14 +11513,7 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "music",
-              "art",
-              "books",
-              "games",
-              "coffee",
-              "uncategorized"
-            ]
+            "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
           },
           "date": {
             "type": "string",
@@ -11519,6 +11611,9 @@
           },
           "organizerAgreement": {
             "$ref": "#/components/schemas/OrganizerAgreement"
+          },
+          "external_booking_url": {
+            "$ref": "#/components/schemas/ExternalBookingUrl"
           },
           "teaser_url": {
             "type": "string",
@@ -12545,16 +12640,8 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "music",
-                "art",
-                "books",
-                "games",
-                "coffee",
-                "uncategorized"
-              ]
-            },
-            "maxItems": 6
+              "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
+            }
           },
           "notification_preferences": {
             "type": "object",
@@ -13014,9 +13101,18 @@
           }
         ]
       },
+      "ExternalBookingUrl": {
+        "type": "string",
+        "nullable": true,
+        "maxLength": 2048,
+        "description": "نشانی اختیاری HTTPS صفحهٔ خرید در سایتی دیگر. برای رویداد قیمت‌دار و باز، دکمهٔ خرید به این صفحه می‌رود. خالی یا null مقدار را پاک می‌کند و نبود فیلد در ویرایش مقدار قبلی را حفظ می‌کند."
+      },
       "FastEventInput": {
         "type": "object",
         "properties": {
+          "external_booking_url": {
+            "$ref": "#/components/schemas/ExternalBookingUrl"
+          },
           "original_price": {
             "oneOf": [
               {
@@ -13063,14 +13159,7 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "music",
-              "art",
-              "books",
-              "games",
-              "coffee",
-              "uncategorized"
-            ]
+            "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
           },
           "date": {
             "type": "string",
@@ -13609,20 +13698,16 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "external_booking_url": {
+            "$ref": "#/components/schemas/ExternalBookingUrl"
+          },
           "revision": {
             "type": "integer",
             "minimum": 1
           },
           "category": {
             "type": "string",
-            "enum": [
-              "music",
-              "art",
-              "books",
-              "games",
-              "coffee",
-              "uncategorized"
-            ]
+            "description": "شناسهٔ دسته‌بندی از فهرست کاتالوگ. ورزشی از شناسهٔ sports استفاده می‌کند."
           },
           "galleryItems": {
             "type": "array",
