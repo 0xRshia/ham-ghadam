@@ -132,7 +132,8 @@ try {
   console.log("PASS corrected source map links reach persisted coordinates and rejected social links preserve the previous published event");
 
   const teaser = "https://www.instagram.com/reel/SheetTeaser/";
-  event=await writer.saveFastEvent({revision:event.revision,category:"art",teaser,price:"450000",original_price:"600000"},[],event.id);
+  const externalBookingUrl = "https://tickets.example.test/event?session=3";
+  event=await writer.saveFastEvent({revision:event.revision,category:"art",teaser,external_booking_url:externalBookingUrl,price:"450000",original_price:"600000"},[],event.id);
   assert.equal(event.teaser,teaser);
   assert.equal(event.price,450000); assert.equal(event.original_price,600000);
   currentRows=[{...rows[0],"اسم ایونت":rows[1]["اسم ایونت"]}];
@@ -141,6 +142,7 @@ try {
   assert.equal(event.teaser,teaser,"Sheet updates preserve the manually authored teaser");
   assert.equal(event.price,450000,"Sheet updates preserve the manually entered price");
   assert.equal(event.original_price,600000,"Sheet updates preserve the manually entered discount");
+  assert.equal(event.external_booking_url,externalBookingUrl,"Sheet updates preserve the booking destination");
   await assert.rejects(writer.saveFastEvent({revision:event.revision,category:"art",price:"450000",original_price:"400000"},[],event.id), error => error.status === 400);
   event=await writer.saveFastEvent({revision:event.revision,category:"art"},[],event.id);
   assert.equal(event.teaser,teaser,"Omitting teaser during a sheet-event edit preserves it");

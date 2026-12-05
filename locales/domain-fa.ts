@@ -858,6 +858,7 @@ export const faContent = {
   books: "کتاب و گفتگو",
   games: "بازی و دورهمی",
   coffee: "قهوه و کافه",
+  sports: "ورزشی",
 } as const;
 
 export const faMessages = {

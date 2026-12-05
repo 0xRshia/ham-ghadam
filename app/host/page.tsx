@@ -53,6 +53,7 @@ import {
   date,
   fa,
   faDigits,
+  type EventCategory,
   type EventItem,
   type Reservation,
 } from "@/lib/types";
@@ -68,6 +69,7 @@ type HostData = {
   };
   attendeeTotal: number;
   events: EventItem[];
+  categories?: EventCategory[];
   attendees: (Reservation & { sample?: number })[];
   sales: { day: string; sales: number; tickets: number }[];
   serverNow: number;
@@ -605,6 +607,7 @@ function HostDashboard() {
           <DialogDescription>
             {faContent.createEventHint}</DialogDescription>
           {open && <EventForm
+            categories={data.categories}
             saving={saving}
             onSavingChange={setSaving}
             onCancel={() => setOpen(false)}

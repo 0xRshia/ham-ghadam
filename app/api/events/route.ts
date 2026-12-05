@@ -2,6 +2,8 @@ import { availableEventSql, decodeEvent, eventAvailable, eventSortTime } from "@
 import { database, config } from "@/db";
 import { boundary, currentUser, json } from "@/lib/server";
 import { seedSamples, eventSelect } from "@/lib/events";
+import { listEventCategories } from "@/lib/event-categories";
+import { categoryCopy } from "@/locales/fa";
 import {
   rankSuggestions,
   type ConfirmedEventHistory,
@@ -16,7 +18,7 @@ export const GET = (req: Request) =>
     const db = database();
     const now = Date.now();
     const includeSamples = config().SEED_SAMPLE_EVENTS !== "true" ? 0 : 1;
-    const [catalog, sales, history] = await Promise.all([
+    const [catalog, sales, history, categories] = await Promise.all([
       db
         .prepare(
           eventSelect +
@@ -38,11 +40,13 @@ export const GET = (req: Request) =>
             .bind(user.id)
             .all<ConfirmedEventHistory>()
         : null,
+      listEventCategories(),
     ]);
     const events = catalog.results.map(decodeEvent).filter(event => eventAvailable(event, now)).sort((a,b) => eventSortTime(a,now)-eventSortTime(b,now) || a.id.localeCompare(b.id));
     return json(
       {
         events,
+        categories: [categoryCopy[0], ...categories],
         viewerId: user?.id ?? null,
         serverNow: now,
         suggestions: rankSuggestions(

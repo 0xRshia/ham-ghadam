@@ -17,6 +17,7 @@ import { Header, SectionHeading, ErrorState, LoadingState } from "./primitives";
 import { VuesaxIcon } from "./vuesax-icon";
 
 const normalize = (value: string) => value.replace(/ي/g,"ی").replace(/ك/g,"ک").trim().toLocaleLowerCase("fa");
+const categoryBanners = new Set(["music", "art", "books", "games", "coffee"]);
 type ResultKind = "all" | "events" | "collections" | "organizers";
 export function Explorer({ showResults = false, freeOnly = false }: { showResults?: boolean; freeOnly?: boolean }) {
   const {filters,updateFilters}=useEventBrowse();
@@ -34,10 +35,10 @@ export function Explorer({ showResults = false, freeOnly = false }: { showResult
   const visibleEvents=query || filters.sort === "distance" ? events : [...events].sort((a,b)=>b.attendees-a.attendees || eventSortTime(a, now ?? 0)-eventSortTime(b, now ?? 0));
   return <main className="el-explorer"><Header title={freeOnly ? copy.freeEvents : copy.explore} actions={<AppLink href="/filters" className="el-icon-button" aria-label={copy.filters}><VuesaxIcon name="setting-4"/></AppLink>}/>
     <form className="el-search" onSubmit={event=>{event.preventDefault();setSearching(true);}}><VuesaxIcon name="search-normal"/><input aria-label={copy.searchLabel} placeholder={copy.searchEverything} value={filters.query} onFocus={()=>setSearching(true)} onChange={event=>updateFilters({query:event.target.value})}/>{resultsMode && <button type="button" className="el-icon-button" aria-label={copy.clearSearch} onClick={()=>{updateFilters({query:"",category:"all"});setSearching(false);setKind("all");}}><VuesaxIcon name="close-circle"/></button>}</form>
-    {!resultsMode ? <section className="el-category-browser"><SectionHeading>{copy.browseCategories}</SectionHeading><div className="el-category-list">{categoryCopy.filter(item=>item.id!=="all").map((category,index)=>{
+    {!resultsMode ? <section className="el-category-browser"><SectionHeading>{copy.browseCategories}</SectionHeading><div className="el-category-list">{(catalog?.categories ?? categoryCopy).filter(item=>item.id!=="all").map((category,index)=>{
       return <button key={category.id} className="el-category el-category-3d" onClick={()=>{updateFilters({category:category.id});setKind("events");}}>
-        <ResponsiveImage priority={index === 0} sizes="(max-width: 375px) calc(100vw - 48px), 327px" src={`/banners/squirrel/${category.id}.webp`} width={1983} height={793} alt=""/>
-        <strong>{categoryLines(category.label)}</strong><span>{fa(counts.filter(event=>event.category===category.id).length)} {copy.upcomingCount}</span>
+        <ResponsiveImage priority={index === 0} sizes="(max-width: 375px) calc(100vw - 48px), 327px" src={`/banners/squirrel/${categoryBanners.has(category.id) ? category.id : "uncategorized"}.webp`} width={1983} height={793} alt=""/>
+        <strong dir="auto">{categoryLines(category.label)}</strong><span>{fa(counts.filter(event=>event.category===category.id).length)} {copy.upcomingCount}</span>
       </button>;
     })}</div><AppLink className="el-button el-button-secondary" href="/events?view=all">{copy.browseAllEvents}</AppLink>{loading && <LoadingState/>}{error && <ErrorState message={error} retry={reload}/>}</section> : <>
       <div className="el-filter-chips" role="group" aria-label={copy.searchResults}>{([{id:"all",label:copy.allResults},{id:"events",label:copy.events},{id:"collections",label:copy.collections},{id:"organizers",label:copy.organizers}] as const).map(tab=><button key={tab.id} aria-pressed={kind===tab.id} onClick={()=>setKind(tab.id)}>{tab.id==="all" && <VuesaxIcon name="flash"/>}{tab.label}</button>)}</div>

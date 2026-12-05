@@ -5,6 +5,7 @@ export type MapMarkerItem = {
   id: string;
   title: string;
   category: string;
+  category_label?: string | null;
   lat: number | null;
   lng: number | null;
   kind?: "venue";
@@ -63,7 +64,7 @@ export function createMapPoster(items: readonly MapMarkerItem[], selected: strin
   label.setAttribute("aria-hidden", "true");
   label.textContent = distance !== null
     ? `${fa(Math.round(distance * 10) / 10)} ${copy.kilometers}`
-    : venueAppearance?.label ?? categoryCopy.find(category => category.id === representative.category)?.label ?? copy.events;
+    : venueAppearance?.label ?? representative.category_label ?? categoryCopy.find(category => category.id === representative.category)?.label ?? copy.events;
   button.appendChild(label);
 
   const otherItems = items.filter(item => item.id !== representative.id);

@@ -25,7 +25,7 @@ function buildReserveSql(discounted = false) {
     AND ${squirrelCouponDiscountValidSql(gross, "?12")}` : "";
   return `INSERT INTO reservations(id,user_id,event_id,quantity,total,amount_rial,status,request_key,created_at,expires_at,payment_state,attendee_name,attendee_phone${columns})
 SELECT ?1,?2,e.id,?4,${total},${total}*10,CASE WHEN ${total}=0 OR ?9=1 THEN 'confirmed' ELSE 'hold' END,?5,?6,CASE WHEN ${total}=0 OR ?9=1 THEN NULL ELSE ?7 END,CASE WHEN ${total}=0 THEN 'none' WHEN ?9=1 THEN 'skipped_dev' ELSE 'requesting' END,?8,(SELECT phone FROM users WHERE id=?2)${values}
-FROM events e WHERE e.id=?3 AND e.published=1 AND e.starts_at IS NOT NULL AND e.ends_at>?6 AND (e.registration_ends_at IS NULL OR e.registration_ends_at>?6) AND ?4 BETWEEN 1 AND 6 AND NOT EXISTS(SELECT 1 FROM event_ticket_tiers WHERE event_id=e.id AND active=1) AND (e.capacity IS NULL OR ?4+COALESCE((SELECT SUM(quantity) FROM reservations WHERE event_id=e.id AND (status='confirmed' OR (status='hold' AND expires_at>?6))),0)<=e.capacity)
+FROM events e WHERE e.id=?3 AND e.published=1 AND e.external_booking_url IS NULL AND e.starts_at IS NOT NULL AND e.ends_at>?6 AND (e.registration_ends_at IS NULL OR e.registration_ends_at>?6) AND ?4 BETWEEN 1 AND 6 AND NOT EXISTS(SELECT 1 FROM event_ticket_tiers WHERE event_id=e.id AND active=1) AND (e.capacity IS NULL OR ?4+COALESCE((SELECT SUM(quantity) FROM reservations WHERE event_id=e.id AND (status='confirmed' OR (status='hold' AND expires_at>?6))),0)<=e.capacity)
 ${couponCheck}
 ON CONFLICT(user_id,request_key) DO NOTHING RETURNING *`;
 }

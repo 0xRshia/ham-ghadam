@@ -1,13 +1,15 @@
 "use client";
 
 import { useId } from "react";
+import { MAX_EXTERNAL_BOOKING_URL_LENGTH } from "@/lib/external-booking";
 import { copy } from "@/locales/fa";
 import { fastCopy } from "@/locales/fast-fa";
 
-export function EventPriceFields({ price, originalPrice, onChange, disabled, fieldClassName, hintClassName }: {
+export function EventPriceFields({ price, originalPrice, externalBookingUrl, onChange, disabled, fieldClassName, hintClassName }: {
   price?: string;
   originalPrice?: string;
-  onChange?: (field: "price" | "original_price", value: string) => void;
+  externalBookingUrl?: string;
+  onChange?: (field: "price" | "original_price" | "external_booking_url", value: string) => void;
   disabled?: boolean;
   fieldClassName?: string;
   hintClassName?: string;
@@ -23,6 +25,11 @@ export function EventPriceFields({ price, originalPrice, onChange, disabled, fie
       <span id={`${id}-original-label`}>{copy.originalPrice}</span>
       <input name="original_price" aria-labelledby={`${id}-original-label`} aria-describedby={`${id}-original-help`} inputMode="numeric" dir="ltr" maxLength={15} value={originalPrice} disabled={disabled} onChange={event => onChange?.("original_price", event.target.value)} />
       <small id={`${id}-original-help`} className={hintClassName}>{fastCopy.originalPriceHint}</small>
+    </label>
+    <label className={fieldClassName}>
+      <span id={`${id}-external-label`}>پیوند ثبت‌نام در سایت دیگر (اختیاری)</span>
+      <input name="external_booking_url" type="url" dir="ltr" maxLength={MAX_EXTERNAL_BOOKING_URL_LENGTH} spellCheck={false} value={externalBookingUrl} disabled={disabled} aria-labelledby={`${id}-external-label`} aria-describedby={`${id}-external-help`} onChange={event => onChange?.("external_booking_url", event.target.value)} />
+      <small id={`${id}-external-help`} className={hintClassName}>نشانی صفحهٔ خرید با https:// را همراه قیمت هر نفر وارد کنید تا دکمهٔ خرید به همان صفحه برود.</small>
     </label>
   </>;
 }

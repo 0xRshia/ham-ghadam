@@ -124,6 +124,8 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-choice.selected { background: var(--el-surface); }
 .el-action-footer { position: fixed; z-index: 15; inset-block-end: 0; inline-size: 100%; max-inline-size: var(--el-page-width); padding: var(--el-space-8) var(--el-gutter) calc(var(--el-space-8) + env(safe-area-inset-bottom)); background: var(--el-bg); display: flex; align-items: center; justify-content: space-between; gap: var(--el-space-16); }
 .el-action-footer > .el-button:only-child { inline-size: 100%; }
+.el-external-booking { flex-direction: column; align-items: stretch; gap: var(--el-space-8); border-block-start: 1px solid var(--el-border); }
+.el-external-booking p { color: var(--el-muted); font-size: var(--el-font-12); overflow-wrap: anywhere; }
 /* Search and filters: original Vuesax linear assets and the Evenline reference. */
 .el-vuesax-icon { display: inline-block; inline-size: 24px; block-size: 24px; flex: none; background: currentColor; mask: no-repeat center / contain; -webkit-mask: no-repeat center / contain; }
 .el-filters-header { border-block-end: 1px solid var(--el-border); }
@@ -143,7 +145,7 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-filters .el-choice-list { margin-block-start: 16px; padding: 12px; }
 .el-filters .el-choice { padding: 12px; gap: 12px; border-radius: 12px; }
 .el-filters .el-choice > .el-vuesax-icon { inline-size: 20px; block-size: 20px; }
-.el-filter-category-label { flex: 1; min-inline-size: 0; font-size: var(--el-font-12); }
+.el-filter-category-label { flex: 1; min-inline-size: 0; font-size: var(--el-font-12); overflow-wrap: anywhere; }
 .el-filters .el-action-footer { padding-block-start: 16px; padding-block-end: calc(16px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--el-border); }
 .el-explorer .el-search > .el-vuesax-icon { color: var(--el-muted); inline-size: 20px; block-size: 20px; }
 .el-explorer .el-filter-chips .el-vuesax-icon { inline-size: 16px; block-size: 16px; }
@@ -803,7 +805,7 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-category > span { position: relative; margin-block-start: auto; display: inline-flex; align-items: center; block-size: var(--el-space-32); padding-inline: var(--el-space-8); border-radius: var(--el-radius-8); font-size: var(--el-font-10); }
 .el-category-3d { background: transparent; block-size: auto; min-block-size: 132px; aspect-ratio: 2.46; border-radius: var(--el-radius-16); color: #fff; }
 .el-category-3d::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, rgb(0 0 0 / 18%), transparent 60%); pointer-events: none; }
-.el-category-3d strong { z-index: 1; max-inline-size: 48%; font-size: var(--el-font-20); text-shadow: 0 1px 3px rgb(0 0 0 / 35%); }
+.el-category-3d strong { z-index: 1; max-inline-size: 48%; font-size: var(--el-font-20); text-shadow: 0 1px 3px rgb(0 0 0 / 35%); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .el-category-3d > span { z-index: 1; background: rgb(0 0 0 / 20%); flex-shrink: 0; }
 .el-filter-chips { display: flex; gap: var(--el-space-12); overflow-x: auto; padding-inline: var(--el-gutter); margin-block-start: var(--el-space-16); scrollbar-width: none; }
 .el-filter-chips button { flex: none; display: flex; gap: var(--el-space-4); align-items: center; justify-content: center; block-size: var(--el-space-40); padding-inline: var(--el-space-16); border: 0; border-radius: var(--el-radius-12); background: var(--el-inset); color: var(--el-text); font-size: var(--el-font-12); }

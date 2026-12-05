@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/server";
-import { categories, digits, type EventItem } from "@/lib/types";
+import { categories, digits, type EventCategory, type EventItem } from "@/lib/types";
 import { parsePersianDate, persianInput } from "@/lib/persian-date";
 import { validRegistrationDeadline } from "@/lib/registration";
 import { LOCATION_URL_ERROR, parseLocationUrl } from "@/lib/location-url";
@@ -9,6 +9,7 @@ import { copy } from "@/locales/fa";
 import { normalizeEventTeaser, normalizeInstagramTeaser } from "@/lib/event-teaser";
 import { eventTeaserCopy } from "@/locales/event-teaser-fa";
 import { EVENT_COORDINATES_ERROR, parseEventCoordinates } from "@/lib/event-coordinates";
+import { EXTERNAL_BOOKING_URL_ERROR, normalizeExternalBookingUrl } from "@/lib/external-booking";
 import { manualScheduleEnd, parseManualSchedule } from "./manual-event-schedule";
 import { nextManualSession, type FlexibleSchedule } from "./event-schedule";
 
@@ -26,6 +27,13 @@ export function readEventTeaser(data: Record<string, unknown>, previous?: EventI
   return (data.teaser === undefined ? instagram : teaser) ?? null;
 }
 
+export function readExternalBookingUrl(data: Record<string, unknown>, previous?: EventItem) {
+  if (data.external_booking_url === undefined) return previous?.external_booking_url ?? null;
+  const url = normalizeExternalBookingUrl(data.external_booking_url);
+  if (url === undefined) throw new ApiError(400, EXTERNAL_BOOKING_URL_ERROR);
+  return url;
+}
+
 export function readEventPricing(data: Record<string, unknown>, previous?: Pick<EventItem, "price" | "original_price">) {
   // Zero means "unspecified" for event listings. Omission preserves stored
   // amounts; explicit empty values clear them.
@@ -39,7 +47,7 @@ export function readEventPricing(data: Record<string, unknown>, previous?: Pick<
   return { price, originalPrice };
 }
 
-export function readEventInput(data: Record<string, unknown>, previous?: EventItem) {
+export function readEventInput(data: Record<string, unknown>, previous?: EventItem, allowedCategories: readonly EventCategory[] = categories) {
   const labels: Record<string, string> = {
     title: "عنوان رویداد", description: "توضیحات رویداد", venue: "محل برگزاری", address: "نشانی",
     city: "شهر", category: "دسته‌بندی", date: "تاریخ شروع", time: "ساعت شروع",
@@ -119,7 +127,7 @@ export function readEventInput(data: Record<string, unknown>, previous?: EventIt
   // Zero is a valid capacity: it marks the event as sold out ("تکمیل ظرفیت").
   if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 0))
     throw new ApiError(400, "ظرفیت باید عدد صحیح نامنفی باشد؛ برای ظرفیت نامحدود آن را خالی بگذارید.");
-  if (!categories.some(item => item.id === category && item.id !== "all"))
+  if (category === "all" || (category !== previous?.category && !allowedCategories.some(item => item.id === category)))
     throw new ApiError(400, "دسته‌بندی رویداد معتبر نیست. یکی از دسته‌های فهرست را انتخاب کنید.");
   return { title, description, venue, address, city, category, start, end, schedule, registrationEnd, location, price, originalPrice, capacity };
 }

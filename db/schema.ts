@@ -65,6 +65,7 @@ export const events = sqliteTable(
     organizer_name: text("organizer_name"),
     instagram_url: text("instagram_url"),
     teaser_url: text("teaser_url"),
+    external_booking_url: text("external_booking_url"),
     title: text("title").notNull(),
     description: text("description").notNull(),
     category: text("category").notNull(),
@@ -93,6 +94,12 @@ export const events = sqliteTable(
     index("idx_events_organizer").on(t.organizer_id),
   ],
 );
+export const eventCategories = sqliteTable("event_categories", {
+  id: text("id").primaryKey().notNull(),
+  label: text("label").notNull(),
+  label_key: text("label_key").notNull().unique(),
+  created_at: integer("created_at").notNull(),
+});
 export const fastSessions = sqliteTable("fast_sessions", {
   hash: text("hash").primaryKey(),
   credential_fingerprint: text("credential_fingerprint").notNull(),
@@ -505,3 +512,20 @@ export const entryTickets = sqliteTable("entry_tickets", {
   uniqueIndex("idx_entry_tickets_qr").on(t.qr_code),
   index("idx_entry_tickets_phone").on(t.phone, t.issued_at),
 ]);
+
+export const opsWorkspace = sqliteTable("ops_workspace", {
+  id: integer("id").primaryKey(),
+  revision: integer("revision").notNull(),
+  payload: text("payload").notNull(),
+});
+
+export const opsTrackingEvents = sqliteTable("ops_tracking_events", {
+  event_id: text("event_id").primaryKey().notNull(),
+  day: text("day").notNull(),
+  happened_at: text("happened_at").notNull(),
+  visitor_id: text("visitor_id").notNull(),
+  name: text("name").notNull(),
+  channel: text("channel").notNull(),
+  event_key: text("event_key").notNull(),
+  detail: text("detail").notNull(),
+}, t => [index("idx_ops_tracking_events_day").on(t.day)]);

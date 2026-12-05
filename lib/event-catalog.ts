@@ -1,5 +1,5 @@
 import { eventAvailable, eventSortTime, nextScheduleDay } from "./event-schedule";
-import { distanceKm, type EventItem, type EventSuggestion } from "./types";
+import { categories, distanceKm, type EventItem, type EventSuggestion } from "./types";
 import { visibleSuggestions } from "./recommendations";
 import { DISCOVERY_ONLY } from "./product-mode";
 import { registrationState } from "./registration";
@@ -36,7 +36,8 @@ export function hasEventCoordinates<T extends { lat: number | null; lng: number 
 
 export function filterEvents(events: EventItem[], filters: CatalogFilters, now: number) {
   const { point, city, category, free, when, query, sort } = filters;
-  const normalize = (value: string) => value.replace(/ي/g, "ی").replace(/ك/g, "ک");
+  const normalize = (value: string) => value.replace(/ي/g, "ی").replace(/ك/g, "ک").toLocaleLowerCase("fa");
+  const search = normalize(query.trim());
   return events.map((event) => ({
     ...event,
     distance: point && hasEventCoordinates(event)
@@ -47,7 +48,7 @@ export function filterEvents(events: EventItem[], filters: CatalogFilters, now: 
     (category === "all" || event.category === category) &&
     (DISCOVERY_ONLY || !free || (event.minimum_price ?? event.price) === 0) &&
     (when === "all" || (nextScheduleDay(event, now) !== null && eventSortTime(event, now) < now + (when === "week" ? 7 : 1) * 86400000)) &&
-    normalize(`${event.title} ${event.venue} ${event.address}`).includes(normalize(query.trim())),
+    (!search || normalize(`${event.title} ${event.venue} ${event.address} ${event.category_label ?? categories.find(item => item.id === event.category)?.label ?? ""}`).includes(search)),
   ).sort((a, b) => {
     const tie = eventSortTime(a, now) - eventSortTime(b, now) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     if (sort === "distance") {

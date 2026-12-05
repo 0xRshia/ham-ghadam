@@ -149,6 +149,7 @@ export const categoryCopy = [
   { id: "music", label: "موسیقی" },
   { id: "art", label: "هنر و تجربه" }, { id: "books", label: "کتاب و گفتگو" },
   { id: "games", label: "بازی و دورهمی" }, { id: "coffee", label: "قهوه و کافه" },
+  { id: "sports", label: "ورزشی" },
   { id: "uncategorized", label: "بدون دسته‌بندی" },
 ] as const;
 

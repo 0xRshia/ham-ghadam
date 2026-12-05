@@ -32,12 +32,10 @@ type MapRuntime = { active: boolean; map: Leaflet.Map; leaflet: typeof Leaflet; 
 type DrawerSnap = "collapsed" | "preview" | "expanded";
 type MapLayer = "events" | "places";
 const drawerSnaps: DrawerSnap[] = ["collapsed", "preview", "expanded"];
-const mapCategoryIcons = { all: "flash", music: "music", art: "brush", books: "book", games: "game", coffee: "coffee", uncategorized: "flash" } as const;
+const mapCategoryIcons: Record<string, Parameters<typeof VuesaxIcon>[0]["name"]> = {
+  all: "flash", music: "music", art: "brush", books: "book", games: "game", coffee: "coffee", uncategorized: "flash",
+};
 const featuredMapCategories = ["all", "art", "music"];
-const mapCategories = [
-  ...featuredMapCategories.flatMap(id => categoryCopy.filter(category => category.id === id)),
-  ...categoryCopy.filter(category => !featuredMapCategories.includes(category.id)),
-];
 const noVenues: Venue[] = [];
 
 function MapCanvas({ events, configuration, view, selected, onSelect, onMove, selectLocation }: {
@@ -155,6 +153,11 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const navigate = useAppNavigate();
   const { filters, updateFilters, completeMapIntroduction } = useEventBrowse();
   const { catalog, loading, error, reload } = useEventCatalog();
+  const categories = catalog?.categories ?? categoryCopy;
+  const mapCategories = [
+    ...featuredMapCategories.flatMap(id => categories.filter(category => category.id === id)),
+    ...categories.filter(category => !featuredMapCategories.includes(category.id)),
+  ];
   const now = useCatalogClock(catalog);
   const [draft, setDraft] = useState(filters);
   const [layer, setLayer] = useState<MapLayer>(initialLayer);
@@ -361,7 +364,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
       </div>
       {!showingPlaces && <div className="el-filter-chips el-map-category-chips" role="group" aria-label={copy.categories}>
         {mapCategories.map(category => <button key={category.id} aria-pressed={draft.category === category.id} onClick={() => setDraft(current => ({ ...current, category: category.id }))}>
-          <VuesaxIcon name={mapCategoryIcons[category.id]} />
+          <VuesaxIcon name={mapCategoryIcons[category.id] ?? "flash"} />
           {category.id === "all" ? copy.allResults : category.id === "art" ? copy.mapArtAndGalleries : category.label}
         </button>)}
       </div>}

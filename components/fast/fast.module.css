@@ -18,6 +18,10 @@
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
 .field input:disabled, .field select:disabled { opacity: .65; }
 .field input[type=file] { font-size: .8rem; }
+.categoryForm { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; max-inline-size: 40rem; }
+.categoryForm label { flex: 1 0 min(100%, 220px); }
+.categoryList { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.categoryList li { max-width: 100%; overflow-wrap: anywhere; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px; }
 .organizerControl { position: relative; }
 .organizerControl input { padding-inline-end: 44px; }
 .organizerControl button { position: absolute; inset-inline-end: 2px; top: 2px; bottom: 2px; width: 40px; display: grid; place-items: center; background: transparent; color: var(--foreground); border: 0; border-radius: 8px; cursor: pointer; }
@@ -68,4 +72,4 @@
 .advanced :global(.el-input-field) :is(input,select,textarea) { font: inherit; }
 .saveBar { padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 24px; }
 @media (max-width: 950px) { .filters { grid-template-columns: 1fr 1fr; } .dates { grid-template-columns: 1fr; } .dateGroup { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; } }
-@media (max-width: 600px) { .headerInner { padding: 14px 16px; } .content { padding: 24px 16px 48px; } .card { padding: 18px; border-radius: 16px; } .grid, .filters, .dateGroup { grid-template-columns: 1fr; } .row { align-items: start; flex-direction: column; } .saveBar { align-items: stretch; flex-direction: column; } .brand { font-size: .9rem; } }
+@media (max-width: 600px) { .headerInner { padding: 14px 16px; flex-wrap: wrap; } .content { padding: 24px 16px 48px; } .card { padding: 18px; border-radius: 16px; } .grid, .filters, .dateGroup { grid-template-columns: 1fr; } .row { align-items: start; flex-direction: column; } .saveBar { align-items: stretch; flex-direction: column; } .brand { font-size: .9rem; } }

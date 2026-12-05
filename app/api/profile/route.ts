@@ -3,7 +3,7 @@ import { config, database } from "@/db";
 import { emailConfiguration } from "@/lib/email-protocol";
 import { copy } from "@/locales/fa";
 import { boundary, json, requireUser, body, sameOrigin, ApiError } from "@/lib/server";
-import { categories } from "@/lib/types";
+import { listEventCategories } from "@/lib/event-categories";
 import { defaultNotificationPreferences, notificationPreferences } from "@/lib/notification-preferences";
 import type { Profile } from "@/lib/community-types";
 import { profileCities } from "@/lib/profile-cities";
@@ -30,7 +30,8 @@ export const PATCH = (req: Request) => boundary(async () => {
     updates.city = city;
   }
   if (data.interests !== undefined) {
-    if (!Array.isArray(data.interests) || data.interests.length > categories.length || data.interests.some((id: unknown) => typeof id !== "string" || id === "all" || !categories.some(c => c.id === id))) throw new ApiError(400,faContent.invalidInterests);
+    const categoryIds = new Set((await listEventCategories()).map(category => category.id));
+    if (!Array.isArray(data.interests) || data.interests.length > categoryIds.size || data.interests.some((id: unknown) => typeof id !== "string" || !categoryIds.has(id))) throw new ApiError(400,faContent.invalidInterests);
     updates.interests = JSON.stringify([...new Set(data.interests)]);
   }
   if (data.notification_preferences !== undefined) {
