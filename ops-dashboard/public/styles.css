@@ -255,6 +255,20 @@ svg { flex-shrink:0; vertical-align:middle; }
 .range-info { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--copy); font-size:.86rem; }
 .source-label { font-weight:580; }
 .date-range-label { color:var(--copy); font-size:.85rem; }
+.daily-panel { margin-block-end:16px; }
+.daily-panel > .panel-head { align-items:center; flex-wrap:wrap; }
+.daily-controls { display:flex; align-items:center; gap:5px; max-inline-size:100%; }
+.daily-controls [data-offset="1"] svg { transform:rotate(180deg); }
+.daily-input { min-inline-size:0; }
+.daily-input input { min-block-size:42px; min-inline-size:0; max-inline-size:100%; padding:4px 8px; border:1px solid var(--line); border-radius:10px; background:var(--inset); font-size:.84rem; }
+.daily-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 18px; padding:3px 18px 17px; }
+.daily-stats dt { color:var(--copy); font-size:.86rem; line-height:1.5; }
+.daily-stats dd { font-size:1.5rem; font-weight:570; line-height:1.4; font-variant-numeric:tabular-nums; }
+.daily-stats .daily-note { color:var(--secondary); font-size:.78rem; font-weight:400; }
+.daily-instagram { border-block-start:1px solid var(--line-strong); }
+.daily-instagram-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; padding:8px 18px 2px; }
+.daily-instagram-heading h3 { font-size:1rem; }
+.daily-instagram .daily-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .equal-grid,.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-block-start:16px; }
 .full { grid-column:1/-1; }
 .weekend-panel { margin-block-start:16px; }
@@ -373,6 +387,7 @@ code { direction:ltr; unicode-bidi:isolate; display:inline-block; font-size:.8em
   .calendar-days { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .calendar-day { min-height:90px; }
   .date-range-label { display:none; }
+  .daily-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .table-controls .search-box { flex-basis:100%; min-inline-size:0; }
   .live-table { min-width:0; table-layout:fixed; }
   .live-table .live-desktop-extra { display:none; }

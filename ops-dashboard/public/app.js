@@ -1,9 +1,10 @@
-import { dayKey, eventEffectiveStatus, recordLabels, shiftDay, signalRecords } from './model.js';
+import { dayKey, eventEffectiveStatus, isDay, recordLabels, shiftDay, signalRecords } from './model.js';
 import { demoMetrics } from './metrics.js';
 import { action, activityChart, empty, esc, fa, icon, iconAction, localDate } from './ui.js';
 import { analytics, analyticsHistory, audit, chartOptions, listBody, liveManager, overview, overviewQueue, pendingList, records, recordsFor, routes, sectionLinks, settings, shell, upcomingEvents, weekend } from './views.js';
 import { formRecord, importForm, preview } from './forms.js';
 import { liveBody, liveSections, liveSummary } from './live.js';
+import { dailyContent, instagramForm, reportDate } from './daily.js';
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -18,8 +19,16 @@ function remember(key, value) {
   try { localStorage.setItem('hmghadam-ops.'+key, String(value)); } catch {}
 }
 function route() {
-  const name = decodeURIComponent(location.hash.slice(1).replace(/[^a-z]/g,''));
+  const name = location.hash.slice(1).split('?')[0];
   return Object.hasOwn(routes,name) ? name : 'overview';
+}
+function validDailyDay(day, today) {
+  return isDay(day) && day >= '0001-01-01' && day <= today;
+}
+function requestedDailyDay(today) {
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  const day = params.get('day');
+  return validDailyDay(day,today) ? day : today;
 }
 function weekStart(day) {
   const weekday = new Date(day+'T12:00:00Z').getUTCDay();
@@ -32,6 +41,7 @@ const ctx = {
   theme:preference('theme',mq.matches?'dark':'light') === 'dark' ? 'dark' : 'light',
   eventView:'list', calendarStart:weekStart(dayKey()), filters:{}, pages:{},
   workspace:false, liveLists:{}, liveSummary:{},
+  dailyDay:null, dailyStats:null, dailyError:'',
   metrics:null, coverage:null, chartFocus:null, loadingAnalytics:false, analyticsError:''
 };
 document.documentElement.dataset.theme = ctx.theme;
@@ -40,6 +50,7 @@ let metricsRequest = 0;
 let liveSearchTimer;
 let liveRequest = 0;
 let summaryRequest = 0;
+let dailyRequest = 0;
 const demoCache = new Map();
 
 async function api(path, payload) {
@@ -73,10 +84,19 @@ function renderResults() {
 }
 function switchRoute() {
   const target = route();
-  if (target === ctx.route) return;
+  if (target === ctx.route) {
+    if (target !== 'analytics') return;
+    const day = requestedDailyDay(ctx.today);
+    if (day !== ctx.dailyDay) {
+      ctx.dailyDay = day;
+      void refreshDaily();
+    }
+    return;
+  }
   clearTimeout(liveSearchTimer);
   ctx.route = target;
   ctx.workspace = false;
+  if (target === 'analytics') ctx.dailyDay = requestedDailyDay(ctx.today);
   hideDialog();
   render(true);
   void refreshSection();
@@ -151,7 +171,43 @@ async function refreshSummary() {
 function refreshSection() {
   if (!ctx.state) return;
   if (Object.hasOwn(liveSections,ctx.route) && !ctx.workspace) return refreshLive();
-  if (ctx.route === 'overview' || ctx.route === 'analytics') return refreshSummary();
+  if (ctx.route === 'analytics') return Promise.all([refreshSummary(),refreshDaily()]);
+  if (ctx.route === 'overview') return refreshSummary();
+}
+function selectDailyDay(day) {
+  if (!validDailyDay(day,ctx.today) || ctx.dailyDay === day) return;
+  location.hash = 'analytics?day=' + day;
+}
+function renderDailyResults() {
+  if (ctx.route !== 'analytics') return;
+  const content = document.querySelector('#daily-content');
+  if (!content) return;
+  const date = document.querySelector('#daily-date-heading');
+  date.dateTime = ctx.dailyDay;
+  date.textContent = reportDate(ctx.dailyDay);
+  const input = document.querySelector('#daily-date-input');
+  input.value = ctx.dailyDay;
+  const next = document.querySelector('[data-action="shift-daily"][data-offset="1"]');
+  next.disabled = ctx.dailyDay >= ctx.today;
+  if (next.disabled && next === document.activeElement) input.focus({preventScroll:true});
+  content.innerHTML = dailyContent(ctx);
+}
+async function refreshDaily() {
+  if (ctx.route !== 'analytics') return;
+  const request = ++dailyRequest;
+  const day = ctx.dailyDay;
+  ctx.dailyStats = null;
+  ctx.dailyError = '';
+  renderDailyResults();
+  try {
+    const result = await api('/api/analytics/day?day=' + day);
+    if (request !== dailyRequest) return;
+    ctx.dailyStats = result;
+  } catch (error) {
+    if (request !== dailyRequest) return;
+    ctx.dailyError = formatError(error);
+  }
+  renderDailyResults();
 }
 function renderMetrics() {
   if (ctx.route === 'overview' || ctx.route === 'analytics') render();
@@ -195,6 +251,7 @@ async function load(FocusAfterError = false) {
     const payload = await api('/api/state');
     Object.assign(ctx,payload);
     ctx.calendarStart = weekStart(ctx.today);
+    if (ctx.route === 'analytics') ctx.dailyDay = requestedDailyDay(ctx.today);
     render(FocusAfterError);
     await Promise.all([refreshSection(),refreshMetrics()]);
     if (FocusAfterError) document.querySelector('#main')?.focus();
@@ -398,6 +455,27 @@ async function doImport(form) {
     button.disabled = false;
   }
 }
+async function saveInstagram(form) {
+  const errorArea = form.querySelector('#instagram-error');
+  errorArea.textContent = '';
+  const { from, to, bioLinkTaps } = Object.fromEntries(new FormData(form));
+  if (Boolean(from) !== Boolean(to) || from > to) {
+    errorArea.textContent = 'تاریخ آغاز و پایان را با ترتیب درست ثبت کنید یا هر دو را خالی بگذارید.';
+    return;
+  }
+  const submit = form.querySelector('[type=submit]');
+  submit.disabled = true;
+  try {
+    await mutate('instagram',{bioLinkTaps:Number(bioLinkTaps),from:from || undefined,to:to || undefined});
+    hideDialog();
+    showToast('گزارش اینستاگرام ذخیره شد.');
+    await refreshDaily();
+  } catch (error) {
+    errorArea.textContent = formatError(error);
+  } finally {
+    submit.disabled = false;
+  }
+}
 function openSearch() {
   showDialog('جست‌وجو در پنل', `<label class="search-box search-dialog">${icon('search',19)}<span class="sr-only">عبارت جست‌وجو</span><input id="global-query" autocomplete="off" placeholder="نام رویداد، مکان، کاربر یا بخش…"></label><div id="global-results" class="search-results"></div>`,{autofocus:'#global-query'});
   searchResults('');
@@ -488,6 +566,11 @@ async function actionFrom(name, button) {
     case 'sections': return showDialog('بخش‌های پنل',sectionLinks(ctx.route));
     case 'refresh-summary': return refreshSummary();
     case 'refresh-live': return refreshLive();
+    case 'refresh-daily': return refreshDaily();
+    case 'shift-daily': return selectDailyDay(shiftDay(ctx.dailyDay,Number(offset)));
+    case 'edit-instagram': return showDialog('گزارش اینستاگرام',instagramForm(ctx.state.instagramReport,ctx.today),{
+      autofocus:'input[name="bioLinkTaps"]'
+    });
     case 'list-source':
       ctx.workspace = view === 'workspace';
       clearTimeout(liveSearchTimer);
@@ -611,6 +694,11 @@ document.addEventListener('toggle',event=>{
 },true);
 document.addEventListener('change',event=>{
   const target = event.target;
+  if (target.id === 'daily-date-input') {
+    if (!target.value || !target.checkValidity()) target.value = ctx.dailyDay;
+    else selectDailyDay(target.value);
+    return;
+  }
   if (target.dataset.liveFilter) {
     Object.assign(liveList(ctx.route),{[target.dataset.liveFilter]:target.value,page:1});
     void refreshLive();
@@ -631,10 +719,11 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('submit',async event=>{
   const form = event.target;
-  if (!['record-form','settings-form','import-form'].includes(form.id)) return;
+  if (!['record-form','settings-form','import-form','instagram-form'].includes(form.id)) return;
   event.preventDefault();
   if (form.id==='record-form') return saveRecord(form);
   if (form.id==='import-form') return doImport(form);
+  if (form.id==='instagram-form') return saveInstagram(form);
   const error = form.querySelector('#settings-error');
   error.textContent='';
   const submit = form.querySelector('[type=submit]');

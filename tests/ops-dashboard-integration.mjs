@@ -82,6 +82,19 @@ export async function testOpsDashboard({ db, base, request, check, status, hostC
   const catalog = status(await request(ops + "/api/catalog"), 200, "Workspace catalog export responds");
   check(catalog.events.some(item => item.id === event.id) && !("users" in catalog) && !("tickets" in catalog), "Catalog export includes published items and excludes private support data");
 
+  const dayPath = ops + "/api/analytics/day?day=";
+  status(await request(dayPath + initial.today, undefined, "GET", { cookie: "" }), 401, "Daily analytics requires an Operations session");
+  status(await request(dayPath + "2026-02-30"), 400, "The daily report rejects invalid calendar dates");
+  status(await request(dayPath + "2999-01-01"), 400, "The daily report rejects future dates");
+  const saveInstagram = record => request(recordPath, { kind: "instagram", record, revision: published.revision });
+  status(await saveInstagram({ bioLinkTaps: 92, from: initial.today }), 400, "An Instagram reporting period requires both dates");
+  const instagram = status(await saveInstagram({ bioLinkTaps: 92 }), 200, "An undated Instagram Insights total can be saved");
+  assert.deepEqual(instagram.state.instagramReport, { bioLinkTaps: 92, source: "manual" });
+  const untracked = status(await request(dayPath + "2024-01-01"), 200, "A day before tracking has unknown browser traffic");
+  assert.equal(untracked.browser, null);
+  assert.equal(untracked.archived, null);
+  assert.deepEqual(untracked.instagramReport, instagram.state.instagramReport);
+
   const hits = ["landing_view", "discovery_view", "event_view", "event_saved"].map((name, i) => ({
     event_id: "ops-hit-" + i, visitor_id: "ops-visitor", name, channel: "direct",
     happened_at: new Date(Date.now() - (4 - i) * 5000).toISOString(),
@@ -130,6 +143,10 @@ export async function testOpsDashboard({ db, base, request, check, status, hostC
     check(journal?.event_key === "" && journal.detail === "", "Journal visit telemetry keeps article paths and text out of analytics");
     const visits = status(await request(livePath + "visits"), 200, "The visit history includes production analytics actions grouped by day");
     assert.ok(visits.rows.some(row => row.meta?.includes("مجله ۱")));
+    const day = status(await request(dayPath + initial.today), 200, "Daily website analytics keeps Instagram visitors and bio link taps separate");
+    assert.equal(day.browser.instagramVisitors, 1);
+    assert.ok(day.browser.views >= 4);
+    assert.equal(day.instagramReport.bioLinkTaps, 92);
   } finally {
     db.prepare("DELETE FROM events WHERE id=?").run(syntheticEvent);
   }

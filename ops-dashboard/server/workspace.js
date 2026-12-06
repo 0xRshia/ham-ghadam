@@ -1,4 +1,4 @@
-import { activeEvents, defaultSettings, eventEffectiveStatus, imageNames, isDay, neighborhoods, recordLabels, recordStatuses, emptyWorkspace } from '../public/model.js';
+import { activeEvents, dayKey, defaultSettings, eventEffectiveStatus, imageNames, isDay, neighborhoods, recordLabels, recordStatuses, emptyWorkspace } from '../public/model.js';
 
 const recordFields = {
   events: ['title', 'category', 'hostId', 'venueId', 'date', 'ends', 'time', 'status', 'image', 'featured', 'description', 'address', 'url', 'publishAt'],
@@ -115,6 +115,14 @@ function checkedSettings(data) {
   assert(tracked.length && tracked.every(name => activeEvents.has(name)), 'حداقل یک کنش معتبر را برای DAU انتخاب کنید.');
   return {...defaultSettings, target, targetEnabled: data.targetEnabled === true, tracked, source: data.source};
 }
+function checkedInstagramReport(record) {
+  assert(record && typeof record === 'object', 'گزارش اینستاگرام معتبر نیست.');
+  const {bioLinkTaps, from = '', to = ''} = record;
+  assert(Number.isSafeInteger(bioLinkTaps) && bioLinkTaps >= 0, 'تعداد کلیک‌های بیو باید یک عدد صحیح و نامنفی باشد.');
+  assert(from === '' && to === '' || isDay(from) && isDay(to) && from <= to && to <= dayKey(),
+    'هر دو تاریخ بازه را به‌ترتیب وارد کنید یا هر دو را خالی بگذارید.');
+  return {bioLinkTaps, source:'manual', ...(from ? {from, to} : {})};
+}
 export function activity(state, actor, action, kind, id, label) {
   return [{
     id: crypto.randomUUID(), time: new Date().toISOString(), actor, action, kind, recordId: id, title: label
@@ -142,6 +150,9 @@ export async function updateWorkspace(db, actor, command, categories) {
   if (kind === 'settings') {
     state.settings = checkedSettings(record);
     state.audit = activity(state, actor, 'settings', kind, '', 'تنظیمات آمار و هدف');
+  } else if (kind === 'instagram') {
+    state.instagramReport = checkedInstagramReport(record);
+    state.audit = activity(state, actor, 'update', 'analytics', '', 'گزارش کلیک لینک بیوی اینستاگرام');
   } else {
     assert(Object.hasOwn(recordLabels, kind), 'بخش مورد نظر پیدا نشد.');
     const value = checkedRecord(kind, record, state, categories);

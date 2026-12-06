@@ -2,6 +2,7 @@ import { channels, eventEffectiveStatus, recordLabels, recordStatuses, shiftDay,
 import { delta } from './metrics.js';
 import { action, activityChart, brandMark, diffPill, empty, esc, fa, icon, iconAction, localDate, panelHead, pct, pill, safeImage, sourceName } from './ui.js';
 import { liveBody, liveManage, liveSections, liveStatusNames, liveSummary, liveTable, workspaceSwitch } from './live.js';
+import { dailyPanel } from './daily.js';
 
 export const routes = {
   overview: {title:'نمای کلی', icon:'home'},
@@ -252,7 +253,7 @@ export function analytics(ctx) {
       : ctx.coverage?.last ? 'آخرین روز ثبت داده ' + localDate(ctx.coverage.last) : 'هنوز داده‌ای دریافت نشده است.';
   return titleBar('analytics',action('خروجی CSV','data-action="export-metrics"','download') + action('وارد کردن داده','data-action="import"','','button primary')) +
     `<div class="section-toolbar"><div class="range-info">${sourcePill(ctx)}<span>${esc(timeInfo)}</span></div><div class="toolbar"><span class="date-range-label">${dateSpan(ctx)}</span>${rangePicker(ctx)}</div></div>` +
-    statRow(ctx,true) + chartPanel(ctx) + analyticsBreakdown(ctx) + `<div id="live-weekend">${weekend(ctx)}</div>
+    statRow(ctx,true) + dailyPanel(ctx) + chartPanel(ctx) + analyticsBreakdown(ctx) + `<div id="live-weekend">${weekend(ctx)}</div>
       <div class="toolbar history-links" id="analytics-history">${analyticsHistory(ctx)}</div>`;
 }
 

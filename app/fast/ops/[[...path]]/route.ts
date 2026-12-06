@@ -4,7 +4,7 @@ import { listEventCategories } from "@/lib/event-categories";
 import { discardEventRequest } from "@/lib/event-media";
 import { fastCredentials, fastSession } from "@/lib/fast-auth";
 import { analyticsToken } from "@/lib/ops-analytics";
-import { listOpsScans, listOpsVisits, opsHistoryCounts } from "@/lib/ops-history";
+import { listOpsScans, listOpsVisits, opsDailyStats, opsHistoryCounts } from "@/lib/ops-history";
 import { listOpsJournal } from "@/lib/ops-journal";
 import { listOpsLive, opsEventDaysCounts, opsLiveCounts, opsLiveKinds } from "@/lib/ops-live";
 import { readOpsJson } from "@/lib/ops-request";
@@ -134,6 +134,15 @@ async function analytics(req: Request) {
   return reply({ metrics, coverage });
 }
 
+async function dailyAnalytics(req: Request) {
+  const today = dayKey();
+  const day = new URL(req.url).searchParams.get("day") ?? today;
+  if (!isDay(day) || day > today) return reply({ error: "تاریخ گزارش معتبر نیست." }, 400);
+  const db = database();
+  const [report, { state }] = await Promise.all([opsDailyStats(db, day), getWorkspace(db)]);
+  return reply({ ...report, instagramReport: state.instagramReport });
+}
+
 export const GET = (req: Request, ctx: Context) => boundary(async () => {
   const path = (await ctx.params).path?.join("/") ?? "";
   const actor = await opsActor(req);
@@ -150,6 +159,7 @@ export const GET = (req: Request, ctx: Context) => boundary(async () => {
   switch (path) {
     case "api/state": return state(actor);
     case "api/analytics": return analytics(req);
+    case "api/analytics/day": return dailyAnalytics(req);
     case "api/catalog": return reply(await publishedCatalog(database()));
     default: return reply({ error: "این مسیر پیدا نشد." }, 404);
   }
