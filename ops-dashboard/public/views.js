@@ -1,22 +1,18 @@
-import { channels, eventEffectiveStatus, isUpcoming, recordLabels, recordStatuses, shiftDay, signalRecords, statusLabels, trackedEventLabels, activeEvents } from './model.js';
+import { channels, eventEffectiveStatus, recordLabels, recordStatuses, shiftDay, signalRecords, statusLabels, trackedEventLabels, activeEvents } from './model.js';
 import { delta } from './metrics.js';
 import { action, activityChart, brandMark, diffPill, empty, esc, fa, icon, iconAction, localDate, panelHead, pct, pill, safeImage, sourceName } from './ui.js';
+import { liveBody, liveManage, liveSections, liveStatusNames, liveSummary, liveTable, workspaceSwitch } from './live.js';
 
 export const routes = {
   overview: {title:'نمای کلی', icon:'home'},
-  events: {title:'رویدادها', icon:'calendar', description:'برنامه‌ریزی و بازبینی رویدادهای فضای کاری.'},
-  hosts: {title:'برگزارکنندگان', icon:'users', description:'درخواست‌های همکاری، اطلاعات تماس و سابقهٔ برگزارکنندگان.'},
-  venues: {title:'مکان‌ها', icon:'map', description:'نشانی، محله و موقعیت محل برگزاری رویدادها.'},
-  users: {title:'کاربران', icon:'user', description:'پرونده‌های پشتیبانی و شناسه‌های کاربران هم‌قدم.'},
-  content: {title:'محتوا و مجله', icon:'book', description:'مطلب‌های مجله و انتخاب‌های نمایش در هم‌قدم.'},
-  tickets: {title:'پشتیبانی', icon:'headset', description:'پیگیری گزارش‌ها و درخواست‌های کاربران و برگزارکنندگان.'},
+  ...liveSections,
   analytics: {title:'تحلیل و رشد', icon:'chart', description:'عملکرد کشف رویداد، مسیر کاربران و جست‌وجوهای بی‌نتیجه.'},
   audit: {title:'تاریخچهٔ تغییرات', icon:'history', description:'زمان، مسئول و نتیجهٔ تغییرات ثبت‌شده در پنل.'},
   settings: {title:'تنظیمات', icon:'settings', description:'هدف فعالیت، تعریف شاخص‌ها، دسترسی و منبع دادهٔ پنل.'}
 };
 const primaryNav = ['overview','events','hosts','content','analytics'];
 const mobileNav = ['overview','events','analytics'];
-const secondaryNav = ['venues','users','tickets','audit','settings'];
+const secondaryNav = ['bookings','scans','visits','venues','categories','users','tickets','payments','pages','audit','settings'];
 
 function navLink(name, current, mobile = false) {
   const page = routes[name];
@@ -153,52 +149,59 @@ function eventTable(rows, state, compactMode = false) {
     </tr>`; }).join('')}</tbody></table></div>`;
 }
 function weekend(ctx) {
-  const { categories } = ctx;
-  const result = Array.from({length:7},(_,i) => shiftDay(ctx.today,i));
-  const first = result.find(day => new Date(day + 'T12:00:00Z').getUTCDay() === 4) ?? ctx.today;
-  const last = shiftDay(first,1);
-  const items = ctx.state.events.filter(row => eventEffectiveStatus(row) === 'published' && row.date <= last && (row.ends || row.date) >= first);
-  const maximum = Math.max(1,...categories.map(name => items.filter(row=>row.category === name).length));
+  const { weekend: items, weekendFrom:first, weekendTo:last } = ctx.liveSummary.result ?? {};
+  if (!items) return '';
+  const maximum = Math.max(1,...items.map(row=>row.total));
   return `<section class="panel weekend-panel">
     ${panelHead('پوشش آخر هفته',localDate(first)+' تا '+localDate(last))}
-    <div class="bars">${categories.map((name,i) => {
-      const count = items.filter(row => row.category === name).length;
-      return `<div class="bar-row"><span>${esc(name)}</span><div class="bar-track"><i class="bar tone-${i}" style="width:${count / maximum * 100}%"></i></div><strong>${fa(count)}</strong></div>`;
-    }).join('')}</div>
-    ${items.length ? '' : '<p class="panel-footnote">برای این دو روز رویداد منتشرشده‌ای در فهرست نیست.</p>'}
+    <div class="bars">${items.map(({category,total},i) => `<div class="bar-row"><span>${esc(category)}</span>
+      <div class="bar-track"><i class="bar tone-${i % 5}" style="width:${total / maximum * 100}%"></i></div><strong>${fa(total)}</strong></div>`).join('')}</div>
+    ${items.some(row=>row.total) ? '' : '<p class="panel-footnote">برای این دو روز رویداد منتشرشده‌ای در فهرست نیست.</p>'}
   </section>`;
 }
-export function overview(ctx) {
+
+export function overviewQueue(ctx) {
+  const {counts={}} = ctx.liveSummary.result ?? {};
   const queue = signalRecords(ctx.state,ctx.today);
-  const upcoming = ctx.state.events.filter(record => isUpcoming(record,ctx.today)).sort((a,b) => a.date.localeCompare(b.date));
+  const support = counts.openSupport > 0;
+  const drafts = counts.events > counts.publishedEvents;
+  return panelHead('نیازمند پیگیری', queue.length ? fa(queue.length)+' مورد در فضای کاری' : '',
+    queue.length ? action('همهٔ موارد فضای کاری','data-action="queue"','','text-link') : '') +
+    (support || drafts ? `<ul class="queue-list">
+      ${support ? `<li><a class="queue-item" href="#tickets"><span class="queue-copy"><strong>درخواست‌های باز پشتیبانی</strong><small>${fa(counts.openSupport)} درخواست</small></span>${icon('chevron',16)}</a></li>` : ''}
+      ${drafts ? `<li><button type="button" class="queue-item" data-action="event-drafts"><span class="queue-copy"><strong>پیش‌نویس رویدادها</strong><small>${fa(counts.events - counts.publishedEvents)} رویداد</small></span>${icon('chevron',16)}</button></li>` : ''}
+    </ul>` : '') + (queue.length || (!support && !drafts) ? pendingList(queue,3) : '');
+}
+
+export function upcomingEvents({result,error}) {
+  if (error) return empty('دریافت رویدادها انجام نشد',error.message,'warning',action('تلاش دوباره','data-action="refresh-summary"'));
+  if (!result) return '<p class="chart-loading" role="status">در حال دریافت رویدادها…</p>';
+  return result.upcoming?.length ? liveTable('events',result.upcoming.slice(0,4),true)
+    : empty('رویداد پیش رو ثبت نشده است','','calendar');
+}
+
+export function overview(ctx) {
   return `
     <div class="page-title overview-title">
       <div><h1>نمای کلی</h1><p>${localDate(ctx.today,{weekday:'long',year:'numeric'})}</p></div>
-      <a class="button primary" href="/fast/events/new">افزودن رویداد به سایت</a>
+      <a class="button primary" href="/fast/events/new">رویداد جدید</a>
     </div>
-    <section class="panel site-events">
-      ${panelHead('رویدادهای سایت', fa(ctx.siteEvents.published) + ' منتشرشده از ' + fa(ctx.siteEvents.total) + ' رویداد')}
-      <div class="toolbar">
-        <a class="button" href="/fast">مدیریت رویدادهای سایت</a>
-        <a class="button" href="/fast/categories">مدیریت دسته‌بندی‌ها</a>
-      </div>
-    </section>
-    <p class="workspace-note">فهرست‌ها و تغییرات این پنل در فضای کاری مستقل ذخیره می‌شوند. برای انتشار روی سایت از مدیریت رویدادهای سایت استفاده کنید.</p>
     <section class="overview-metrics" aria-label="خلاصهٔ فعالیت">
       ${ctx.state.settings.source === 'demo' ? '<p class="overview-data-note">آمار نمونه</p>' : ''}
       ${statRow(ctx)}
     </section>
     <div class="overview-grid">
-      <section class="overview-section queue-panel">
-        ${panelHead('نیازمند پیگیری', queue.length ? fa(queue.length)+' مورد باز' : '', queue.length ? action('همهٔ موارد','data-action="queue"','','text-link') : '')}
-        ${pendingList(queue,3)}
-      </section>
+      <section class="overview-section queue-panel" id="overview-queue">${overviewQueue(ctx)}</section>
       ${chartPanel(ctx)}
     </div>
     <section class="overview-section upcoming-section">
-      ${panelHead('رویدادهای پیش روی فضای کاری', '', '<a class="text-link" href="#events">همهٔ رویدادها</a>')}
-      ${eventTable(upcoming.slice(0,4),ctx.state,true)}
-    </section>`;
+      ${panelHead('رویدادهای پیش رو','','<a class="text-link" href="#events">همهٔ رویدادها</a>')}
+      <div id="upcoming-events" aria-live="polite">${upcomingEvents(ctx.liveSummary)}</div>
+    </section>
+    <details class="panel live-sources">
+      <summary>داده‌های هم‌قدم</summary>
+      <div id="live-summary" aria-live="polite">${liveSummary(ctx.liveSummary)}</div>
+    </details>`;
 }
 function analyticsBreakdown(ctx) {
   const {metrics: data} = ctx;
@@ -231,12 +234,26 @@ function analyticsBreakdown(ctx) {
 function titleBar(route, trailing = '') {
   return `<div class="page-title"><div><h1>${routes[route].title}</h1><p>${routes[route].description}</p></div>${trailing ? `<div class="toolbar">${trailing}</div>` : ''}</div>`;
 }
+export function analyticsHistory(ctx) {
+  const {visits,historicalRequests,scans} = ctx.liveSummary.result?.counts ?? {};
+  const visitNotes = [
+    typeof visits === 'number' ? `${fa(visits)} بازدید مرورگر` : '',
+    typeof historicalRequests === 'number' ? `${fa(historicalRequests)} درخواست صفحه در گزارش سرور` : ''
+  ].filter(Boolean).join(' · ');
+  return `<a class="button" href="#visits">سابقهٔ بازدید</a>
+    ${visitNotes ? `<span class="history-link-note">${visitNotes}</span>` : ''}
+    <a class="button" href="#scans">سابقهٔ اسکن بلیت</a>
+    ${typeof scans === 'number' ? `<span class="history-link-note">${fa(scans)} ثبت ورود</span>` : ''}`;
+}
 export function analytics(ctx) {
   const timeInfo = ctx.state.settings.source === 'demo' ? '' :
-    ctx.coverage?.last ? 'آخرین روز ثبت داده ' + localDate(ctx.coverage.last) : 'هنوز داده‌ای دریافت نشده است.';
+    ctx.coverage?.first && ctx.coverage?.last && ctx.coverage.first !== ctx.coverage.last
+      ? 'داده‌های ثبت‌شده از ' + localDate(ctx.coverage.first,{year:'numeric'}) + ' تا ' + localDate(ctx.coverage.last,{year:'numeric'})
+      : ctx.coverage?.last ? 'آخرین روز ثبت داده ' + localDate(ctx.coverage.last) : 'هنوز داده‌ای دریافت نشده است.';
   return titleBar('analytics',action('خروجی CSV','data-action="export-metrics"','download') + action('وارد کردن داده','data-action="import"','','button primary')) +
     `<div class="section-toolbar"><div class="range-info">${sourcePill(ctx)}<span>${esc(timeInfo)}</span></div><div class="toolbar"><span class="date-range-label">${dateSpan(ctx)}</span>${rangePicker(ctx)}</div></div>` +
-    statRow(ctx,true) + chartPanel(ctx) + analyticsBreakdown(ctx) + weekend(ctx);
+    statRow(ctx,true) + chartPanel(ctx) + analyticsBreakdown(ctx) + `<div id="live-weekend">${weekend(ctx)}</div>
+      <div class="toolbar history-links" id="analytics-history">${analyticsHistory(ctx)}</div>`;
 }
 
 export function recordsFor(ctx, kind) {
@@ -318,9 +335,42 @@ export function listBody(ctx) {
 }
 export function records(ctx) {
   const {route} = ctx;
-  const publication = route === 'events' ? '<p class="workspace-note">این فهرست متعلق به فضای کاری است. <a class="text-link" href="/fast">مدیریت رویدادهای سایت</a></p>' : '';
-  return titleBar(route, action('خروجی CSV','data-action="export-records"','download')+action(recordLabels[route]+' جدید',`data-action="create" data-kind="${route}"`,'','button primary')) + publication +
+  const switcher = Object.hasOwn(recordLabels,route) ? workspaceSwitch(ctx.workspace) : '';
+  const related = liveSections[route].related;
+  const relatedLink = related ? `<a class="button" href="#${related}">${routes[related].title}</a>` : '';
+  if (!ctx.workspace) {
+    const list = ctx.liveLists[route] ?? {};
+    const eventControls = route === 'events';
+    const showStatus = eventControls;
+    const newEvent = eventControls ? '<a class="button primary" href="/fast/events/new">رویداد جدید</a>' : '';
+    return titleBar(route,switcher + action('خروجی CSV',`data-action="export-live" ${list.result?.restricted ? 'disabled' : ''}`,'download') + newEvent +
+      `<span id="live-manager">${liveManager(ctx)}</span>`) + `<section class="panel records-panel">
+      <div class="table-controls" id="live-controls" ${list.result?.restricted ? 'hidden' : ''}>
+        <label class="search-box">${icon('search',19)}<span class="sr-only">جست‌وجو در فهرست</span>
+          <input type="search" id="live-search" maxlength="120" value="${esc(list.query || '')}" placeholder="جست‌وجو در فهرست…">
+        </label>
+        ${showStatus ? `<label class="select-filter">${icon('filter',17)}<span class="sr-only">فیلتر وضعیت</span>
+          <select data-live-filter="status"><option value="">همهٔ وضعیت‌ها</option>${['published','draft'].map(status => `<option value="${status}" ${list.status === status ? 'selected' : ''}>${liveStatusNames[status]}</option>`).join('')}</select></label>` : ''}
+        ${eventControls ? `<label class="select-filter"><span class="sr-only">فیلتر دسته‌بندی</span>
+          <select data-live-filter="category"><option value="">همهٔ موضوع‌ها</option>${ctx.categories.map(category => `<option ${list.category===category?'selected':''}>${esc(category)}</option>`).join('')}</select></label>
+          <div class="segmented view-switch" role="group" aria-label="نمای رویدادها">
+            <button type="button" class="segment" data-action="live-view" data-view="list" aria-label="نمای فهرست" aria-pressed="${!list.calendar}">${icon('list',19)}</button>
+            <button type="button" class="segment" data-action="live-view" data-view="calendar" aria-label="نمای تقویم" aria-pressed="${!!list.calendar}">${icon('calendar',19)}</button>
+          </div>` : ''}
+      </div>
+      <div id="live-results" aria-live="polite">${liveBody(route,list,list.calendar)}</div>
+    </section>
+    ${relatedLink ? `<div class="toolbar history-links">${relatedLink}</div>` : ''}`;
+  }
+  return titleBar(route,switcher + action('خروجی CSV','data-action="export-records"','download')+action(recordLabels[route]+' جدید',`data-action="create" data-kind="${route}"`,'','button primary')) +
+    '<p class="workspace-note">تغییرات فضای کاری در سایت منتشر نمی‌شوند.</p>' +
     `<section class="panel records-panel">${tableControls(ctx,route)}<div id="record-results">${listBody(ctx)}</div></section>`;
+}
+
+export { weekend };
+export function liveManager(ctx) {
+  const result = ctx.liveLists[ctx.route]?.result;
+  return liveManage(ctx.route,result,undefined,ctx.route === 'content' ? 'button primary' : 'button');
 }
 
 const actionsFa = {create:'ایجاد',update:'ویرایش',settings:'به‌روزرسانی تنظیمات',import:'ورود آمار'};
@@ -347,13 +397,13 @@ export function settings(ctx) {
       </form>
     </section>
     <div class="settings-side">
-      <section class="panel">${panelHead('اتصال داده','آمار لندینگ و وب‌اپ')}
-        <div class="settings-explainer"><p>${ctx.ingestEnabled ? 'دریافت خودکار آمار لندینگ و وب‌اپ فعال است.' : 'برای شروع، فایل رویدادهای تحلیلی را وارد کنید.'}</p><div class="toolbar">${action('وارد کردن داده','data-action="import"','upload')}${action('تعریف شاخص‌ها','data-action="definitions"','info')}</div></div>
+      <section class="panel">${panelHead('اتصال داده','آمار سایت')}
+        <div class="settings-explainer"><p>${ctx.ingestEnabled ? 'دریافت خودکار آمار سایت فعال است.' : 'برای شروع، فایل رویدادهای تحلیلی را وارد کنید.'}</p><div class="toolbar">${action('وارد کردن داده','data-action="import"','upload')}${action('تعریف شاخص‌ها','data-action="definitions"','info')}</div></div>
       </section>
       <section class="panel">${panelHead('دسترسی پنل','نشست مدیریت هم‌قدم')}
         <div class="settings-explainer"><strong class="small-actor"><bdi>${esc(ctx.actor.name)}</bdi></strong></div>
       </section>
-      <section class="panel">${panelHead('خروجی کاتالوگ','رویدادها و مطالب منتشرشده')}
+      <section class="panel">${panelHead('خروجی کاتالوگ فضای کاری','رویدادها و مطالب منتشرشده در فضای کاری')}
         <div class="settings-explainer"><p>خروجی JSON را برای بررسی یا انتقال به سیستم انتشار هم‌قدم دریافت کنید.</p>${action('دریافت کاتالوگ JSON','data-action="export-catalog"','download')}</div>
       </section>
     </div>

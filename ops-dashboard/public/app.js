@@ -1,8 +1,9 @@
 import { dayKey, eventEffectiveStatus, recordLabels, shiftDay, signalRecords } from './model.js';
 import { demoMetrics } from './metrics.js';
 import { action, activityChart, empty, esc, fa, icon, iconAction, localDate } from './ui.js';
-import { analytics, audit, chartOptions, listBody, overview, pendingList, records, recordsFor, routes, sectionLinks, settings, shell } from './views.js';
+import { analytics, analyticsHistory, audit, chartOptions, listBody, liveManager, overview, overviewQueue, pendingList, records, recordsFor, routes, sectionLinks, settings, shell, upcomingEvents, weekend } from './views.js';
 import { formRecord, importForm, preview } from './forms.js';
+import { liveBody, liveSections, liveSummary } from './live.js';
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -30,11 +31,15 @@ const ctx = {
   compare: preference('compare','false') === 'true',
   theme:preference('theme',mq.matches?'dark':'light') === 'dark' ? 'dark' : 'light',
   eventView:'list', calendarStart:weekStart(dayKey()), filters:{}, pages:{},
+  workspace:false, liveLists:{}, liveSummary:{},
   metrics:null, coverage:null, chartFocus:null, loadingAnalytics:false, analyticsError:''
 };
 document.documentElement.dataset.theme = ctx.theme;
 let toastTimer;
 let metricsRequest = 0;
+let liveSearchTimer;
+let liveRequest = 0;
+let summaryRequest = 0;
 const demoCache = new Map();
 
 async function api(path, payload) {
@@ -56,8 +61,10 @@ function formatError(error) {
 }
 function render(focusMain = false) {
   if (!ctx.state) return;
+  const showSources = document.querySelector('.live-sources')?.open;
   const pages = {overview,analytics,audit,settings};
   app.innerHTML = shell(ctx,(pages[ctx.route] ?? records)(ctx));
+  if (showSources && ctx.route === 'overview') document.querySelector('.live-sources').open = true;
   if (focusMain) document.querySelector('#main')?.focus({preventScroll:true});
 }
 function renderResults() {
@@ -67,13 +74,88 @@ function renderResults() {
 function switchRoute() {
   const target = route();
   if (target === ctx.route) return;
+  clearTimeout(liveSearchTimer);
   ctx.route = target;
+  ctx.workspace = false;
   hideDialog();
   render(true);
+  void refreshSection();
   window.scrollTo({top:0});
   document.title = routes[target].title + ' | هم‌قدم';
 }
 window.addEventListener('hashchange',switchRoute);
+
+const liveList = kind => (ctx.liveLists[kind] ??= {query:'',page:1});
+function livePath(kind, {query,status,category,calendar,page}) {
+  const params = new URLSearchParams({page:String(page)});
+  if (query?.trim()) params.set('q',query.trim());
+  if (status) params.set('status',status);
+  if (category) params.set('category',category);
+  if (calendar) {
+    params.set('from',calendar);
+    params.set('to',shiftDay(calendar,7));
+  }
+  return '/api/live/'+kind+'?'+params;
+}
+function renderLiveResults(kind) {
+  if (ctx.route !== kind || ctx.workspace) return;
+  const list = liveList(kind);
+  const results = document.querySelector('#live-results');
+  if (!results) return;
+  results.innerHTML = liveBody(kind,list,list.calendar);
+  document.querySelector('#live-controls').hidden = Boolean(list.result?.restricted);
+  document.querySelector('#live-manager').innerHTML = liveManager(ctx);
+  const exportButton = document.querySelector('[data-action="export-live"]');
+  exportButton.disabled = Boolean(list.result?.restricted);
+}
+async function refreshLive(kind = ctx.route) {
+  clearTimeout(liveSearchTimer);
+  const request = ++liveRequest;
+  const list = liveList(kind);
+  delete list.result;
+  delete list.error;
+  renderLiveResults(kind);
+  try {
+    const result = await api(livePath(kind,list));
+    if (request !== liveRequest) return;
+    list.result = result;
+    list.page = result.page;
+  } catch (error) {
+    if (request !== liveRequest) return;
+    list.error = {status:error.status,message:formatError(error)};
+  }
+  renderLiveResults(kind);
+}
+async function refreshSummary() {
+  const request = ++summaryRequest;
+  try {
+    const result = await api('/api/live/summary');
+    if (request !== summaryRequest) return;
+    ctx.liveSummary = {result};
+  } catch (error) {
+    if (request !== summaryRequest) return;
+    ctx.liveSummary = {error:{message:formatError(error)}};
+  }
+  const sections = {
+    'live-summary': () => liveSummary(ctx.liveSummary),
+    'overview-queue': () => overviewQueue(ctx),
+    'upcoming-events': () => upcomingEvents(ctx.liveSummary),
+    'live-weekend': () => weekend(ctx),
+    'analytics-history': () => analyticsHistory(ctx)
+  };
+  for (const [id,view] of Object.entries(sections)) {
+    const target = document.getElementById(id);
+    if (target) target.innerHTML = view();
+  }
+}
+function refreshSection() {
+  if (!ctx.state) return;
+  if (Object.hasOwn(liveSections,ctx.route) && !ctx.workspace) return refreshLive();
+  if (ctx.route === 'overview' || ctx.route === 'analytics') return refreshSummary();
+}
+function renderMetrics() {
+  if (ctx.route === 'overview' || ctx.route === 'analytics') render();
+}
 async function refreshMetrics() {
   if (!ctx.state) return;
   const id = ++metricsRequest;
@@ -88,13 +170,13 @@ async function refreshMetrics() {
     ctx.metrics = demoCache.get(key);
     ctx.coverage = null;
     ctx.loadingAnalytics = false;
-    render();
+    renderMetrics();
     return;
   }
   ctx.loadingAnalytics = true;
   ctx.metrics = null;
   ctx.coverage = null;
-  render();
+  renderMetrics();
   try {
     const fetched = await api('/api/analytics?days='+ctx.range);
     if (metricsRequest !== id) return;
@@ -106,14 +188,15 @@ async function refreshMetrics() {
   }
   if (metricsRequest !== id) return;
   ctx.loadingAnalytics = false;
-  render();
+  renderMetrics();
 }
 async function load(FocusAfterError = false) {
   try {
     const payload = await api('/api/state');
     Object.assign(ctx,payload);
     ctx.calendarStart = weekStart(ctx.today);
-    await refreshMetrics();
+    render(FocusAfterError);
+    await Promise.all([refreshSection(),refreshMetrics()]);
     if (FocusAfterError) document.querySelector('#main')?.focus();
   } catch (error) {
     const recovery = error.status === 401
@@ -263,6 +346,28 @@ function exportRecords() {
   download('hamghadam-'+ctx.route+'-'+ctx.today+'.csv', csv(keys,rows.map(row=>keys.map(key=>key==='status'?eventEffectiveStatus(row):row[key]))));
   showToast('خروجی فهرست آماده شد.');
 }
+async function exportLive(button) {
+  const kind = ctx.route;
+  const filters = {...liveList(kind)};
+  button.disabled = true;
+  try {
+    const first = await api(livePath(kind,{...filters,page:1}));
+    if (first.restricted || !first.rows.length) return showToast('رکوردی برای خروجی گرفتن وجود ندارد.',true);
+    const rows = [...first.rows];
+    const pages = Math.ceil(first.total/first.pageSize);
+    for (let page=2; page<=pages; page++) {
+      const result = await api(livePath(kind,{...filters,page}));
+      if (result.restricted || result.page !== page) break;
+      rows.push(...result.rows);
+    }
+    const columns = ['title','meta','detail','status','date'];
+    download('hamghadam-'+kind+'-'+ctx.today+'.csv',csv(columns,rows.map(row => columns.map(key =>
+      key === 'date' && Number.isFinite(row.date) ? new Date(row.date).toISOString() : row[key]))));
+    showToast('خروجی فهرست آماده شد.');
+  } finally {
+    button.disabled = false;
+  }
+}
 const trackingColumns = ['event_id','visitor_id','name','happened_at','channel','event_key','detail','traffic'];
 async function doImport(form) {
   const feedback = form.querySelector('#import-error');
@@ -307,8 +412,11 @@ function searchResults(raw) {
   if (q) {
     for (const [kind,label] of Object.entries(recordLabels)) {
       for (const item of ctx.state[kind].filter(record=>[record.title,record.address,record.category,record.externalId].some(text=>text?.toLocaleLowerCase('fa').includes(q))).slice(0,4)) {
-        results.push(row(item.title,label,routes[kind].icon,`data-action="edit" data-kind="${kind}" data-id="${esc(item.id)}"`));
+        results.push(row(item.title,label+' در فضای کاری',routes[kind].icon,`data-action="edit" data-kind="${kind}" data-id="${esc(item.id)}"`));
       }
+    }
+    for (const [kind,item] of Object.entries(liveSections)) {
+      results.push(row('جست‌وجو در '+item.title,'دادهٔ سایت',item.icon,`data-action="search-live" data-route="${kind}"`));
     }
   }
   dialog.querySelector('#global-results').innerHTML = results.slice(0,16).join('') || empty('نتیجه‌ای پیدا نشد','عبارت دیگری را امتحان کنید.','search');
@@ -343,6 +451,18 @@ function definitions() {
   </dl>`);
 }
 
+function searchSection(kind, filters) {
+  Object.assign(liveList(kind),filters,{page:1});
+  hideDialog();
+  if (ctx.route !== kind) {
+    location.hash = kind;
+    return;
+  }
+  ctx.workspace = false;
+  render(true);
+  return refreshLive(kind);
+}
+
 async function actionFrom(name, button) {
   const {kind,id,view,offset,days,page,route:destination} = button.dataset;
   switch (name) {
@@ -366,6 +486,40 @@ async function actionFrom(name, button) {
       remember('theme',ctx.theme); document.documentElement.dataset.theme=ctx.theme; render();
       return document.querySelector('[data-action="theme"]')?.focus({preventScroll:true});
     case 'sections': return showDialog('بخش‌های پنل',sectionLinks(ctx.route));
+    case 'refresh-summary': return refreshSummary();
+    case 'refresh-live': return refreshLive();
+    case 'list-source':
+      ctx.workspace = view === 'workspace';
+      clearTimeout(liveSearchTimer);
+      render();
+      document.querySelector('[data-action="list-source"][aria-pressed="true"]')?.focus({preventScroll:true});
+      if (!ctx.workspace) return refreshLive();
+      return;
+    case 'live-page': {
+      const active = ctx.route;
+      liveList(active).page = Number(page);
+      await refreshLive(active);
+      if (ctx.route === active && !ctx.workspace) document.querySelector('#live-result-heading')?.focus({preventScroll:true});
+      return;
+    }
+    case 'live-view': {
+      const list = liveList(ctx.route);
+      list.calendar = view === 'calendar' ? weekStart(ctx.today) : '';
+      list.page = 1;
+      render();
+      document.querySelector('[data-action="live-view"][aria-pressed="true"]')?.focus({preventScroll:true});
+      return refreshLive();
+    }
+    case 'live-calendar': {
+      const list = liveList(ctx.route);
+      list.calendar = Number(offset) === 0 ? weekStart(ctx.today) : shiftDay(list.calendar,Number(offset));
+      list.page = 1;
+      await refreshLive();
+      document.querySelector(`[data-action="live-calendar"][data-offset="${Number(offset)}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    case 'search-live': return searchSection(destination,{query:dialog.querySelector('#global-query').value});
+    case 'event-drafts': return searchSection('events',{status:'draft',query:'',category:'',calendar:''});
     case 'range':
       ctx.range=Number(days); remember('range',ctx.range);
       await refreshMetrics();
@@ -394,6 +548,7 @@ async function actionFrom(name, button) {
     case 'refresh-metrics': return refreshMetrics();
     case 'export-metrics': return exportMetrics();
     case 'export-records': return exportRecords();
+    case 'export-live': return exportLive(button);
     case 'export-audit':
       return download('hamghadam-audit-'+ctx.today+'.csv',csv(['time','actor','action','kind','title'],ctx.state.audit.map(row=>[row.time,row.actor,row.action,row.kind,row.title])));
     case 'export-catalog': {
@@ -435,6 +590,13 @@ document.addEventListener('pointerover',event=>{
 document.addEventListener('input',event=>{
   const target = event.target;
   if (target.id==='global-query') searchResults(target.value);
+  if (target.id==='live-search' && !event.isComposing) {
+    const kind = ctx.route;
+    Object.assign(liveList(kind),{query:target.value,page:1});
+    ++liveRequest;
+    clearTimeout(liveSearchTimer);
+    liveSearchTimer = setTimeout(()=>void refreshLive(kind),240);
+  }
   if (target.dataset.filterInput==='search') {
     (ctx.filters[ctx.route] ??= {}).search=target.value;
     ctx.pages[ctx.route]=1; renderResults();
@@ -449,6 +611,10 @@ document.addEventListener('toggle',event=>{
 },true);
 document.addEventListener('change',event=>{
   const target = event.target;
+  if (target.dataset.liveFilter) {
+    Object.assign(liveList(ctx.route),{[target.dataset.liveFilter]:target.value,page:1});
+    void refreshLive();
+  }
   if (target.dataset.filterInput && target.tagName==='SELECT') {
     (ctx.filters[ctx.route] ??= {})[target.dataset.filterInput]=target.value;
     ctx.pages[ctx.route]=1; renderResults();

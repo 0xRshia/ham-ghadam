@@ -6,7 +6,7 @@ import { insertTracking } from "@/ops-dashboard/server/tracking.js";
 const cookieName = "hg_analytics";
 const cookieAge = 30 * 86400;
 const identifier = /^[a-zA-Z0-9._:-]{1,120}$/;
-const visitNames = new Set(["landing_view", "discovery_view", "search_submitted", "search_no_results"]);
+const visitNames = new Set(["landing_view", "journal_view", "discovery_view", "search_submitted", "search_no_results"]);
 const eventNames = new Set(["event_view", "map_pin_opened", "event_saved", "directions_clicked", "booking_started"]);
 type Channel = keyof typeof channels;
 type Visit = { visitorId: string; channel: Channel; cookie?: string };
