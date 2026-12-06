@@ -1,5 +1,5 @@
 import { config, database } from "@/db";
-import { dayKey, isDay } from "@/ops-dashboard/public/model.js";
+import { dayKey, isDay, shiftDay } from "@/ops-dashboard/public/model.js";
 
 type DB = ReturnType<typeof database>;
 type Filters = { q: string; page: number };
@@ -22,6 +22,43 @@ async function readArchive(): Promise<Archive | null> {
   } catch {
     return null;
   }
+}
+
+function startOfTehranDay(day: string) {
+  let after = Date.parse(`${day}T12:00:00Z`);
+  let before = after - 86_400_000;
+  // Locate the civil day boundary using the time zone's historical offsets too.
+  while (after - before > 1) {
+    const middle = Math.floor((before + after) / 2);
+    if (dayKey(new Date(middle)) < day) before = middle;
+    else after = middle;
+  }
+  return after;
+}
+
+export async function opsDailyStats(db: DB, day: string) {
+  const start = startOfTehranDay(day);
+  const end = startOfTehranDay(shiftDay(day, 1));
+  const [archive, scans, users, browser] = await Promise.all([
+    readArchive(),
+    db.prepare(`SELECT COUNT(*) AS total FROM tickets t JOIN reservations r ON t.reservation_id = r.id
+      JOIN events e ON e.id = r.event_id WHERE t.checked_in_at >= ? AND t.checked_in_at < ? AND e.sample = 0`)
+      .bind(start, end).first<{ total: number }>(),
+    db.prepare("SELECT COUNT(*) AS total FROM users WHERE created_at >= ? AND created_at < ?")
+      .bind(start, end).first<{ total: number }>(),
+    db.prepare(`SELECT COUNT(CASE WHEN name IN (${pageViews}) THEN 1 END) AS views,
+        COUNT(DISTINCT CASE WHEN name IN (${pageViews}) AND channel = 'instagram' THEN visitor_id END) AS instagramVisitors
+      FROM ops_tracking_events WHERE day = ? GROUP BY day`)
+      .bind(day).first<{ views: number; instagramVisitors: number }>(),
+  ]);
+  const archivedScans = archive?.scans.filter(timestamp => timestamp >= start && timestamp < end).length ?? 0;
+  return {
+    day,
+    acceptedScans: (scans?.total ?? 0) + archivedScans,
+    archived: archive?.visits[day] ?? null,
+    browser,
+    registrations: users?.total ?? 0,
+  };
 }
 
 export async function opsHistoryCounts(db: DB) {
