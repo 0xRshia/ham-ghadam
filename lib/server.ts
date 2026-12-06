@@ -195,6 +195,7 @@ export async function createSession(
   if (termsVersion !== TERMS_VERSION) throw new ApiError(400, "نسخه شرایط استفاده تغییر کرده است. صفحه را تازه کنید.");
   const db = database();
   const token = randomToken();
+  const newUserId = crypto.randomUUID();
   const now = Date.now();
   const age = 30 * 86400;
   const name =
@@ -205,7 +206,7 @@ export async function createSession(
       .prepare(
         "INSERT INTO users(id,phone,name,created_at) VALUES(?,?,?,?) ON CONFLICT(phone) DO UPDATE SET name=CASE WHEN users.name='' THEN excluded.name ELSE users.name END",
       )
-      .bind(crypto.randomUUID(), phone, name, now),
+      .bind(newUserId, phone, name, now),
     db.prepare("INSERT INTO user_terms_acceptances(user_id,version,accepted_at) SELECT id,?,? FROM users WHERE phone=? ON CONFLICT(user_id,version) DO NOTHING")
       .bind(termsVersion, now, phone),
     db
@@ -219,7 +220,16 @@ export async function createSession(
     .bind(phone)
     .first<Pick<User, "id" | "phone" | "name">>();
   if (!user) throw new Error("Session user unavailable");
-  return json({ user: { ...user, ...accountRoles(phone) } }, 200, {
+  const roles = accountRoles(phone);
+  if (user.id === newUserId && !roles.canAccessOps && !temporaryAccount(phone)) {
+    try {
+      const { recordOpsConversion } = await import("@/lib/ops-analytics");
+      await recordOpsConversion(req, "account_created", user.id);
+    } catch {
+      // The account and session are already committed. Analytics is best effort.
+    }
+  }
+  return json({ user: { ...user, ...roles } }, 200, {
     "Set-Cookie": sessionCookie(req, token, age),
   });
 }

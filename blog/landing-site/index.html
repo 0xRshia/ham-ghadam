@@ -25,6 +25,21 @@
       document.getElementById("theme-meta").content = mode === "dark" ? "#111827" : "#ffffff";
     })();
   </script>
+  <script>
+    (() => {
+      const endpoints = new Map([
+        ["hmghadam.app", "https://web.hmghadam.app"],
+        ["blog-stage.hmghadam.app", "https://stage.hmghadam.app"]
+      ]);
+      const endpoint = endpoints.get(location.hostname);
+      if (!endpoint || location.protocol !== "https:" || navigator.globalPrivacyControl === true ||
+        [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack].some(value => value === "1" || value === "yes")) return;
+      const script = document.createElement("script");
+      script.src = `${endpoint}/ops-analytics.js`;
+      script.referrerPolicy = "no-referrer";
+      document.head.append(script);
+    })();
+  </script>
   <link rel="stylesheet" href="hamghadam-landing/style.css">
   <link rel="stylesheet" href="hamghadam-landing/phone-posters.css" media="(max-width: 650px)">
   <script src="hamghadam-landing/app.js" type="module"></script>

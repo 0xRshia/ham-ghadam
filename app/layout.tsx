@@ -48,6 +48,7 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
         <script type="module" dangerouslySetInnerHTML={{ __html: notificationSdk }} />
+        <script src="/ops-analytics.js" defer />
         {/* The app provides its own accessible light and dark themes. */}
         <meta name="darkreader-lock" />
         <link rel="preload" as="font" type="font/woff2"

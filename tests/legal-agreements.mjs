@@ -31,7 +31,7 @@ try {
   const { persianInput } = await load("lib/persian-date.ts");
   const origin = "https://legal.example.test";
   async function call(handler, route, data, expected=200, cookie="", id, method="POST") {
-    const response=await handler(new Request(origin+route,{method,headers:{Origin:origin,Cookie:cookie,...(data?{"Content-Type":"application/json"}:{})},...(data?{body:JSON.stringify(data)}:{})}),{params:Promise.resolve({id})});
+    const response=await handler(new Request(origin+route,{method,headers:{Origin:origin,Cookie:cookie,"User-Agent":"Mozilla/5.0",...(data?{"Content-Type":"application/json"}:{})},...(data?{body:JSON.stringify(data)}:{})}),{params:Promise.resolve({id})});
     const result=await response.json();
     assert.equal(response.status,expected,`${method} ${route}: ${JSON.stringify(result)}`);
     return {result,response};
@@ -46,11 +46,35 @@ try {
   const signedIn=await server.createSession(new Request(origin+"/api/auth/verify"),"09990000001","",termsAcceptance.termsVersion);
   const cookie=signedIn.headers.get("set-cookie").split(";")[0];
   assert.equal(db.prepare("SELECT version FROM user_terms_acceptances WHERE user_id='host'").get().version,termsAcceptance.termsVersion);
-  const otpRequest=await call(request.POST,"/api/auth/request",{phone:"09108624707",...termsAcceptance});
-  await call(verify.POST,"/api/auth/verify",{challengeId:otpRequest.result.challengeId,code:"123456",...termsAcceptance});
-  await call(request.POST,"/api/auth/request",{phone:"09108624708",...termsAcceptance});
+  process.env.APP_ORIGIN = origin;
+  process.env.OPS_ANALYTICS_INGEST_TOKEN = randomBytes(32).toString("hex");
+  const { POST: collect } = await load("app/api/analytics/route.ts");
+  const anonymousEvent = await collect(new Request(origin+"/api/analytics", {
+    method:"POST",headers:{Origin:origin,"Content-Type":"application/json","User-Agent":"Mozilla/5.0"},
+    body:JSON.stringify({events:[{name:"discovery_view",channel:"direct"}]}),
+  }));
+  assert.equal(anonymousEvent.status,204);
+  const analyticsCookie = anonymousEvent.headers.get("set-cookie").split(";")[0];
+  const otpRequest=await call(request.POST,"/api/auth/request",{phone:"09108624707",...termsAcceptance},200,analyticsCookie);
+  await call(verify.POST,"/api/auth/verify",{challengeId:otpRequest.result.challengeId,code:"123456",...termsAcceptance},200,analyticsCookie);
+  await call(request.POST,"/api/auth/request",{phone:"09108624708",...termsAcceptance},200,analyticsCookie);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM user_terms_acceptances").get().n,3);
   console.log("PASS OTP and temporary sign-in reject absent/false/stale consent; successful OTP, temporary and host sessions persist versioned consent");
+  const phone = "09990000555";
+  const code = "654321";
+  async function verifyTrackedPhone() {
+    const challengeId = crypto.randomUUID();
+    db.prepare("INSERT INTO challenges(id,phone,hash,expires_at) VALUES(?,?,?,?)")
+      .run(challengeId,phone,await server.otpHash(challengeId,phone,code),Date.now()+60000);
+    return call(verify.POST,"/api/auth/verify",{challengeId,code,...termsAcceptance},200,analyticsCookie);
+  }
+  const firstVisit = await verifyTrackedPhone();
+  assert.equal((await verifyTrackedPhone()).result.user.id,firstVisit.result.user.id);
+  const accountEvents = db.prepare("SELECT * FROM ops_tracking_events WHERE name='account_created'").all();
+  assert.equal(accountEvents.length,1);
+  assert.equal(accountEvents[0].visitor_id,db.prepare("SELECT visitor_id FROM ops_tracking_events WHERE name='discovery_view'").get().visitor_id);
+  assert.ok(!JSON.stringify(accountEvents).includes(phone) && !JSON.stringify(accountEvents).includes(firstVisit.result.user.id));
+  console.log("PASS analytics records real account creation once for the pseudonymous visitor without exposing account identifiers");
 
   assert.equal(readOrganizerAgreement(organizerAgreement).birthDate,"1370/01/01");
   for (const changes of [{accepted:false},{version:"old"},{fatherName:""},{postalCode:"1"},{nationalId:"1111111111"},{nationalId:"1234567890"},{email:"bad"},{birthDate:"1370/13/01"},{iban:"IR"+"0".repeat(24)},{bank:"بانک"}]) assert.throws(()=>readOrganizerAgreement({...organizerAgreement,...changes}));

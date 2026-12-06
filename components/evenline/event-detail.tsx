@@ -8,6 +8,7 @@ import { eventLocationUrl } from "@/lib/location-url";
 import { isManshaVenue, manshaMenuPath } from "@/lib/mansha-navigation";
 import { normalizeInstagramProfile } from "@/lib/instagram-profile";
 import { normalizeEventTeaser } from "@/lib/event-teaser";
+import { trackAnalytics, useAnalyticsView } from "@/lib/analytics-client";
 import { eventTeaserCopy } from "@/locales/event-teaser-fa";
 import { type EventDetailData, clock, date } from "@/lib/types";
 import { copy } from "@/locales/fa";
@@ -43,6 +44,7 @@ function calendarFile(event: EventDetailData) {
 export function EventDetail({ id,configuration,initialEvent }: { id: string; configuration: MapConfiguration; initialEvent?: EventDetailData }) {
   const { data, error, loading, reload } = useResource<{ event: EventDetailData }>(`/api/events/${encodeURIComponent(id)}`, initialEvent ? { event: initialEvent } : undefined);
   const event = data?.event;
+  useAnalyticsView("event_view", Boolean(event && event.sample !== 1 && !loading && !error), event?.id);
   const [playingVideo, setPlayingVideo] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
@@ -60,8 +62,14 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   const availability = now === null ? "checking" : registrationState(event, now);
   const externalNow = now ?? event.serverNow;
   const externalAvailability = externalNow === undefined ? "checking" : externalBookingAvailability(event, externalNow);
+  const trackable = event.sample !== 1;
+  const recordDirections = () => { if (trackable) trackAnalytics("directions_clicked", event.id); };
+  async function toggleFavorite() {
+    setCelebrating(!saved);
+    if (await toggle(id) && trackable) trackAnalytics("event_saved", id);
+  }
   return <main className={`el-detail${purchasable || externalBooking ? " el-bottom-space" : ""}`}>
-    <Header actions={<><button className="el-icon-button" aria-label={copy.share} onClick={() => setSharing(true)}><Share2 size={24} aria-hidden="true" /></button><button className="el-icon-button el-favorite-button" aria-label={saved ? copy.saved : copy.save} aria-pressed={saved} disabled={favoriteLoading} data-celebrating={celebrating && saved ? "true" : undefined} onClick={() => { setCelebrating(!saved); void toggle(id); }}><span className="el-heart-motion" onAnimationEnd={() => setCelebrating(false)}><Heart size={24} fill={saved ? "currentColor" : "none"} aria-hidden="true" /></span>{celebrating && saved && <span className="el-heart-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>}</button></>} />
+    <Header actions={<><button className="el-icon-button" aria-label={copy.share} onClick={() => setSharing(true)}><Share2 size={24} aria-hidden="true" /></button><button className="el-icon-button el-favorite-button" aria-label={saved ? copy.saved : copy.save} aria-pressed={saved} disabled={favoriteLoading} data-celebrating={celebrating && saved ? "true" : undefined} onClick={() => void toggleFavorite()}><span className="el-heart-motion" onAnimationEnd={() => setCelebrating(false)}><Heart size={24} fill={saved ? "currentColor" : "none"} aria-hidden="true" /></span>{celebrating && saved && <span className="el-heart-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>}</button></>} />
     <div className="el-detail-content">
       <div className="el-detail-hero">
         {event.image && <ResponsiveImage src={event.image} alt={event.title} priority sizes="(max-width: 375px) calc(100vw - 48px), 327px" />}
@@ -80,10 +88,10 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
       {instagram && <a className="el-event-instagram" href={instagram} target="_blank" rel="noopener noreferrer"><SourceIcon asset={{ src: "/icons/instagram.svg", width: 16, height: 16 }} size={16} /><span>{copy.instagramProfile}</span><bdi dir="ltr">@{new URL(instagram).pathname.split("/")[1]}</bdi></a>}
       <EventAgenda items={event.program?.agenda??[]}/>
       <section className="el-detail-section el-detail-location">
-        <div className="el-venue-heading"><h2>{copy.venue}</h2>{location && <a className="el-venue-directions" href={location} target="_blank" rel="noopener noreferrer" aria-label={`مسیریابی به ${event.venue}`} title={copy.viewLocation}><FigmaIcon screen={21} name="send-2" size={22} /></a>}</div>
+        <div className="el-venue-heading"><h2>{copy.venue}</h2>{location && <a className="el-venue-directions" href={location} target="_blank" rel="noopener noreferrer" aria-label={`مسیریابی به ${event.venue}`} title={copy.viewLocation} onClick={recordDirections}><FigmaIcon screen={21} name="send-2" size={22} /></a>}</div>
         <div className="el-venue-address"><p>{event.venue}{event.city && `، ${event.city}`}</p>{event.address && <p className="el-muted">{event.address}</p>}</div>
         {location && event.lat !== null && event.lng !== null && <><div className="el-venue-map"><MapPreview lat={event.lat} lng={event.lng} configuration={configuration} /></div><MapAttribution configuration={configuration} /></>}
-        {location && <a className="el-button el-button-secondary el-venue-link" href={location} target="_blank" rel="noopener noreferrer">{copy.viewLocation}</a>}
+        {location && <a className="el-button el-button-secondary el-venue-link" href={location} target="_blank" rel="noopener noreferrer" onClick={recordDirections}>{copy.viewLocation}</a>}
         {event.sample !== 1 && isManshaVenue(event.venue) && <AppLink className="el-button el-button-secondary el-venue-link" href={manshaMenuPath}>منوی عمارت منشأ</AppLink>}
       </section>
       {!!event.gallery.length && <div className="el-gallery">{event.gallery.map(item => <a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer"><ResponsiveImage sizes="156px" src={item.url} alt={event.title} loading="lazy" /></a>)}</div>}
@@ -95,7 +103,7 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
     {externalBooking && <footer className="el-action-footer el-external-booking">
       {externalAvailability === "open" ? <>
         <p>پرداخت در <bdi dir="ltr">{new URL(externalBooking).hostname}</bdi></p>
-        <a className="el-button el-button-primary" href={externalBooking} rel="noreferrer">خرید بلیت در سایت دیگر <ArrowUpRight size={18} aria-hidden="true" /></a>
+        <a className="el-button el-button-primary" href={externalBooking} rel="noreferrer" onClick={() => { if (trackable) trackAnalytics("booking_started", event.id); }}>خرید بلیت در سایت دیگر <ArrowUpRight size={18} aria-hidden="true" /></a>
       </> : <Button disabled>{externalAvailability === "sold_out" ? copy.soldOut : externalAvailability === "checking" ? copy.getTicket : copy.closed}</Button>}
     </footer>}
     {playingVideo && event.program?.video_url && <EventVideo url={event.program.video_url} poster={event.image} title={event.title} onClose={()=>setPlayingVideo(false)}/>}

@@ -130,6 +130,6 @@ export function brandMark() {
   return `<picture class="brand-mark"><img class="light-mark" src="/fast/ops/assets/fondogh-mark.png" alt=""><img class="dark-mark" src="/fast/ops/assets/fondogh-mark-dark.png" alt=""></picture>`;
 }
 export function sourceName(source) {
-  return source === 'imported' ? 'دادهٔ واردشده' : 'دادهٔ نمونه';
+  return source === 'imported' ? 'دادهٔ ثبت‌شده' : 'دادهٔ نمونه';
 }
 export const today = () => dayKey();

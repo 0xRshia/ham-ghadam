@@ -21,7 +21,7 @@ export async function GET(req: Request) {
         } else if (booking.status === "cancelled") {
           outcome = "cancelled";
         } else if (returnedStatus === "OK") {
-          const result = await verifyPayment(booking);
+          const result = await verifyPayment(req, booking);
           outcome = result?.status === "confirmed" ? "success" : "review";
         } else if (booking.squirrel_coupon_code) {
           if (booking.payment_state === "paid") outcome = "review";
