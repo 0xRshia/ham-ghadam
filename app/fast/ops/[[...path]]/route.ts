@@ -2,8 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { config, database } from "@/db";
 import { listEventCategories } from "@/lib/event-categories";
 import { discardEventRequest } from "@/lib/event-media";
-import { fastCredentials, fastSession, requireFast } from "@/lib/fast-auth";
-import { ApiError, boundary, hash, json, sameOrigin } from "@/lib/server";
+import { fastCredentials, fastSession } from "@/lib/fast-auth";
+import { ApiError, boundary, currentUser, hash, json, rateLimit, sameOrigin } from "@/lib/server";
 import { dayKey } from "@/ops-dashboard/public/model.js";
 import { ranges } from "@/ops-dashboard/public/metrics.js";
 import { opsAsset } from "@/ops-dashboard/server/assets";
@@ -21,6 +21,19 @@ const headers = {
 const reply = (data: unknown, status = 200) => json(data, status, headers);
 const maxImportBytes = 900_000;
 type Context = { params: Promise<{ path?: string[] }> };
+type OpsActor = { name: string; signIn: "account" | "fast"; writeLimitKey: string };
+const loginRequired = "برای ادامه وارد حساب مجاز پنل شوید.";
+
+async function opsActor(req: Request): Promise<OpsActor | null> {
+  const user = await currentUser(req);
+  if (user?.canAccessOps) {
+    return { name: user.name.trim() || "مدیر هم‌قدم", signIn: "account", writeLimitKey: `ops-write:${user.id}` };
+  }
+  const credentials = fastCredentials();
+  if (!credentials) return null;
+  const session = await fastSession(req.headers.get("cookie"));
+  return session ? { name: credentials.username, signIn: "fast", writeLimitKey: `fast-write:${session.hash}` } : null;
+}
 
 async function opsBody(req: Request, limit: number) {
   if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -70,7 +83,7 @@ async function requireIngest(req: Request) {
   throw new ApiError(401, "دسترسی ثبت رویداد وجود ندارد.");
 }
 
-async function state() {
+async function state({ name, signIn }: OpsActor) {
   const db = database();
   const [workspace, categories, siteEvents] = await Promise.all([
     getWorkspace(db),
@@ -80,7 +93,7 @@ async function state() {
   ]);
   return reply({
     ...workspace,
-    actor: { name: fastCredentials()?.username },
+    actor: { name, signIn },
     today: dayKey(),
     categories: categories.map(category => category.label),
     siteEvents,
@@ -102,20 +115,18 @@ async function analytics(req: Request) {
 
 export const GET = (req: Request, ctx: Context) => boundary(async () => {
   const path = (await ctx.params).path?.join("/") ?? "";
-  if (!path) {
-    if (!fastCredentials() || !await fastSession(req.headers.get("cookie"))) {
-      return new Response(null, {
-        status: 303,
-        headers: { ...headers, "Cache-Control": "no-store", Location: "/fast/login?next=ops" },
-      });
-    }
-  } else {
-    await requireFast(req);
+  const actor = await opsActor(req);
+  if (!actor) {
+    if (path) return reply({ error: loginRequired }, 401);
+    return new Response(null, {
+      status: 303,
+      headers: { ...headers, "Cache-Control": "no-store", Location: "/admin/login?next=%2Ffast%2Fops" },
+    });
   }
   const file = opsAsset(path, req.method === "HEAD", headers);
   if (file) return file;
   switch (path) {
-    case "api/state": return state();
+    case "api/state": return state(actor);
     case "api/analytics": return analytics(req);
     case "api/catalog": return reply(await publishedCatalog(database()));
     default: return reply({ error: "این مسیر پیدا نشد." }, 404);
@@ -126,18 +137,20 @@ export const POST = (req: Request, ctx: Context) => boundary(async () => {
   const path = (await ctx.params).path?.join("/") ?? "";
   const isIngest = path === "api/ingest";
   try {
+    let actor: OpsActor | null = null;
     if (isIngest) {
       await requireIngest(req);
     } else {
       sameOrigin(req);
-      await requireFast(req, true);
+      actor = await opsActor(req);
+      if (!actor) throw new ApiError(401, loginRequired);
+      await rateLimit(actor.writeLimitKey, 100, 100);
     }
-    const actor = fastCredentials()?.username ?? "مدیر هم‌قدم";
     const db = database();
-    if (path === "api/record") {
+    if (path === "api/record" && actor) {
       const data = await opsBody(req, 150_000);
       const categories = await listEventCategories();
-      return reply(await updateWorkspace(db, actor, data, categories.map(category => category.label)));
+      return reply(await updateWorkspace(db, actor.name, data, categories.map(category => category.label)));
     }
     if (isIngest || path === "api/import") {
       const data = await opsBody(req, maxImportBytes);
@@ -148,7 +161,7 @@ export const POST = (req: Request, ctx: Context) => boundary(async () => {
         throw new ApiError(400, (error as Error).message);
       }
       const inserted = await insertTracking(db, checked.result);
-      if (!isIngest) await recordImport(db, actor, inserted);
+      if (actor) await recordImport(db, actor.name, inserted);
       return reply({ inserted, ignored: checked.ignored, duplicates: checked.result.length - inserted });
     }
     return reply({ error: "این مسیر پیدا نشد." }, 404);

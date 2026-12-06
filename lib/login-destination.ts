@@ -6,10 +6,11 @@ export function isGameLoginDestination(next: string | null): next is "/game" | "
 }
 
 /** Restrict login return destinations to known app routes. */
-export function loginDestination(next: string | null, host = false, admin = false) {
+export function loginDestination(next: string | null, host = false, admin = false, canAccessOps = admin) {
   if (isGameLoginDestination(next)) return next;
   if (next && isManshaSellerOrderPath(next)) return next;
   if (next === "/account/ticket") return next;
+  if (canAccessOps && next === "/fast/ops") return next;
   if (host) return "/host";
   if (admin) return next && /^\/admin(?:\/[\w-]+)*(?:\?[^#\s\\]*)?$/.test(next) ? next : "/admin";
   if (next && (

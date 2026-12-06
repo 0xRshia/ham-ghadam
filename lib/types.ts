@@ -65,7 +65,7 @@ export type EventCatalog = {
   serverNow?: number;
   categories?: EventCategory[];
 };
-export type User = { id: string; phone: string; name: string; isHost: boolean; isAdmin: boolean };
+export type User = { id: string; phone: string; name: string; isHost: boolean; isAdmin: boolean; canAccessOps: boolean };
 // TODO(PRODUCTION): REMOVE_TEMP_LOGIN — remove the immediate-user response when retiring demo login.
 export type AuthRequestResponse =
   | { user: User }

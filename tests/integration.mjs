@@ -348,7 +348,7 @@ try {
     await testDocumentation({ base });
     if (nodeRuntime) await testGameEntryHosts(base);
   } else if (process.argv.includes("--fast")) {
-    await testFast({ db,base,host,guest,other,check,createdIds,startPreview,vars:{...configuration.vars},nodeRuntime,mediaPath });
+    await testFast({ db,base,host,guest,other,admin,check,createdIds,startPreview,vars:{...configuration.vars},nodeRuntime,mediaPath });
   } else if (process.argv.includes("--evenline")) {
     await testEvenline({ db, call, event, user, check, base, host, secret });
     await testPush({ db,user,check,base,secret });

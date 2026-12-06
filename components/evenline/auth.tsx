@@ -53,11 +53,10 @@ function AuthForm({ mode }: { mode: AuthMode }) {
   }
   async function signedIn(user: User, request: number) {
     if (!isCurrent(request)) return;
-    const destination = loginDestination(next, user.isHost, user.isAdmin);
+    const destination = loginDestination(next, user.isHost, user.isAdmin, user.canAccessOps || user.isAdmin);
     const needsOnboarding = mode === "signup" && !user.isHost && !user.isAdmin && destination !== "/account/ticket";
-    // The account host redirects /game across origins. Let the document follow
-    // that redirect and carry the newly issued session to the reward page.
-    if (!needsOnboarding && isGameLoginDestination(destination)) {
+    // The game redirects across origins, and the operations dashboard serves its own document.
+    if (!needsOnboarding && (isGameLoginDestination(destination) || destination === "/fast/ops")) {
       window.location.replace(destination);
       return;
     }

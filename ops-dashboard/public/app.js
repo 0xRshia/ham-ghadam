@@ -7,6 +7,7 @@ import { formRecord, importForm, preview } from './forms.js';
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#notification');
+const opsLogin = '/admin/login?next=%2Ffast%2Fops';
 const mq = matchMedia('(prefers-color-scheme: dark)');
 function preference(key, fallback) {
   try { return localStorage.getItem('hmghadam-ops.'+key) || fallback; }
@@ -116,7 +117,7 @@ async function load(FocusAfterError = false) {
     if (FocusAfterError) document.querySelector('#main')?.focus();
   } catch (error) {
     const recovery = error.status === 401
-      ? '<a class="button" href="/fast/login?next=ops">ورود به پنل</a>'
+      ? `<a class="button" href="${opsLogin}">ورود به پنل</a>`
       : action('تلاش دوباره','data-action="reload"');
     app.innerHTML = `<main class="boot" id="main" tabindex="-1">${empty('پنل در دسترس نیست',formatError(error),'warning',recovery)}</main>`;
   }
@@ -353,7 +354,11 @@ async function actionFrom(name, button) {
     case 'sign-out': {
       const response = await fetch('/api/fast/session', {method:'DELETE'});
       if (!response.ok) throw new Error('خروج انجام نشد. دوباره تلاش کنید.');
-      location.replace('/fast/login?next=ops');
+      if (ctx.actor.signIn === 'account') {
+        const account = await fetch('/api/auth/logout', {method:'POST'});
+        if (!account.ok) throw new Error('خروج انجام نشد. دوباره تلاش کنید.');
+      }
+      location.replace(opsLogin);
       return;
     }
     case 'theme':

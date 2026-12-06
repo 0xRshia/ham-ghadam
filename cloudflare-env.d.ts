@@ -30,6 +30,7 @@ declare namespace Cloudflare {
     APP_ORIGIN?: string;
     HOST_PHONES?: string;
     ADMIN_PHONES?: string;
+    OPS_ADMIN_PHONES?: string;
     FAST_ADMIN_USERNAME?: string;
     FAST_ADMIN_PASSWORD_HASH?: string;
     OPS_ANALYTICS_INGEST_TOKEN?: string;
