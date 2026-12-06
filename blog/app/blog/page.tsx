@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JournalArchive, type ArchiveEntry } from "@/components/journal-archive";
+import { JournalAnalytics } from "@/components/journal-analytics";
 import { LandingFooter, LandingHeader } from "@/components/landing/home-content";
 import { LandingTheme } from "@/components/landing/landing-theme";
 import { absoluteUrl } from "@/lib/seo";
@@ -90,6 +91,7 @@ export default async function Blog({ searchParams }: Props) {
   const entries = published.map(post => toArchiveEntry(post, settings.siteName));
 
   return <div className="landing magazine-page">
+    <JournalAnalytics />
     <LandingTheme />
     <LandingHeader settings={settings} archive />
     <main id="main" tabIndex={-1}>

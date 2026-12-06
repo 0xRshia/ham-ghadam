@@ -5,7 +5,7 @@
   window.HamghadamAnalyticsReady = true;
   delete window.HamghadamAnalyticsQueue;
 
-  const { hostname, origin, protocol, search } = window.location;
+  const { hostname, origin, pathname, protocol, search } = window.location;
   const landingTargets = new Map([
     ["hmghadam.app", "https://web.hmghadam.app"],
     ["blog-stage.hmghadam.app", "https://stage.hmghadam.app"],
@@ -13,6 +13,8 @@
   const eventHosts = new Set(["web.hmghadam.app", "stage.hmghadam.app"]);
   const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
   const landingTarget = landingTargets.get(hostname);
+  const pageView = !landingTarget ? null : pathname === "/" ? "landing_view"
+    : /^\/blog(?:\/[^/]+)?\/?$/.test(pathname) ? "journal_view" : null;
   const endpoint = protocol === "https:" && landingTarget
     ? `${landingTarget}/api/analytics`
     : (protocol === "https:" && eventHosts.has(hostname)) || (protocol === "http:" && loopback.has(hostname))
@@ -50,7 +52,7 @@
 
   const channel = sourceChannel();
   const names = new Set([
-    "landing_view", "discovery_view", "search_submitted", "search_no_results", "event_view",
+    "landing_view", "journal_view", "discovery_view", "search_submitted", "search_no_results", "event_view",
     "map_pin_opened", "event_saved", "directions_clicked", "booking_started",
   ]);
   const maxPending = 20;
@@ -61,7 +63,7 @@
   let timer;
   let inFlight = false;
   let wasVisible = false;
-  let landingRecorded = false;
+  let pageViewRecorded = false;
 
   function flush() {
     window.clearTimeout(timer);
@@ -111,9 +113,9 @@
       return;
     }
     wasVisible = true;
-    if (landingTarget && !landingRecorded) {
-      landingRecorded = true;
-      record({ name: "landing_view" });
+    if (pageView && !pageViewRecorded) {
+      pageViewRecorded = true;
+      record({ name: pageView });
     }
     if (pending.length && !inFlight && timer === undefined) timer = window.setTimeout(flush, 0);
   }

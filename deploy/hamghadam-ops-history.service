@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Hamghadam Operations scanner history
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/hamghadam-ops-history.env
+ExecStart=/usr/bin/python3 /usr/local/libexec/hamghadam-ops-history.py --scanner ${SCANNER_DB} --output ${OPS_SNAPSHOT}
+PrivateTmp=true
+NoNewPrivileges=true

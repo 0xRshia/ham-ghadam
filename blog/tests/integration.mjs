@@ -5,21 +5,24 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { get as httpGet } from 'node:http';
 import sharp from 'sharp';
 import { hashPassword } from '../lib/passwords.ts';
 
 const origin = 'http://localhost:9090';
 const directory = await mkdtemp(join(tmpdir(), 'hg-blog-integration-'));
 const password = randomBytes(24).toString('base64url');
+const journalToken = randomBytes(32).toString('hex');
+const journalAccess = { auth: false, source: '', authorization: `Bearer ${journalToken}` };
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--port', '9090', '--hostname', '127.0.0.1'], {
-  cwd: resolve('.'), env: { ...process.env, NODE_ENV: 'production', BLOG_ORIGIN: origin, BLOG_DATA_DIR: directory, BLOG_ADMIN_USERNAME: 'test-admin', BLOG_ADMIN_PASSWORD_HASH: await hashPassword(password) }, stdio: ['ignore','pipe','pipe'],
+  cwd: resolve('.'), env: { ...process.env, NODE_ENV: 'production', BLOG_ORIGIN: origin, BLOG_DATA_DIR: directory, BLOG_ADMIN_USERNAME: 'test-admin', BLOG_ADMIN_PASSWORD_HASH: await hashPassword(password), OPS_JOURNAL_BRIDGE_TOKEN: journalToken }, stdio: ['ignore','pipe','pipe'],
 });
 let output = '';
 server.stdout.on('data', value => { output += value; });
 server.stderr.on('data', value => { output += value; });
 let cookie = '';
-async function call(path, { method = 'GET', body, auth = true, source = origin, raw, type } = {}) {
-  const headers = { ...(auth && cookie ? { cookie } : {}), ...(source ? { origin: source } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(type ? { 'content-type': type } : {}) };
+async function call(path, { method = 'GET', body, auth = true, source = origin, raw, type, authorization } = {}) {
+  const headers = { ...(auth && cookie ? { cookie } : {}), ...(source ? { origin: source } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(type ? { 'content-type': type } : {}), ...(authorization ? { authorization } : {}) };
   return fetch(origin + path, { method, headers, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)), redirect: 'manual' });
 }
 async function ok(path, options) {
@@ -39,6 +42,21 @@ try {
   const readiness = await ok('/api/health', {auth:false});
   assert.equal(readiness.service, 'hamghadam-blog');
   assert.equal(readiness.revision, process.env.BLOG_REVISION || undefined);
+  const hostRequest = (path, host) => new Promise((resolve, reject) => {
+    httpGet(origin + path, { headers: { Host: host } }, response => {
+      response.resume();
+      resolve(response);
+    }).on('error', reject);
+  });
+  for (const [host, app] of [['hmghadam.app', 'web.hmghadam.app'], ['blog-stage.hmghadam.app', 'stage.hmghadam.app']]) {
+    const archive = await hostRequest('/blog', host);
+    const csp = archive.headers['content-security-policy'];
+    assert.equal(archive.statusCode, 200);
+    assert.ok(csp.split('; ').find(rule => rule.startsWith('script-src ')).endsWith('https://' + app));
+    assert.equal(csp.split('; ').find(rule => rule.startsWith('connect-src ')), "connect-src 'self' https://" + app);
+    const admin = await hostRequest('/admin/login', host);
+    assert.doesNotMatch(admin.headers['content-security-policy'], /https:\/\/(?:web|stage)\.hmghadam\.app/);
+  }
   assert.equal((await call('/api/admin/content', { auth: false })).status, 401);
   assert.equal((await call('/api/admin/posts', { method: 'POST', body: {post:base}, auth: false })).status, 401);
   for (const source of ['', 'https://foreign.invalid']) assert.equal((await call('/api/admin/session', { method:'POST',body:{username:'test-admin',password},source })).status, 403);
@@ -62,6 +80,10 @@ try {
     try { db.exec('DELETE FROM login_limits'); } finally { db.close(); }
   }
   let { post } = await ok('/api/admin/posts', {method:'POST',body:{post:base}});
+  assert.equal((await call('/api/ops/journal?privateCounts=1')).status,401);
+  assert.equal((await call('/api/ops/journal', {...journalAccess, authorization:'Bearer wrong-key'})).status,401);
+  assert.deepEqual(await ok('/api/ops/journal',journalAccess),{rows:[],total:0,page:1,pageSize:20});
+  assert.deepEqual((await ok('/api/ops/journal?privateCounts=1',journalAccess)).privateCounts,{drafts:1,scheduled:0});
   assert.equal((await call('/blog/' + post.slug, {auth:false})).status,404);
   assert.equal((await call('/admin/preview/' + post.id, {auth:false})).status,307);
   const preview = await call('/admin/preview/' + post.id);
@@ -92,6 +114,17 @@ try {
   assert.equal((await call('/admin/preview/'+post.id,{auth:false})).status,307);
   assert.equal((await call('/blog/'+post.slug,{auth:false})).status,404);
   post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,status:'published'}}})).post;
+  const journalPath = '/api/ops/journal?q=' + encodeURIComponent(base.title);
+  const journalResponse = await call(journalPath,journalAccess);
+  assert.match(journalResponse.headers.get('cache-control'),/no-store/);
+  const journal = await journalResponse.json();
+  assert.equal(journal.total,1);
+  assert.equal(journal.rows[0].id,post.id);
+  assert.equal(journal.rows[0].href,'/blog/'+post.slug);
+  assert.equal(journal.rows[0].date,Date.parse(post.publishedAt));
+  assert.equal(journal.rows[0].body,undefined);
+  assert.equal(journal.privateCounts,undefined);
+  assert.deepEqual((await ok(journalPath + '&page=2',journalAccess)).rows,[]);
   const publicResponse = await call('/blog/'+post.slug,{auth:false});
   assert.equal(publicResponse.status,200);
   const html = await publicResponse.text();
@@ -135,6 +168,9 @@ try {
   assert.ok(scheduled.publishedAt > scheduledResult.serverTime);
   assert.equal((await call('/blog/'+scheduled.slug,{auth:false})).status,404);
   assert.ok(!(await (await call('/sitemap.xml',{auth:false})).text()).includes(scheduled.slug));
+  const unpublished = await ok(journalPath + '&privateCounts=1',journalAccess);
+  assert.deepEqual(unpublished.rows,[]);
+  assert.deepEqual(unpublished.privateCounts,{drafts:1,scheduled:1});
   for (const publishNow of [null,'true',1,{},[]]) {
     assert.equal((await call('/api/admin/posts',{method:'POST',body:{post:{...base,slug:'invalid-publish-now',status:'published'},publishNow}})).status,400);
     assert.equal((await call('/api/admin/posts/'+scheduled.id,{method:'PUT',body:{post:scheduled,publishNow}})).status,400);
@@ -158,6 +194,7 @@ try {
   assert.equal((await call('/blog/'+immediate.slug,{auth:false})).status,200);
   const pagePost = (await ok('/api/admin/posts',{method:'POST',body:{post:{...base,kind:'page',slug:'about-test',title:'دربارهٔ آزمون',status:'published'}}})).post;
   assert.equal((await call('/pages/'+pagePost.slug,{auth:false})).status,200);
+  assert.ok((await ok('/api/ops/journal',journalAccess)).rows.some(row=>row.href==='/pages/'+pagePost.slug));
   let {settings,serverTime} = await ok('/api/admin/content');
   assert.equal(serverTime,new Date(serverTime).toISOString());
   const settingsBefore = settings;
@@ -174,7 +211,7 @@ try {
   assert.match(await (await call('/robots.txt',{auth:false})).text(),/Sitemap: http:\/\/localhost:9090\/sitemap.xml/);
   assert.equal((await call('/this-page-does-not-exist',{auth:false})).status,404);
   post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,status:'published'}}})).post;
-  console.log('PASS HTTP: username/password, CSRF, CRUD, conflicts, SSR, SEO, redirects, draft/scheduled privacy, images, pages, homepage and sitemap.');
+  console.log('PASS HTTP: username/password, CSRF, CRUD, conflicts, SSR, SEO, redirects, draft/scheduled privacy, images, pages, homepage, sitemap and operations journal.');
   if (process.argv.includes('--browser')) {
     const {runBrowser} = await import('./browser.mjs');
     await runBrowser({origin,username:'test-admin',password,post,bytes});

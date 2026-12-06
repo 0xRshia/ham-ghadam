@@ -4,7 +4,7 @@ export const channels = {
   direct: 'مستقیم', instagram: 'اینستاگرام', search: 'جست‌وجو', telegram: 'تلگرام', referral: 'ارجاع', other: 'سایر'
 };
 export const eventNames = [
-  'landing_view', 'discovery_view', 'search_submitted', 'event_view', 'map_pin_opened',
+  'landing_view', 'journal_view', 'discovery_view', 'search_submitted', 'event_view', 'map_pin_opened',
   'event_saved', 'directions_clicked', 'booking_started', 'booking_confirmed',
   'attendance_confirmed', 'account_created', 'search_no_results'
 ];
@@ -14,7 +14,7 @@ export const activeEvents = new Set([
 ]);
 export const intentEvents = new Set(['event_saved', 'directions_clicked', 'booking_started', 'booking_confirmed']);
 export const trackedEventLabels = {
-  landing_view: 'بازدید لندینگ', discovery_view: 'ورود به کشف',
+  landing_view: 'بازدید لندینگ', journal_view: 'بازدید مجله', discovery_view: 'ورود به کشف',
   search_submitted: 'جست‌وجوی رویداد', event_view: 'بازکردن جزئیات رویداد',
   map_pin_opened: 'بازکردن نشان روی نقشه', event_saved: 'ذخیرهٔ رویداد',
   directions_clicked: 'مسیریابی', booking_started: 'شروع رزرو',

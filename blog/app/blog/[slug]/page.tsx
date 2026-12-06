@@ -2,6 +2,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
 import { ArticleReader } from "@/components/article-reader";
 import { Icon } from "@/components/icon";
+import { JournalAnalytics } from "@/components/journal-analytics";
 import { Markdown } from "@/components/markdown";
 import { PersianDate, ReadingTime } from "@/components/public";
 import { publicPost } from "@/lib/public-post";
@@ -54,6 +55,7 @@ export default async function ArticlePage({ params }: Props) {
   const introduction = split < 0 ? "" : post.excerpt.slice(split).trimStart();
 
   return <>
+    <JournalAnalytics />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(postStructuredData(post, settings)) }} />
     <article aria-labelledby="article-title">
       <header className="article-mast"><div className="wrap article-spread">

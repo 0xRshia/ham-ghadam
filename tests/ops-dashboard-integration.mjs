@@ -28,7 +28,7 @@ export async function testOpsDashboard({ db, base, request, check, status, hostC
 
   const initial = status(await request(statePath), 200, "Reads the operations workspace and live event totals");
   check(initial.state.settings.source === "imported" && initial.state.events.length === 0 && initial.state.users.length === 0, "Production dashboard starts an empty workspace with imported analytics");
-  check(initial.siteEvents.total === db.prepare("SELECT COUNT(*) total FROM events").get().total, "Dashboard reads live event totals from the site");
+  check(initial.siteEvents.total === db.prepare("SELECT COUNT(*) total FROM events WHERE sample=0").get().total, "Dashboard reads live event totals without sample data");
   check(initial.categories.includes("ورزشی"), "The operations form uses the site's category list");
   const adminOptions = { cookie: adminCookie };
   status(await request(ops, undefined, "GET", adminOptions), 200, "An existing site-admin session opens the dashboard");
@@ -48,6 +48,22 @@ export async function testOpsDashboard({ db, base, request, check, status, hostC
   status(await request(ops + "/app.js", undefined, "GET", opsOptions), 200, "Dashboard modules accept an authorized account session");
   status(await request("/api/admin/content", undefined, "GET", opsOptions), 403, "A dashboard-only account cannot administer site content");
   status(await request("/api/fast/wallet", undefined, "GET", opsOptions), 401, "A dashboard-only account cannot administer the wallet");
+  const livePath = ops + "/api/live/";
+  status(await request(livePath + "summary", undefined, "GET", { cookie: "" }), 401, "Live records require an Operations session");
+  const summary = status(await request(livePath + "summary", undefined, "GET", opsOptions), 200, "Dashboard overview reads live source totals");
+  assert.equal(summary.counts.events, initial.siteEvents.total);
+  for (const kind of ["events", "hosts", "venues", "bookings", "payments", "categories", "pages", "scans", "visits"]) {
+    const listing = status(await request(livePath + kind, undefined, "GET", opsOptions), 200, `The ${kind} section reads its live source`);
+    assert.ok(Array.isArray(listing.rows) && Number.isInteger(listing.total) && listing.page === 1);
+  }
+  for (const kind of ["users", "tickets"]) {
+    const scoped = status(await request(livePath + kind, undefined, "GET", opsOptions), 200, "Dashboard-only access allows aggregate private record totals");
+    assert.equal(scoped.restricted, true);
+    assert.deepEqual(scoped.rows, []);
+    const full = status(await request(livePath + kind, undefined, "GET", adminOptions), 200, "Site admin access allows the corresponding live listing");
+    assert.equal(full.restricted ?? false, false);
+    assert.ok(full.rows.every(row => !Object.hasOwn(row, "phone") && !Object.hasOwn(row, "email") && !Object.hasOwn(row, "body")));
+  }
   const venue = { id: "ops-venue", title: "محل آزمون پنل", status: "active" };
   status(await request(recordPath, { kind: "venues", record: venue, revision: initial.revision }, "POST", {
     ...opsOptions, origin: "https://other.example.test",
@@ -109,6 +125,11 @@ export async function testOpsDashboard({ db, base, request, check, status, hostC
     check(rows.length === 5 && rows.every(hit => hit.channel === "instagram" && hit.detail === ""), "Live analytics preserves coarse attribution and drops unlisted events and search text");
     const live = status(await request(ops + "/api/analytics?days=7"), 200, "The dashboard reads live browser activity");
     check(live.coverage.count === 9 && live.metrics.funnel.every(value => value === 2), "Live events contribute to the complete dashboard funnel");
+    status(await report([{ name: "journal_view", event_key: "a-private-path", detail: "private text" }], { Cookie: visitorCookie }), 204, "The collector accepts journal visits");
+    const journal = db.prepare("SELECT event_key,detail FROM ops_tracking_events WHERE name='journal_view'").get();
+    check(journal?.event_key === "" && journal.detail === "", "Journal visit telemetry keeps article paths and text out of analytics");
+    const visits = status(await request(livePath + "visits"), 200, "The visit history includes production analytics actions grouped by day");
+    assert.ok(visits.rows.some(row => row.meta?.includes("مجله ۱")));
   } finally {
     db.prepare("DELETE FROM events WHERE id=?").run(syntheticEvent);
   }
