@@ -9765,6 +9765,10 @@
           },
           "isAdmin": {
             "type": "boolean"
+          },
+          "canAccessOps": {
+            "type": "boolean",
+            "description": "حساب با همین نشست به پنل عملیات دسترسی دارد."
           }
         },
         "required": [
@@ -9772,7 +9776,8 @@
           "phone",
           "name",
           "isHost",
-          "isAdmin"
+          "isAdmin",
+          "canAccessOps"
         ]
       },
       "SessionResponse": {
@@ -12699,6 +12704,10 @@
           },
           "isAdmin": {
             "type": "boolean"
+          },
+          "canAccessOps": {
+            "type": "boolean",
+            "description": "حساب با همین نشست به پنل عملیات دسترسی دارد."
           }
         },
         "required": [
@@ -12706,7 +12715,8 @@
           "phone",
           "name",
           "isHost",
-          "isAdmin"
+          "isAdmin",
+          "canAccessOps"
         ],
         "nullable": true
       },

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import ts from "typescript";
 import { testOpsDashboard } from "./ops-dashboard-integration.mjs";
 
-export async function testFast({ db, base, host, guest, other, check, createdIds, startPreview, vars, nodeRuntime, mediaPath }) {
+export async function testFast({ db, base, host, guest, other, admin, check, createdIds, startPreview, vars, nodeRuntime, mediaPath }) {
   const compiled = ts.transpileModule(fs.readFileSync("lib/passwords.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const { hashPassword } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
   const password = crypto.randomBytes(20).toString("hex");
@@ -12,6 +12,7 @@ export async function testFast({ db, base, host, guest, other, check, createdIds
   const ingestToken = crypto.randomBytes(32).toString("hex");
   const configured = { ...vars, SEED_SAMPLE_EVENTS: "false", HOST_PHONES: `${host.phone},${other.phone}`, FAST_ADMIN_USERNAME: username, FAST_ADMIN_PASSWORD_HASH: await hashPassword(password), EVENT_SYNC_JOB_SECRET: crypto.randomBytes(32).toString("hex"),
     OPS_ANALYTICS_INGEST_TOKEN: ingestToken,
+    OPS_ADMIN_PHONES: "+98" + other.phone.slice(1),
     // HTTP tests exercise local portrait storage only, never the real Meta API.
     INSTAGRAM_BUSINESS_ACCOUNT_ID: "", INSTAGRAM_GRAPH_ACCESS_TOKEN: "", INSTAGRAM_GRAPH_API_VERSION: "" };
   let cookie = "";
@@ -62,6 +63,8 @@ export async function testFast({ db, base, host, guest, other, check, createdIds
   async function update(event, changes = {}) { return request(`/api/fast/events/${event.id}`, payload(event, changes), "PUT"); }
 
   status(await request("/api/fast/session", { username, password }), 503, "Unconfigured credentials fail closed");
+  const adminCookie = `hg_session=${admin.token}`;
+  status(await request("/fast/ops/api/state", undefined, "GET", { cookie: adminCookie }), 200, "Site administrators can use Operations without fast credentials");
   const anonymous = await request("/fast");
   check([302,303,307].includes(anonymous.status) && anonymous.headers.get("location").includes("/fast/login"), "Server redirects unauthenticated admin pages");
   await startPreview(configured);
@@ -74,7 +77,10 @@ export async function testFast({ db, base, host, guest, other, check, createdIds
   const cookieResponse = await request("/api/fast/session", { username, password });
   check(/HttpOnly/.test(cookieResponse.headers.get("set-cookie")) && /SameSite=Strict/.test(cookieResponse.headers.get("set-cookie")) && /Max-Age=28800/.test(cookieResponse.headers.get("set-cookie")), "Session cookie has the eight-hour security attributes");
   status(await request("/api/admin/content"), 401, "Fast credentials do not grant unrelated admin access");
-  await testOpsDashboard({ db, base, request, check, status, hostCookie: `hg_session=${host.token}`, cookie, ingestToken });
+  await testOpsDashboard({
+    db, base, request, check, status, hostCookie: `hg_session=${host.token}`, adminCookie,
+    cookie, ingestToken, otpSecret: configured.OTP_SECRET, opsPhone: other.phone,
+  });
   const organizers = status(await request("/api/fast/organizers"), 200, "Organizer directory loads").organizers;
   check(organizers.some(item => item.id === host.id) && organizers.some(item => item.id === other.id) && !organizers.some(item => item.id === guest.id), "Organizer choices include registered hosts without requiring published events");
   status(await request("/fast/events/new"), 200, "Authenticated event editor renders on localhost");

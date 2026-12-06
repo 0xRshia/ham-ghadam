@@ -129,11 +129,24 @@ export function isHost(phone: string) {
     .map((x) => x.trim())
     .includes(phone);
 }
-export function isAdmin(phone: string) {
-  return (config().ADMIN_PHONES ?? "").split(",").some((value) => {
+function phoneAllowed(numbers: string | undefined, phone: string) {
+  return (numbers ?? "").split(",").some((value) => {
     try { return phoneNumber(value.trim()) === phone; }
     catch { return false; }
   });
+}
+
+export function isAdmin(phone: string) {
+  return phoneAllowed(config().ADMIN_PHONES, phone);
+}
+
+function accountRoles(phone: string) {
+  const admin = isAdmin(phone);
+  return {
+    isHost: isHost(phone),
+    isAdmin: admin,
+    canAccessOps: admin || phoneAllowed(config().OPS_ADMIN_PHONES, phone),
+  };
 }
 
 export async function requireAdmin(req: Request) {
@@ -160,7 +173,7 @@ export async function currentUser(req: Request): Promise<User | null> {
     )
     .bind(sessionHash, Date.now())
     .first<{ id: string; phone: string; name: string }>();
-  return user ? { ...user, isHost: isHost(user.phone), isAdmin: isAdmin(user.phone) } : null;
+  return user ? { ...user, ...accountRoles(user.phone) } : null;
 }
 export async function requireUser(req: Request, host = false) {
   const user = await currentUser(req);
@@ -204,9 +217,9 @@ export async function createSession(
   const user = await db
     .prepare("SELECT id,phone,name FROM users WHERE phone=?")
     .bind(phone)
-    .first<Omit<User, "isHost" | "isAdmin">>();
+    .first<Pick<User, "id" | "phone" | "name">>();
   if (!user) throw new Error("Session user unavailable");
-  return json({ user: { ...user, isHost: isHost(phone), isAdmin: isAdmin(phone) } }, 200, {
+  return json({ user: { ...user, ...accountRoles(phone) } }, 200, {
     "Set-Cookie": sessionCookie(req, token, age),
   });
 }

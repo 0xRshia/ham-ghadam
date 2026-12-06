@@ -1,6 +1,6 @@
 "use client";
 import { faContent } from "@/locales/domain-fa";
-import { BookOpen, FileText, MessageSquare, ShieldCheck } from "lucide-react";
+import { BookOpen, ChartColumn, FileText, MessageSquare, ShieldCheck } from "lucide-react";
 import { AppLink } from "@/components/event/app-navigation";
 import { useAuth } from "@/components/event/auth-context";
 import { Blank, Loading } from "@/components/event/shared";
@@ -21,6 +21,10 @@ export default function AdminHome() {
   return <main className={`container ${styles.adminPage}`}>
     <AdminNav active="/admin" />
     <header className={styles.adminHeading}><div><span className="eyebrow">{faContent.adminPanel}</span><h1>{faContent.manageSiteContent}</h1><p>{faContent.adminOverviewHint}</p></div></header>
-    <div className={styles.adminGrid}>{sections.map(([href, Icon, title, detail]) => <AppLink className={styles.adminTile} href={href} key={href}><Icon size={22} /><strong>{title}</strong><span>{detail}</span></AppLink>)}</div>
+    <div className={styles.adminGrid}>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Operations serves a standalone document. */}
+      <a className={styles.adminTile} href="/fast/ops"><ChartColumn size={22} /><strong>{faContent.operationsPanel}</strong><span>{faContent.operationsDescription}</span></a>
+      {sections.map(([href, Icon, title, detail]) => <AppLink className={styles.adminTile} href={href} key={href}><Icon size={22} /><strong>{title}</strong><span>{detail}</span></AppLink>)}
+    </div>
   </main>;
 }

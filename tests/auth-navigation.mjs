@@ -46,6 +46,15 @@ assert.equal(authBackHref("login", sellerOrderPath, null), "/menu/mansha", "Back
 assert.equal(authHref("/login", `${sellerOrderPath}?staff=1`, null), "/login", "Auth does not accept arbitrary variants of the order path");
 assert.equal(loginDestination("/account/ticket"), "/account/ticket");
 assert.equal(loginDestination("/account/ticket", true, true), "/account/ticket", "Ticket SMS links return hosts and admins to their entry ticket");
+assert.equal(loginDestination("/fast/ops", false, true), "/fast/ops", "Existing site admins can go directly to operations");
+assert.equal(loginDestination("/fast/ops", true, true), "/fast/ops", "The dashboard stays the destination for admins who also organize events");
+assert.equal(loginDestination("/fast/ops", false, false, true), "/fast/ops", "A dashboard-only user returns to operations");
+assert.equal(loginDestination("/admin/articles", false, false, true), "/account", "Dashboard-only access does not allow a content administration return");
+assert.equal(loginDestination("/fast/ops"), "/account", "An ordinary account cannot return to the dashboard");
+assert.equal(loginDestination("/fast/ops", true), "/host", "A host account cannot return to the dashboard");
+for (const next of ["/fast/wallet", "/fast/ops/api/state", "/fast/ops?next=/fast/wallet", "//example.test/fast/ops"]) {
+  assert.equal(loginDestination(next, false, true), "/admin", "Admin sign-in only accepts the dashboard document from fast paths");
+}
 assert.equal(authBackHref("login", "/account/ticket", null), "/", "Back from ticket login returns home instead of looping");
 assert.equal(new URL(authHref("/login", "/account/ticket", null), "https://example.test").searchParams.get("next"), "/account/ticket");
 for (const next of ["/game", "/game/reward/receive"]) {
@@ -194,6 +203,17 @@ for (const next of ["/game", "/game/reward/receive"]) {
   requests[1].resolve({ user });
   await tick();
   assert.ok(test.log.some(entry => entry?.document === next), "OTP verification returns by full document navigation");
+  delete globalThis.window;
+}
+
+for (const account of [{ ...user, isAdmin: true }, { ...user, canAccessOps: true }]) {
+  const { test, requests } = requestHarness({ search: "next=%2Ffast%2Fops", challenge: { challengeId: "ops-code", resendAt: 0 } });
+  globalThis.window = { location: { replace: href => test.log.push({ document: href }) } };
+  submitForm(renderAuth());
+  assert.equal(requests[0].url, "/api/auth/verify");
+  requests[0].resolve({ user: account });
+  await tick();
+  assert.ok(test.log.some(entry => entry?.document === "/fast/ops"), "Authorized users open the standalone dashboard after OTP");
   delete globalThis.window;
 }
 
