@@ -79,4 +79,37 @@ export async function testOpsDashboard({ db, base, request, check, status, hostC
   assert.deepEqual(duplicate, { inserted: 0, ignored: 0, duplicates: 4 });
   const analytics = status(await request(ops + "/api/analytics?days=7"), 200, "Dashboard analytics query responds");
   check(analytics.coverage.count === 4 && analytics.metrics.funnel.every(value => value === 1), "Imported events are deduplicated and build an ordered funnel");
+
+  const collector = "/api/analytics";
+  const report = (events, headers = {}, origin = base) => request(collector, { events }, "POST", { cookie: "", headers, origin });
+  status(await report([{ name: "landing_view" }], {}, "https://other.example.test"), 403, "The live collector rejects outside origins");
+  const preflight = await request(collector, undefined, "OPTIONS", { cookie: "" });
+  check(preflight.status === 204 && preflight.headers.get("access-control-allow-origin") === base, "The collector permits credentialed requests from the site");
+  status(await report([{ name: "account_created" }]), 400, "Browsers cannot report server-verified conversions");
+  status(await report([{ name: "landing_view" }], { DNT: "1" }), 204, "The collector respects tracking opt-out");
+  status(await report([{ name: "landing_view" }], { "Sec-GPC": "1" }), 204, "The collector respects global privacy control");
+  status(await report([{ name: "landing_view" }], { Cookie: adminCookie }), 204, "The collector excludes signed-in site administrators");
+  check(db.prepare("SELECT COUNT(*) count FROM ops_tracking_events").get().count === 4, "Rejected, opted-out and staff requests leave analytics unchanged");
+  const landing = await report([{ name: "landing_view", channel: "instagram" }]);
+  check(landing.status === 204 && landing.headers.get("set-cookie")?.includes("HttpOnly; SameSite=Lax"), "A real browser event receives a private visitor cookie");
+  const visitorCookie = landing.headers.get("set-cookie").split(";")[0];
+  const syntheticEvent = "ops-collector-published-event";
+  db.prepare("INSERT INTO events(id,title,description,category,venue,address,city,price,published,sample) VALUES(?,?,?,?,?,?,?,?,?,?)")
+    .run(syntheticEvent, "آزمون آمار", "", "art", "محل آزمون", "", "تهران", 0, 1, 0);
+  try {
+    const browsing = await report([
+      { name: "discovery_view" }, { name: "event_view", event_key: syntheticEvent },
+      { name: "event_saved", event_key: syntheticEvent },
+      { name: "event_view", event_key: "unknown-event" },
+      { name: "search_no_results", detail: "private text" },
+    ], { Cookie: visitorCookie });
+    check(browsing.status === 204 && !browsing.headers.has("set-cookie"), "The next browser page keeps the visitor session");
+    const rows = db.prepare("SELECT channel,event_key,detail FROM ops_tracking_events WHERE visitor_id=? ORDER BY rowid")
+      .all(visitorCookie.split("=")[1].split(".")[0]);
+    check(rows.length === 5 && rows.every(hit => hit.channel === "instagram" && hit.detail === ""), "Live analytics preserves coarse attribution and drops unlisted events and search text");
+    const live = status(await request(ops + "/api/analytics?days=7"), 200, "The dashboard reads live browser activity");
+    check(live.coverage.count === 9 && live.metrics.funnel.every(value => value === 2), "Live events contribute to the complete dashboard funnel");
+  } finally {
+    db.prepare("DELETE FROM events WHERE id=?").run(syntheticEvent);
+  }
 }

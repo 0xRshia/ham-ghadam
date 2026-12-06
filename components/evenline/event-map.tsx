@@ -8,6 +8,7 @@ import { useEventCatalog } from "@/hooks/use-event-catalog";
 import { useCatalogClock } from "@/hooks/use-catalog-clock";
 import { useResource } from "@/hooks/use-resource";
 import { useVenueLocation } from "@/hooks/use-venue-location";
+import { trackAnalytics } from "@/lib/analytics-client";
 import { defaultCatalogFilters, filterEvents, hasEventCoordinates as hasCoordinates } from "@/lib/event-catalog";
 import type { MapConfiguration } from "@/lib/map-configuration";
 import { countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS } from "@/lib/venue-filters";
@@ -282,6 +283,9 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     setDrawerSnap("preview");
   }
   function selectMarker(id: string) {
+    if (!showingPlaces && !selectLocation && events.some(event => event.id === id && event.sample !== 1)) {
+      trackAnalytics("map_pin_opened", id);
+    }
     setSelected(id);
     setVenueFiltersOpen(false);
     setDrawerSnap("preview");

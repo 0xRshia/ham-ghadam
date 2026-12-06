@@ -74,6 +74,63 @@
     }
   ],
   "paths": {
+    "/api/analytics": {
+      "options": {
+        "tags": ["سامانه"],
+        "operationId": "analyticsPreflight",
+        "summary": "بررسی دسترسی مبدأ به ثبت آمار",
+        "security": [],
+        "x-source": "app/api/analytics/route.ts",
+        "responses": {
+          "204": { "description": "مبدأ مجاز" },
+          "403": { "description": "مبدأ نامجاز" }
+        }
+      },
+      "post": {
+        "tags": ["سامانه"],
+        "operationId": "collectBrowserAnalytics",
+        "summary": "ثبت کنش‌های آماری مرورگر",
+        "description": "مبدأ وب‌اپ یا لندینگ همان محیط لازم است. با غیرفعال بودن ثبت خودکار یا علامت حریم خصوصی داده‌ای ثبت نمی‌شود. شناسهٔ تصادفی بازدیدکننده در کوکی امضاشده نگهداری می‌شود.",
+        "security": [],
+        "x-source": "app/api/analytics/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["events"],
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "required": ["name"],
+                      "properties": {
+                        "name": { "type": "string", "enum": ["landing_view", "discovery_view", "search_submitted", "search_no_results", "event_view", "map_pin_opened", "event_saved", "directions_clicked", "booking_started"] },
+                        "event_key": { "type": "string", "maxLength": 120, "description": "شناسهٔ رویداد منتشرشده برای کنش‌های مربوط به یک رویداد" },
+                        "channel": { "type": "string", "enum": ["direct", "instagram", "search", "telegram", "referral", "other"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "بدون بدنه" },
+          "400": { "description": "کنش یا قالب نامعتبر" },
+          "403": { "description": "مبدأ نامجاز" },
+          "413": { "description": "اندازهٔ درخواست بیشتر از حد مجاز" },
+          "415": { "description": "درخواست باید JSON باشد" },
+          "429": { "description": "درخواست بیش از حد مجاز" },
+          "503": { "description": "ثبت داده موقتاً در دسترس نیست" }
+        }
+      }
+    },
     "/api/menu/mansha/orders": {
       "post": {
         "tags": [

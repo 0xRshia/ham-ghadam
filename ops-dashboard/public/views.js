@@ -128,7 +128,7 @@ function chartPanel(ctx) {
     ${panelHead('روند کاربران فعال', detailed ? 'افراد یکتا بر اساس کنش‌های منتخب' : dateSpan(ctx), chartLink)}
     ${ctx.analyticsError ? empty('دریافت آمار انجام نشد',ctx.analyticsError,'warning',action('تلاش دوباره','data-action="refresh-metrics"')) :
       ctx.loadingAnalytics ? '<div class="chart-loading" role="status">در حال دریافت آمار…</div>' :
-      noData ? empty('هنوز داده‌ای ثبت نشده', '', 'chart', action('وارد کردن داده','data-action="import"','upload')) :
+      noData ? empty('هنوز داده‌ای ثبت نشده', ctx.ingestEnabled ? 'با ثبت نخستین کنش بازدیدکنندگان، آمار اینجا نمایش داده می‌شود.' : '', 'chart', action('وارد کردن داده','data-action="import"','upload')) :
       `<div class="chart-information">
         <span><small id="chart-day">${localDate(data.dates[dateIndex])}</small><strong id="chart-number">${fa(data.daily[dateIndex])}</strong></span>
         ${legend}
@@ -222,8 +222,9 @@ function analyticsBreakdown(ctx) {
     <section class="panel">${panelHead('کنش‌های رویداد','تعداد افراد یکتا به تفکیک کنش')}
       <div class="detail-list">${activityKeys.map(key=>`<div><span>${trackedEventLabels[key]}</span><strong>${fa(data.actions[key] || 0)}</strong></div>`).join('')}</div>
     </section>
-    <section class="panel full">${panelHead('جست‌وجوهای بی‌نتیجه','عبارت‌های پرتکرار برای بهبود پوشش رویدادها')}
-      ${data.queries.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>عبارت جست‌وجو</th><th>تعداد</th></tr></thead><tbody>${data.queries.map(row=>`<tr><td>${esc(row.term)}</td><td>${fa(row.total)}</td></tr>`).join('')}</tbody></table></div>` : empty('عبارت بی‌نتیجه‌ای ثبت نشده', 'کنش‌های جست‌وجوی بدون نتیجه در این بخش نمایش داده می‌شوند.', 'search')}
+    <section class="panel full">${panelHead('جست‌وجوهای بی‌نتیجه','تعداد افراد یکتا و عبارت‌های فایل واردشده')}
+      <div class="detail-list"><div><span>افراد با جست‌وجوی بی‌نتیجه</span><strong>${fa(data.actions.search_no_results || 0)}</strong></div></div>
+      ${data.queries.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>عبارت جست‌وجو</th><th>تعداد</th></tr></thead><tbody>${data.queries.map(row=>`<tr><td>${esc(row.term)}</td><td>${fa(row.total)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     </section>
   </div>`;
 }
@@ -340,14 +341,14 @@ export function settings(ctx) {
         <label class="field"><span>هدف کاربران فعال در روز</span><input type="number" dir="ltr" name="target" min="1" max="10000000" value="${data.target}" required></label>
         <div class="field"><span>کنش‌هایی که کاربر را فعال می‌کنند</span><small>هر نفر در هر روز تهران یک‌بار شمرده می‌شود.</small>
           <div class="check-list">${[...activeEvents].map(key => `<label class="check-row"><input name="tracked" type="checkbox" value="${key}" ${data.tracked.includes(key) ? 'checked' : ''}>${trackedEventLabels[key]}</label>`).join('')}</div></div>
-        <label class="field"><span>منبع آمار پیش‌فرض</span><select name="source"><option value="demo" ${data.source==='demo'?'selected':''}>دادهٔ نمونه</option><option value="imported" ${data.source==='imported'?'selected':''}>دادهٔ واردشده</option></select></label>
+        <label class="field"><span>منبع آمار پیش‌فرض</span><select name="source"><option value="demo" ${data.source==='demo'?'selected':''}>دادهٔ نمونه</option><option value="imported" ${data.source==='imported'?'selected':''}>دادهٔ ثبت‌شده</option></select></label>
         <div class="form-error" id="settings-error" role="alert"></div>
         <div class="form-actions"><button type="submit" class="button primary">ذخیرهٔ تنظیمات</button></div>
       </form>
     </section>
     <div class="settings-side">
       <section class="panel">${panelHead('اتصال داده','آمار لندینگ و وب‌اپ')}
-        <div class="settings-explainer"><p>${ctx.ingestEnabled ? 'مسیر دریافت خودکار آمادهٔ دریافت داده است.' : 'برای شروع، فایل رویدادهای تحلیلی را وارد کنید.'}</p><div class="toolbar">${action('وارد کردن داده','data-action="import"','upload')}${action('تعریف شاخص‌ها','data-action="definitions"','info')}</div></div>
+        <div class="settings-explainer"><p>${ctx.ingestEnabled ? 'دریافت خودکار آمار لندینگ و وب‌اپ فعال است.' : 'برای شروع، فایل رویدادهای تحلیلی را وارد کنید.'}</p><div class="toolbar">${action('وارد کردن داده','data-action="import"','upload')}${action('تعریف شاخص‌ها','data-action="definitions"','info')}</div></div>
       </section>
       <section class="panel">${panelHead('دسترسی پنل','نشست مدیریت هم‌قدم')}
         <div class="settings-explainer"><strong class="small-actor"><bdi>${esc(ctx.actor.name)}</bdi></strong></div>

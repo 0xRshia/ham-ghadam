@@ -62,7 +62,7 @@ export const POST = (
     }
     if (data.action === "verify") {
       await rateLimit("payment-check:" + user.id, 30);
-      return json({ reservation: await verifyPayment(b) });
+      return json({ reservation: await verifyPayment(req, b) });
     }
     if (data.action !== "cancel")
       throw new ApiError(400, faContent.invalidRequest);

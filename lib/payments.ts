@@ -142,7 +142,7 @@ export async function startPayment(
   if (!opened) throw new ApiError(409, faContent.reservationExpired);
   return `https://payment.zarinpal.com/pg/StartPay/${encodeURIComponent(authority)}`;
 }
-export async function verifyPayment(booking: StoredBooking) {
+export async function verifyPayment(req: Request, booking: StoredBooking) {
   if (booking.status === "cancelled") throw new ApiError(409, faContent.noPaymentToCheck);
   if (booking.status === "confirmed" || booking.payment_state === "paid") {
     if (booking.status === "confirmed") await ensureTickets(booking.id);
@@ -203,7 +203,7 @@ export async function verifyPayment(booking: StoredBooking) {
     );
   }
   const reference = String(result.data?.ref_id ?? "");
-  await db.batch([
+  const [confirmation] = await db.batch([
     db.prepare(confirmSql).bind(booking.id, reference, Date.now()),
     db
       .prepare(
@@ -212,6 +212,17 @@ export async function verifyPayment(booking: StoredBooking) {
       .bind(reference, booking.id),
   ]);
   await ensureTickets(booking.id);
+  if (confirmation.results.length) {
+    try {
+      const event = await db.prepare("SELECT sample FROM events WHERE id=?").bind(booking.event_id).first<{ sample: number }>();
+      if (event?.sample === 0) {
+        const { recordOpsConversion } = await import("@/lib/ops-analytics");
+        await recordOpsConversion(req, "booking_confirmed", booking.id, booking.event_id);
+      }
+    } catch {
+      // Confirmation and ticket issuance succeed independently of analytics.
+    }
+  }
   return await db
     .prepare("SELECT * FROM reservations WHERE id=?")
     .bind(booking.id)

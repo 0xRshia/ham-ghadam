@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Minus, Plus, Trash2, X } from "lucide-react";
 import { useAppNavigate } from "@/components/event/app-navigation";
 import { useAuth } from "@/components/event/auth-context";
+import { trackAnalytics } from "@/lib/analytics-client";
 import { eventTicketTiers, ticketSelection } from "@/lib/ticket-selection";
 import { eventSoldOut } from "@/lib/registration";
 import { readCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft } from "@/lib/checkout-draft";
@@ -61,6 +62,7 @@ function PurchaseSelection({ event, open, closedLabel }: { event: EventDetailDat
     if (!open || !selection.valid || loading) return;
     try { saveCheckoutDraft(event.id, counts, requestKey.current, readCheckoutDraft(event.id)?.couponCode); }
     catch { setError(copy.saveFailed); return; }
+    if (event.sample !== 1) trackAnalytics("booking_started", event.id);
     const checkout = `/events/${encodeURIComponent(event.id)}/tickets`;
     navigate(user ? checkout : `/login?next=${encodeURIComponent(checkout)}`);
   }

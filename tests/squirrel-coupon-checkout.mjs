@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +11,7 @@ const origin = "https://coupon-tests.example.test";
 const testMerch = "00000000-0000-0000-0000-000000000000";
 const paymentAuthority = suffix => `A${String(suffix).padStart(34, "0")}`;
 let authority = paymentAuthority(1);
+let analyticsCookie;
 process.env.DATABASE_PATH = path.join(directory, "events.sqlite");
 process.env.APP_ORIGIN = origin;
 process.env.SEED_SAMPLE_EVENTS = "true";
@@ -60,7 +61,7 @@ async function call(handler, token, data, id) {
   const url = `${origin}/api/reservations${id ? `/${id}` : ""}`;
   const response = await handler(new Request(url, {
     method: "POST",
-    headers: { Origin: origin, Cookie: `hg_session=${token}`, "Content-Type": "application/json" },
+    headers: { Origin: origin, Cookie: [`hg_session=${token}`, analyticsCookie].filter(Boolean).join("; "), "Content-Type": "application/json", "User-Agent": "Mozilla/5.0" },
     body: JSON.stringify(data),
   }), { params: Promise.resolve({ id }) });
   return { status: response.status, data: await response.json() };
@@ -75,8 +76,19 @@ try {
   const { POST: book } = await load("app/api/reservations/route.ts");
   const { POST: manage } = await load("app/api/reservations/[id]/route.ts");
   const { GET: paymentReturn } = await load("app/api/payments/callback/route.ts");
+  const { POST: collect } = await load("app/api/analytics/route.ts");
+  process.env.OPS_ANALYTICS_INGEST_TOKEN = randomBytes(32).toString("hex");
+  const anonymousEvent = await collect(new Request(origin + "/api/analytics", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", "User-Agent": "Mozilla/5.0" },
+    body: JSON.stringify({ events: [{ name: "discovery_view", channel: "direct" }] }),
+  }));
+  assert.equal(anonymousEvent.status, 204);
+  analyticsCookie = anonymousEvent.headers.get("set-cookie").split(";")[0];
   const callback = async status => {
-    const response = await paymentReturn(new Request(`${origin}/api/payments/callback?Authority=${authority}&Status=${status}`));
+    const response = await paymentReturn(new Request(`${origin}/api/payments/callback?Authority=${authority}&Status=${status}`, {
+      headers: { Cookie: analyticsCookie, "User-Agent": "Mozilla/5.0" },
+    }));
     assert.equal(response.status, 303);
     return new URL(response.headers.get("location")).searchParams.get("payment");
   };
@@ -161,6 +173,13 @@ try {
   assert.equal(verified.data.reservation.status, "confirmed");
   assert.equal(gatewayCalls.at(-1).payload.amount, 10_000);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM tickets WHERE reservation_id=?").get(paid.id).n, 1);
+  assert.equal((await call(manage, tokenA, { action: "verify" }, paid.id)).status, 200);
+  const bookingEvents = () => db.prepare("SELECT * FROM ops_tracking_events WHERE name='booking_confirmed'").all();
+  const verifiedEvent = bookingEvents();
+  assert.equal(verifiedEvent.length, 1, "The real gateway confirmation is counted once");
+  assert.equal(verifiedEvent[0].event_key, "tiered");
+  assert.equal(verifiedEvent[0].visitor_id, db.prepare("SELECT visitor_id FROM ops_tracking_events WHERE name='discovery_view'").get().visitor_id);
+  assert.ok(!JSON.stringify(verifiedEvent).includes(paid.id));
   console.log("PASS tier checkout preserves list-price inventory, charges the gateway minimum net, and prevents reuse during late settlement");
 
   gatewayRejectsRequest = true;
@@ -243,6 +262,20 @@ try {
     { status: "cancelled", authority: null });
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   console.log("PASS an expired hold without an authority releases the code before a racing gateway response can expose a payment URL");
+
+  authority = paymentAuthority(6);
+  createEvent("sample-after-hold", 130_000);
+  assert.equal((await call(book, tokenA, request("sample-after-hold"))).status, 201);
+  db.prepare("UPDATE events SET sample=1 WHERE id='sample-after-hold'").run();
+  assert.equal(await callback("OK"), "success");
+  assert.equal(bookingEvents().length, 1, "Sample event payments do not enter analytics");
+  authority = paymentAuthority(7);
+  const liveCheckout = await call(book, tokenA, request("paid"));
+  assert.equal(liveCheckout.status, 201);
+  assert.equal(await callback("OK"), "success");
+  assert.equal(await callback("OK"), "success");
+  assert.deepEqual(bookingEvents().map(row => row.event_key).sort(), ["paid", "tiered"]);
+  console.log("PASS only genuine paid checkout confirmations are attributed to the analytics visitor from callback and manual verify");
 } finally {
   globalThis.fetch = realFetch;
   adapter?.prepare("").connection.close();

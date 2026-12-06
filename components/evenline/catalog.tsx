@@ -1,5 +1,6 @@
 "use client";
 import { eventSortTime } from "@/lib/event-schedule";
+import { useAnalyticsView } from "@/lib/analytics-client";
 import { FigmaIcon, Illustration } from "./source-icon";
 import { useMemo } from "react";
 import { AppLink, useAppNavigate } from "@/components/event/app-navigation";
@@ -25,6 +26,7 @@ export function Catalog({ listing = false, favorites = false, layout = "v1" }: {
   const { user } = useAuth();
   const notifications = useResource<{ notifications: NotificationItem[] }>(user && !listing && !favorites ? "/api/notifications" : null);
   const { catalog, loading, error, refreshError, reload } = useEventCatalog();
+  useAnalyticsView("discovery_view", !favorites && Boolean(catalog) && !loading && !error);
   const now = useCatalogClock(catalog);
   const { filters, updateFilters } = useEventBrowse();
   const { ids, loading: favoritesLoading, error: favoritesError } = useFavorites();
