@@ -1,16 +1,16 @@
 import { dayKey, shiftDay } from './model.js';
-import { action, empty, esc, fa, icon, localDate, pill } from './ui.js';
+import { action, empty, esc, fa, icon, iconAction, localDate, pill } from './ui.js';
 
 export const liveSections = {
-  events: {title:'رویدادها', icon:'calendar', description:'رویدادهای ثبت‌شده در وب‌اپ هم‌قدم.', record:'رویداد', date:'زمان برگزاری', manage:'مدیریت رویدادها', related:'categories'},
-  categories: {title:'دسته‌بندی‌ها', icon:'tag', description:'دسته‌بندی‌های رویداد در وب‌اپ.', record:'دسته‌بندی', manage:'مدیریت دسته‌بندی‌ها', related:'events'},
+  events: {title:'رویدادها', icon:'calendar', description:'ایجاد، ویرایش، انتشار و مدیریت رویدادهای وب‌اپ هم‌قدم.', record:'رویداد', date:'زمان برگزاری', manage:'مدیریت پیشرفتهٔ رویدادها', related:'categories'},
+  categories: {title:'دسته‌بندی‌ها', icon:'tag', description:'مدیریت دسته‌بندی‌های رویداد در وب‌اپ هم‌قدم.', record:'دسته‌بندی', related:'events'},
   hosts: {title:'برگزارکنندگان', icon:'users', description:'برگزارکنندگان و رویدادهای ثبت‌شدهٔ آن‌ها.', record:'برگزارکننده'},
   venues: {title:'مکان‌ها', icon:'map', description:'مکان‌های رویداد و نقاط ثبت‌شده در نقشهٔ هم‌قدم.', record:'مکان', manage:'باز کردن نقشه'},
-  users: {title:'کاربران', icon:'user', description:'حساب‌های ثبت‌شده در وب‌اپ هم‌قدم.', record:'کاربر', date:'تاریخ ثبت'},
-  content: {title:'محتوا و مجله', icon:'book', description:'مطلب‌های مجلهٔ هم‌قدم.', record:'مطلب', date:'تاریخ مطلب', manage:'پنل مجله', related:'pages'},
+  users: {title:'کاربران', icon:'user', description:'حساب‌های ثبت‌شده، رزروها و اطلاعات پروفایل کاربران هم‌قدم.', record:'کاربر', date:'تاریخ ثبت'},
+  content: {title:'مجله', icon:'book', description:'ایجاد، ویرایش، انتشار و مدیریت نوشته‌های مجلهٔ هم‌قدم.', record:'مطلب', date:'تاریخ مطلب', manage:'پنل کامل مجله', related:'pages'},
   pages: {title:'صفحه‌های سایت', icon:'file', description:'صفحه‌های محتوایی وب‌اپ هم‌قدم.', record:'صفحه', date:'آخرین تغییر', manage:'مدیریت صفحه‌ها', related:'content'},
-  tickets: {title:'پشتیبانی', icon:'headset', description:'پیام‌ها و درخواست‌های پشتیبانی سایت.', record:'درخواست', date:'زمان دریافت', manage:'صندوق پشتیبانی'},
-  bookings: {title:'رزرو و بلیت', icon:'tag', description:'رزروهای رویداد و بلیت‌های ورود ثبت‌شده.', record:'رزرو یا بلیت', date:'زمان ثبت', manage:'مدیریت بلیت‌ها', related:'scans'},
+  tickets: {title:'پشتیبانی', icon:'headset', description:'پیام‌ها و درخواست‌های پشتیبانی کاربران سایت.', record:'درخواست', date:'زمان دریافت', manage:'صندوق پشتیبانی'},
+  bookings: {title:'رزرو و بلیت', icon:'tag', description:'رزروهای رویداد و بلیت‌های ورود ثبت‌شده.', record:'رزرو یا بلیت', date:'زمان ثبت', manage:'مدیریت بلیت‌های ورود', related:'scans'},
   payments: {title:'پرداخت‌ها', icon:'activity', description:'سوابق پرداخت‌های ثبت‌شده در هم‌قدم.', record:'پرداخت', date:'زمان ثبت'},
   scans: {title:'سابقهٔ اسکن بلیت', icon:'check', description:'سوابق ثبت ورود از سامانهٔ اسکن بلیت.', record:'ثبت ورود', date:'زمان اسکن', manage:'سامانهٔ اسکن بلیت', related:'bookings'},
   visits: {title:'سابقهٔ بازدید', icon:'eye', description:'آمار روزانهٔ بازدید به تفکیک بخش سایت.', record:'بازدید', count:'روز', date:'روز', related:'analytics'}
@@ -21,17 +21,18 @@ const sourceOrigins = new Set([
   'https://blog-stage.hmghadam.app', 'https://scan.hmghadam.app', 'https://scan-stage.hmghadam.app'
 ]);
 export const liveStatusNames = {
-  published:'منتشرشده', draft:'پیش‌نویس', active:'فعال', pending:'در انتظار',
+  published:'منتشرشده', draft:'پیش‌نویس', scheduled:'زمان‌بندی‌شده', active:'فعال', pending:'در انتظار',
   confirmed:'تأییدشده', checked_in:'ورود ثبت‌شده', used:'استفاده‌شده',
   issued:'صادرشده', reserved:'رزروشده', paid:'پرداخت‌شده',
   unpaid:'پرداخت‌نشده', succeeded:'موفق', failed:'ناموفق', refunded:'بازگشت وجه',
-  unread:'خوانده‌نشده', read:'خوانده‌شده', replied:'پاسخ‌داده‌شده'
+  new:'تازه', in_progress:'در حال پیگیری', resolved:'بسته‌شده'
 };
 const statusKeys = {
-  'منتشرشده':'published', 'پیش‌نویس':'draft', 'فعال':'active', 'در انتظار':'pending',
-  'تازه':'open', 'در حال پیگیری':'in_progress', 'بسته‌شده':'resolved', 'لغوشده':'cancelled'
+  'منتشرشده':'published', 'پیش‌نویس':'draft', 'زمان‌بندی‌شده':'scheduled', 'فعال':'active', 'در انتظار':'pending',
+  'تازه':'open', 'در حال پیگیری':'in_progress', 'بسته‌شده':'resolved', 'لغوشده':'cancelled',
+  'پروفایل تکمیل‌شده':'active', 'ثبت‌نام‌شده':'pending'
 };
-const link = (href, label, classes = 'button') => `<a class="${classes}" href="${esc(href)}">${esc(label)}</a>`;
+const link = (href, label, classes = 'button') => `<a class="${classes}" href="${esc(href)}"${href.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(label)}</a>`;
 
 function sourceHref(value) {
   if (typeof value !== 'string' || /[\\\x00-\x1F\x7F]/.test(value)) return '';
@@ -58,19 +59,46 @@ function imageHref(value) {
   return '';
 }
 
-export function workspaceSwitch(workspace) {
-  return `<div class="segmented" role="group" aria-label="فهرست‌های این بخش">
-    <button type="button" class="segment" data-action="list-source" data-view="live" aria-pressed="${!workspace}">دادهٔ سایت</button>
-    <button type="button" class="segment" data-action="list-source" data-view="workspace" aria-pressed="${workspace}">فضای کاری</button>
-  </div>`;
-}
-
 export function liveManage(kind, result, label = liveSections[kind].manage, classes = 'button') {
   const href = sourceHref(result?.manageHref);
   return href ? link(href,label || 'باز کردن ابزار مدیریت',classes) : '';
 }
 
-export function liveTable(kind, rows, compact = false) {
+function canInlineEdit(kind, caps = {}) {
+  if (!caps.canManageSite) return false;
+  if (['events','content','hosts'].includes(kind)) return true;
+  if (['users','tickets'].includes(kind) && caps.canReadPrivate) return true;
+  return false;
+}
+
+function rowActions(kind, row, caps = {}) {
+  const items = [];
+  const href = sourceHref(row.href);
+  const inline = canInlineEdit(kind, caps);
+
+  if (inline) {
+    items.push(iconAction('ویرایش ' + row.title, `data-action="live-edit" data-kind="${kind}" data-id="${esc(row.id)}"`, 'edit', 'icon-button row-button'));
+  }
+  if (kind === 'events' && caps.canManageSite && !row.sheetManaged && Number.isSafeInteger(row.revision)) {
+    const nextPublished = row.state !== 'published';
+    items.push(`<button type="button" class="button row-chip" data-action="live-toggle-event" data-id="${esc(row.id)}" data-revision="${row.revision}" data-published="${nextPublished}">${nextPublished ? 'انتشار' : 'پیش‌نویس'}</button>`);
+  }
+  if (kind === 'events' && caps.canManageSite && row.canDelete && Number.isSafeInteger(row.revision)) {
+    items.push(iconAction('حذف ' + row.title, `data-action="live-delete" data-kind="events" data-id="${esc(row.id)}" data-revision="${row.revision}" data-title="${esc(row.title)}"`, 'trash', 'icon-button row-button danger-icon'));
+  }
+  if (kind === 'content' && caps.canManageSite && Number.isSafeInteger(row.version)) {
+    items.push(iconAction('حذف ' + row.title, `data-action="live-delete" data-kind="content" data-id="${esc(row.id)}" data-version="${row.version}" data-title="${esc(row.title)}"`, 'trash', 'icon-button row-button danger-icon'));
+  }
+  if (kind === 'categories' && caps.canManageSite && row.custom) {
+    items.push(iconAction('حذف ' + row.title, `data-action="live-delete" data-kind="categories" data-id="${esc(row.id)}" data-title="${esc(row.title)}"${row.canDelete ? '' : ' disabled'}`, 'trash', 'icon-button row-button danger-icon'));
+  }
+  if (href && inline) {
+    items.push(`<a class="icon-button row-button" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="مشاهده در سایت" aria-label="مشاهده ${esc(row.title)}">${icon('external',17)}</a>`);
+  }
+  return items.join('');
+}
+
+export function liveTable(kind, rows, compact = false, caps = {}) {
   const {record, date} = liveSections[kind];
   const time = row => row.date ? localDate(row.date) : '';
   const hour = row => row.date && kind !== 'visits' ? localDate(row.date,{day:undefined,month:undefined,hour:'2-digit',minute:'2-digit'}) : '';
@@ -78,8 +106,9 @@ export function liveTable(kind, rows, compact = false) {
   const detailColumn = kind !== 'scans' && rows.some(row => row.detail);
   const dateColumn = rows.some(row => row.date || row.scheduleLabel);
   const statusColumn = !compact && rows.some(row => row.status);
-  const editColumn = rows.some(row => sourceHref(row.editHref));
-  const detailLabel = {events:'محل برگزاری', hosts:'تعداد رویداد', content:'نویسنده'}[kind] || 'جزئیات';
+  const inline = canInlineEdit(kind, caps);
+  const hasActions = !compact && (inline || (kind === 'categories' && caps.canManageSite && rows.some(row => row.custom)));
+  const detailLabel = {events:'محل برگزاری', hosts:'تعداد رویداد', content:'نویسنده', users:'فعالیت', categories:'تعداد رویداد', tickets:'خلاصهٔ پیام'}[kind] || 'جزئیات';
   const detail = detailColumn ? [detailLabel, row => esc(details(row) || '—')] : null;
   const eventHour = row => row.scheduleLabel || (hour(row) === '۰۰:۰۰' ? '' : hour(row));
   const historyDate = row => row.date ? localDate(row.date,{
@@ -90,15 +119,14 @@ export function liveTable(kind, rows, compact = false) {
   const dateCell = dateColumn ? [date || 'تاریخ', row => kind === 'events'
     ? `<strong>${esc(time(row) || row.scheduleLabel || '—')}</strong>${row.date && eventHour(row) ? `<small>${esc(eventHour(row))}</small>` : ''}`
     : esc(historyDate(row) || '—')] : null;
-  const meta = kind === 'hosts' && rows.some(row => row.meta) ? ['حساب عمومی', row => esc(row.meta || '—')] : null;
+  const meta = kind === 'hosts' && rows.some(row => row.meta) ? ['اینستاگرام', row => esc(row.meta || '—')] : null;
   const columns = (kind === 'events' ? [dateCell,detail] : [meta,detail,dateCell]).filter(Boolean);
   return `<div class="table-wrap"><table class="data-table live-table"><thead><tr>
     <th scope="col">${record}</th>${columns.map(([label])=>`<th class="live-desktop-extra" scope="col">${label}</th>`).join('')}
     ${statusColumn ? '<th class="live-status" scope="col">وضعیت</th>' : ''}
-    ${editColumn ? '<th class="table-action" scope="col"><span class="sr-only">ویرایش</span></th>' : ''}
+    ${hasActions ? '<th class="table-action" scope="col"><span class="sr-only">عملیات</span></th>' : ''}
   </tr></thead><tbody>${rows.map(row => {
     const href = sourceHref(row.href);
-    const editHref = sourceHref(row.editHref);
     const image = imageHref(row.image);
     const content = `${image ? `<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span><strong>${esc(row.title)}</strong>
       ${row.meta && !meta ? `<small><bdi>${esc(row.meta)}</bdi></small>` : ''}
@@ -108,18 +136,21 @@ export function liveTable(kind, rows, compact = false) {
         detailColumn && details(row)
       ].filter(Boolean).join(' · '))}</bdi></small>
     </span>`;
-    const title = href ? `<a class="record-link" href="${esc(href)}">${content}</a>` : `<div class="record-link">${content}</div>`;
-    const edit = editHref ? `<a class="icon-button row-button" href="${esc(editHref)}" aria-label="ویرایش ${esc(row.title)}">${icon('edit',19)}</a>` : '';
+    const title = inline
+      ? `<button type="button" class="record-link" data-action="live-edit" data-kind="${kind}" data-id="${esc(row.id)}">${content}</button>`
+      : href ? `<a class="record-link" href="${esc(href)}"${href.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${content}</a>`
+      : `<div class="record-link">${content}</div>`;
+    const actionsHtml = hasActions ? rowActions(kind, row, caps) : '';
     const status = Object.hasOwn(statusKeys,row.status) ? statusKeys[row.status]
-      : Object.hasOwn(liveStatusNames,row.status) && !['published','draft','active','pending'].includes(row.status) ? liveStatusNames[row.status] : row.status;
+      : Object.hasOwn(liveStatusNames,row.status) && !['published','draft','scheduled','active','pending'].includes(row.status) ? liveStatusNames[row.status] : row.status;
     return `<tr><td>${title}</td>
     ${columns.map(([,value])=>`<td class="live-desktop-extra${value === dateCell?.[1] ? ' date-cell' : ''}">${value(row)}</td>`).join('')}
     ${statusColumn ? `<td class="live-status">${status ? pill(status) : '—'}</td>` : ''}
-    ${editColumn ? `<td class="table-action">${edit}</td>` : ''}</tr>`;
+    ${hasActions ? `<td class="table-action"><div class="row-actions">${actionsHtml}</div></td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`;
 }
 
-function liveCalendar(start, rows) {
+function liveCalendar(start, rows, caps = {}) {
   return `<section class="event-calendar" aria-label="تقویم هفتگی">
     <div class="calendar-controls">${action('هفتهٔ قبل','data-action="live-calendar" data-offset="-7"','','text-link')}
       ${action('این هفته','data-action="live-calendar" data-offset="0"','','text-link')}
@@ -131,8 +162,11 @@ function liveCalendar(start, rows) {
       return `<div class="calendar-day ${day === dayKey() ? 'current' : ''}">
         <time datetime="${day}">${localDate(day,{weekday:'long'})}</time>
         ${events.map(row=>{
-          const href = sourceHref(row.href || row.editHref);
           const content = `<strong>${esc(row.title)}</strong><small>${esc(row.status)}</small>`;
+          if (caps.canManageSite) {
+            return `<button type="button" class="calendar-item" data-action="live-edit" data-kind="events" data-id="${esc(row.id)}">${content}</button>`;
+          }
+          const href = sourceHref(row.href || row.editHref);
           return href ? `<a class="calendar-item" href="${esc(href)}">${content}</a>` : `<div class="calendar-item">${content}</div>`;
         }).join('')}
         ${events.length ? '' : '<small class="calendar-empty">بدون رویداد</small>'}</div>`;
@@ -149,7 +183,7 @@ function coverageNote(coverage) {
   return label || time ? `<p class="live-coverage">${esc([label,time].filter(Boolean).join(' · '))}</p>` : '';
 }
 
-export function liveBody(kind, {query='',result,error} = {}, calendarStart = '') {
+export function liveBody(kind, {query='',result,error} = {}, calendarStart = '', caps = {}) {
   const {icon: glyph,record,count=record} = liveSections[kind];
   if (error || result?.unavailable) {
     const recovery = error?.status === 401
@@ -168,10 +202,10 @@ export function liveBody(kind, {query='',result,error} = {}, calendarStart = '')
   </nav>` : '';
   const data = restricted
     ? empty('دسترسی فهرست محدود است','جزئیات این بخش در حساب مدیر سایت قابل مشاهده است.','shield')
-    : calendarStart ? liveCalendar(calendarStart,rows) : rows.length ? liveTable(kind, rows)
+    : calendarStart ? liveCalendar(calendarStart,rows,caps) : rows.length ? liveTable(kind, rows, false, caps)
       : empty('رکوردی پیدا نشد',query ? 'عبارت دیگری را امتحان کنید.' : '',glyph);
-  const editorial = kind === 'content' && privateCounts
-    ? `<p class="live-coverage">در پنل مجله ${fa(privateCounts.drafts)} پیش‌نویس و ${fa(privateCounts.scheduled)} مطلب زمان‌بندی‌شده وجود دارد.</p>`
+  const editorial = kind === 'content' && privateCounts && (privateCounts.drafts > 0 || privateCounts.scheduled > 0)
+    ? `<p class="live-coverage">${fa(privateCounts.drafts)} پیش‌نویس و ${fa(privateCounts.scheduled)} مطلب زمان‌بندی‌شده در مجله ثبت شده است.</p>`
     : '';
   return coverageNote(coverage) + editorial + data + `<div class="table-footer">
     <span id="live-result-heading" tabindex="-1">${fa(total)} ${count}</span>

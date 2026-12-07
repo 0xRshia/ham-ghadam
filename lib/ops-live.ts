@@ -5,7 +5,7 @@ import { parseContent } from "./content-shapes";
 import { nextManualSession, nextScheduleDay, tehranDay, type ScheduledEvent } from "./event-schedule";
 import { eventThumbnail } from "./events";
 import { initialSiteContent } from "./initial-content";
-import { fa } from "./types";
+import { digits, fa } from "./types";
 import type { VenueCatalog } from "./venue-catalog";
 import { filterVenues, INITIAL_VENUE_FILTERS } from "./venue-filters";
 
@@ -28,6 +28,13 @@ export type OpsLiveRow = {
   city?: string;
   scheduleLabel?: string;
   occurrences?: number[];
+  revision?: number;
+  sheetManaged?: boolean;
+  canDelete?: boolean;
+  price?: number;
+  external?: boolean;
+  custom?: boolean;
+  rawStatus?: string;
 };
 
 export type OpsLivePage = {
@@ -64,7 +71,7 @@ const eventVenues = `SELECT TRIM(e.venue) title,TRIM(e.city) city,TRIM(e.address
   MAX(e.published) published,COUNT(*) event_count
   FROM events e WHERE ${realEvents} AND TRIM(e.venue)<>'' GROUP BY TRIM(e.venue),TRIM(e.city),TRIM(e.address)`;
 const organizers = `FROM organizers o
-  JOIN events e ON o.id=COALESCE(e.organizer_id,e.host_id) AND ${realEvents}
+  LEFT JOIN events e ON o.id=COALESCE(e.organizer_id,e.host_id) AND ${realEvents}
   LEFT JOIN users u ON u.id=o.user_id`;
 
 const supportStatuses: Record<string, string> = { new: faContent.newMessage, in_progress: faContent.inProgress, resolved: faContent.closed };
@@ -81,10 +88,16 @@ const paymentStatuses: Record<string, string> = {
 };
 
 function normalizeSearch(value: string) {
-  return value.toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replaceAll("\u200c", " ");
+  let cleaned = digits(value).toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replaceAll("\u200c", " ");
+  if (/^\+989\d*$/.test(cleaned.replace(/[\s-]/g, ""))) {
+    cleaned = "0" + cleaned.replace(/[\s-]/g, "").slice(3);
+  } else if (/^00989\d*$/.test(cleaned.replace(/[\s-]/g, ""))) {
+    cleaned = "0" + cleaned.replace(/[\s-]/g, "").slice(4);
+  }
+  return cleaned;
 }
 
-function joins(...values: (string | null)[]) {
+function joins(...values: (string | null | undefined | false)[]) {
   return values.filter(Boolean).join(" · ") || undefined;
 }
 
@@ -129,8 +142,6 @@ function calendarDate(value: string | undefined) {
     ? tehranDay(utcDay) : null;
 }
 
-// Find a dated occurrence using the same local days, weekday restrictions, and
-// range limits as nextScheduleDay. Seven days cover a weekly recurrence.
 function calendarOccurrence(from: string, to: string, today: string) {
   return `CASE WHEN e.starts_at>=COALESCE(${from},0) AND e.starts_at<COALESCE(${to},9007199254740991)
   THEN e.starts_at
@@ -196,34 +207,45 @@ async function eventList(db: D1Database, pagination: Pagination, options: OpsLiv
   const values = calendar ? [...params, from, to, today] : params;
   const result = await sqlPage<{
     id: string; title: string; category: string; city: string; venue: string; published: number;
-    starts_at: number | null; ends_at: number | null; occurrence: number | null;
+    price: number; revision: number; starts_at: number | null; ends_at: number | null; occurrence: number | null;
     schedule_json: string | null; schedule_label: string | null; external: number; image: string | null;
-  }>(db, pagination, `SELECT * FROM (SELECT e.id,e.title,${label} category,e.city,e.venue,e.published,e.starts_at,e.ends_at,e.created_at,
+    sheet_managed: number; has_reservations: number; has_reviews: number;
+  }>(db, pagination, `SELECT * FROM (SELECT e.id,e.title,${label} category,e.city,e.venue,e.published,e.price,e.revision,e.starts_at,e.ends_at,e.created_at,
     ${calendar ? calendarOccurrence("?4", "?5", "?6") : "e.starts_at"} occurrence, e.schedule_json,
     CASE WHEN json_valid(e.schedule_json) THEN NULLIF(trim(
       COALESCE(json_extract(e.schedule_json,'$.date_text'),'') || ' ' || COALESCE(json_extract(e.schedule_json,'$.time_text'),'')
     ),'') END schedule_label, ${eventThumbnail} image,
     e.external_booking_url IS NOT NULL external,
+    EXISTS(SELECT 1 FROM event_sheet_links s WHERE s.event_id=e.id) sheet_managed,
+    EXISTS(SELECT 1 FROM reservations r WHERE r.event_id=e.id) has_reservations,
+    EXISTS(SELECT 1 FROM event_reviews rv WHERE rv.event_id=e.id) has_reviews,
     e.title||' '||e.city||' '||e.venue||' '||e.address||' '||${label} search_text
     FROM events e LEFT JOIN event_categories c ON c.id=e.category LEFT JOIN json_each(?1) b ON b.key=e.category
     WHERE ${realEvents} AND (?2='all' OR e.published=CAST(?2 AS INTEGER))
     AND (?3='all' OR e.category=?3 OR ${label}=?3)) listed ${calendar ? "WHERE occurrence IS NOT NULL" : ""}`,
   calendar ? "occurrence,id" : "created_at DESC,id DESC", values);
-  return { ...result, manageHref: "/fast", rows: result.rows.map(row => {
+  return { ...result, manageHref: options.canEditFast ? "/fast" : undefined, rows: result.rows.map(row => {
     const id = encodeURIComponent(row.id);
     const schedule = parseContent<ScheduledEvent["schedule"]>(row.schedule_json, null);
     const occurrences = schedule && from !== null && to !== null ? eventOccurrences({ ...row, schedule }, from, to) : undefined;
     const start = schedule?.source === "manual" && row.occurrence !== null
       ? nextManualSession(schedule, row.occurrence)?.start ?? row.occurrence : row.occurrence;
+    const priceLabel = row.price > 0 ? `${fa(row.price)} ${faContent.toman}` : "رایگان";
     return {
       id: row.id, title: row.title, category: row.category, venue: row.venue, city: row.city,
-      meta: row.category, detail: joins(row.venue, row.city, row.external ? "خرید در سایت برگزارکننده" : null),
+      meta: joins(row.category, priceLabel, row.external ? "خرید بیرونی" : null, row.sheet_managed ? "شیت" : null),
+      detail: joins(row.venue, row.city),
       status: row.published ? faContent.published : faContent.draft, state: row.published ? "published" : "draft",
       date: start ?? undefined, scheduleLabel: row.schedule_label ?? undefined,
       occurrences: occurrences?.length ? occurrences : undefined,
       image: row.published || options.canEditFast ? safeImage(row.image) : undefined,
       href: row.published ? `/events/${id}` : undefined,
       editHref: options.canEditFast ? `/fast/events/${id}` : undefined,
+      revision: row.revision,
+      sheetManaged: Boolean(row.sheet_managed),
+      canDelete: !row.sheet_managed && !row.has_reservations && !row.has_reviews,
+      price: row.price,
+      external: Boolean(row.external),
     };
   }) };
 }
@@ -231,10 +253,10 @@ async function eventList(db: D1Database, pagination: Pagination, options: OpsLiv
 async function hostList(db: D1Database, pagination: Pagination): Promise<OpsLivePage> {
   const name = "COALESCE(NULLIF(TRIM(u.name),''),NULLIF(TRIM(o.name),''),'برگزارکننده')";
   const result = await sqlPage<{ id: string; title: string; instagram_handle: string | null; events: number; published: number }>(
-    db, pagination, `SELECT o.id,${name} title,o.instagram_handle,COUNT(*) events,SUM(e.published) published,
+    db, pagination, `SELECT o.id,${name} title,o.instagram_handle,COUNT(e.id) events,COALESCE(SUM(e.published),0) published,
     ${name}||' '||COALESCE('@'||o.instagram_handle,'') search_text ${organizers} GROUP BY o.id`, "published DESC,events DESC,id",
   );
-  return { ...result, manageHref: "/fast", rows: result.rows.map(row => ({
+  return { ...result, rows: result.rows.map(row => ({
     id: row.id, title: row.title, meta: row.instagram_handle ? "@" + row.instagram_handle : undefined,
     detail: `${fa(row.events)} رویداد · ${fa(row.published)} منتشرشده`,
     href: row.published ? `/organizers/${encodeURIComponent(row.id)}` : undefined,
@@ -270,24 +292,45 @@ async function userList(db: D1Database, pagination: Pagination, canReadPrivate: 
     rows: [], total: await count(db, "SELECT COUNT(*) total FROM users"), page: pagination.page, pageSize, restricted: true,
   };
   const result = await sqlPage<{
-    id: number; name: string; city: string | null; created_at: number; onboarding_completed: number | null;
-  }>(db, pagination, `SELECT u.rowid id,u.name,p.city,u.created_at,p.onboarding_completed,
-    u.name||' '||COALESCE(p.city,'') search_text FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id`, "created_at DESC,id DESC");
+    id: string; name: string; contact: string; city: string | null; created_at: number;
+    onboarding_completed: number | null; reservations_count: number; entry_tickets_count: number;
+  }>(db, pagination, `SELECT u.id,u.name,u.phone contact,p.city,u.created_at,p.onboarding_completed,
+    (SELECT COUNT(*) FROM reservations r JOIN events e ON e.id=r.event_id WHERE r.user_id=u.id AND ${realReservations}) reservations_count,
+    (SELECT COUNT(*) FROM entry_tickets et WHERE et.phone=u.phone) entry_tickets_count,
+    u.name||' '||u.phone||' '||COALESCE(p.city,'') search_text
+    FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id`, "created_at DESC,id DESC");
   return { ...result, rows: result.rows.map(row => ({
-    id: String(row.id), title: row.name.trim() || "کاربر بدون نام", meta: row.city || undefined,
-    status: row.onboarding_completed ? "پروفایل تکمیل‌شده" : "ثبت‌نام‌شده", date: row.created_at,
+    id: row.id,
+    title: row.name.trim() || "کاربر بدون نام",
+    meta: joins(row.contact, row.city),
+    detail: joins(
+      row.reservations_count > 0 ? `${fa(row.reservations_count)} رزرو` : null,
+      row.entry_tickets_count > 0 ? `${fa(row.entry_tickets_count)} بلیت ورود` : null,
+    ) || "بدون رزرو",
+    status: row.onboarding_completed ? "پروفایل تکمیل‌شده" : "ثبت‌نام‌شده",
+    date: row.created_at,
   })) };
 }
 
-async function supportList(db: D1Database, pagination: Pagination, canReadPrivate: boolean): Promise<OpsLivePage> {
+async function supportList(db: D1Database, pagination: Pagination, options: OpsLiveOptions): Promise<OpsLivePage> {
   const manageHref = "/admin/contact";
-  if (!canReadPrivate) return {
+  if (!options.canReadPrivate) return {
     rows: [], total: await count(db, "SELECT COUNT(*) total FROM contact_messages"), page: pagination.page, pageSize, restricted: true, manageHref,
   };
-  const result = await sqlPage<{ id: number; subject: string; status: string; created_at: number }>(db, pagination,
-    "SELECT rowid id,subject,status,created_at,subject search_text FROM contact_messages", "created_at DESC,id DESC");
+  const statusFilter = ["new", "in_progress", "resolved"].includes(options.status ?? "") ? options.status! : "all";
+  const result = await sqlPage<{
+    id: string; subject: string; sender_name: string; contact_ref: string | null; excerpt: string; status: string; created_at: number;
+  }>(db, pagination, `SELECT id,subject,name sender_name,COALESCE(phone,email,'') contact_ref,substr(message,1,120) excerpt,status,created_at,
+    subject||' '||name||' '||COALESCE(phone,'')||' '||COALESCE(email,'')||' '||message search_text
+    FROM contact_messages WHERE (?1='all' OR status=?1)`, "created_at DESC,id DESC", [statusFilter]);
   return { ...result, manageHref, rows: result.rows.map(row => ({
-    id: String(row.id), title: row.subject, status: statusLabel(supportStatuses, row.status), date: row.created_at,
+    id: row.id,
+    title: row.subject,
+    meta: joins(row.sender_name, row.contact_ref),
+    detail: row.excerpt || undefined,
+    status: statusLabel(supportStatuses, row.status),
+    rawStatus: row.status,
+    date: row.created_at,
   })) };
 }
 
@@ -295,15 +338,18 @@ async function bookingList(db: D1Database, pagination: Pagination): Promise<OpsL
   const result = await sqlPage<{
     id: string; source: string; title: string; status: string; created_at: number;
     quantity: number; issued: number; checked_in: number; event_id: string | null; published: number;
+    attendee: string | null;
   }>(db, pagination, `SELECT 'reservation:'||r.rowid id,'reservation' source,e.title,
     CASE WHEN r.status='hold' AND r.expires_at<=?1 THEN 'expired' ELSE r.status END status,r.created_at,
     r.quantity,(SELECT COUNT(*) FROM tickets WHERE reservation_id=r.id) issued,
     (SELECT COUNT(*) FROM tickets WHERE reservation_id=r.id AND checked_in_at IS NOT NULL) checked_in,e.id event_id,e.published,
-    e.title||' رزرو بلیت' search_text
+    r.attendee_name attendee,
+    e.title||' '||COALESCE(r.attendee_name,'')||' رزرو بلیت' search_text
     FROM reservations r JOIN events e ON e.id=r.event_id WHERE ${realReservations}
-    UNION ALL SELECT 'entry:'||rowid,'entry','بلیت ورود','issued',issued_at,1,1,0,NULL,0,'بلیت ورود' FROM entry_tickets`,
+    UNION ALL SELECT 'entry:'||rowid,'entry','بلیت ورود: '||attendee_name,'issued',issued_at,1,1,0,NULL,0,attendee_name,
+    'بلیت ورود '||attendee_name||' '||phone FROM entry_tickets`,
   "created_at DESC,id DESC", [Date.now()]);
-  return { ...result, rows: result.rows.map(row => ({
+  return { ...result, manageHref: "https://scan.hmghadam.app/admin", rows: result.rows.map(row => ({
     id: row.id, title: row.title, date: row.created_at,
     meta: row.source === "entry" ? "بلیت ورود" : `رزرو رویداد · ${fa(row.quantity)} نفر`,
     detail: row.source === "entry" ? undefined : `${fa(row.issued)} بلیت صادرشده · ${fa(row.checked_in)} ورود ثبت‌شده`,
@@ -329,12 +375,27 @@ async function paymentList(db: D1Database, pagination: Pagination): Promise<OpsL
 }
 
 async function categoryList(db: D1Database, pagination: Pagination): Promise<OpsLivePage> {
-  const { results } = await db.prepare("SELECT id,label,created_at FROM event_categories ORDER BY created_at,id")
-    .all<{ id: string; label: string; created_at: number }>();
+  const [{ results: custom }, { results: usage }] = await Promise.all([
+    db.prepare("SELECT id,label,created_at FROM event_categories ORDER BY created_at,id")
+      .all<{ id: string; label: string; created_at: number }>(),
+    db.prepare(`SELECT category, COUNT(*) total FROM events e WHERE ${realEvents} GROUP BY category`)
+      .all<{ category: string; total: number }>(),
+  ]);
+  const counts = new Map(usage.map(row => [row.category, row.total]));
+  const totalFor = (id: string, label: string) => (counts.get(id) ?? 0) + (id === label ? 0 : counts.get(label) ?? 0);
   return { ...fromMemory([
-    ...builtInCategories.map(row => ({ id: row.id, title: row.label, status: "پیش‌فرض" })),
-    ...results.map(row => ({ id: row.id, title: row.label, status: "افزوده‌شده", date: row.created_at })),
-  ], pagination), manageHref: "/fast/categories" };
+    ...builtInCategories.map(row => ({
+      id: row.id, title: row.label, detail: `${fa(totalFor(row.id, row.label))} رویداد`,
+      status: "پیش‌فرض", custom: false, canDelete: false,
+    })),
+    ...custom.map(row => {
+      const used = totalFor(row.id, row.label);
+      return {
+        id: row.id, title: row.label, detail: `${fa(used)} رویداد`,
+        status: "افزوده‌شده", date: row.created_at, custom: true, canDelete: used === 0,
+      };
+    }),
+  ], pagination) };
 }
 
 async function pageList(db: D1Database, pagination: Pagination): Promise<OpsLivePage> {
@@ -356,7 +417,7 @@ export async function listOpsLive(db: D1Database, kind: OpsLiveKind, options: Op
     case "hosts": return hostList(db, pagination);
     case "venues": return venueList(db, pagination);
     case "users": return userList(db, pagination, options.canReadPrivate);
-    case "tickets": return supportList(db, pagination, options.canReadPrivate);
+    case "tickets": return supportList(db, pagination, options);
     case "bookings": return bookingList(db, pagination);
     case "payments": return paymentList(db, pagination);
     case "categories": return categoryList(db, pagination);
@@ -365,12 +426,17 @@ export async function listOpsLive(db: D1Database, kind: OpsLiveKind, options: Op
 }
 
 export async function opsLiveCounts(db: D1Database) {
-  const [events, hosts, venues, users, support, bookings, entryTickets, payments, categories] = await Promise.all([
+  const now = Date.now();
+  const weekAgo = now - 7 * 86_400_000;
+  const monthAgo = now - 30 * 86_400_000;
+  const [events, hosts, venues, users, newUsers7d, newUsers30d, support, bookings, entryTickets, payments, revenue, categories] = await Promise.all([
     db.prepare(`SELECT COUNT(*) total,COUNT(CASE WHEN published=1 THEN 1 END) published FROM events e WHERE ${realEvents}`)
       .first<{ total: number; published: number }>(),
-    count(db, `SELECT COUNT(DISTINCT o.id) total ${organizers}`),
+    count(db, "SELECT COUNT(*) total FROM organizers"),
     count(db, `SELECT COUNT(*) total FROM (${eventVenues})`),
     count(db, "SELECT COUNT(*) total FROM users"),
+    count(db, "SELECT COUNT(*) total FROM users WHERE created_at>=?", weekAgo),
+    count(db, "SELECT COUNT(*) total FROM users WHERE created_at>=?", monthAgo),
     db.prepare("SELECT COUNT(*) total,COUNT(CASE WHEN status IN ('new','in_progress') THEN 1 END) open FROM contact_messages")
       .first<{ total: number; open: number }>(),
     db.prepare(`SELECT COUNT(DISTINCT r.id) reservations,COUNT(t.id) issued,
@@ -380,6 +446,10 @@ export async function opsLiveCounts(db: D1Database) {
     count(db, "SELECT COUNT(*) total FROM entry_tickets"),
     count(db, `SELECT (SELECT COUNT(*) FROM reservations r JOIN events e ON e.id=r.event_id WHERE ${eventPayments})
       +(SELECT COUNT(*) FROM wallet_transactions WHERE kind='top_up')+(SELECT COUNT(*) FROM mansha_orders) total`),
+    db.prepare(`SELECT COALESCE((SELECT SUM(r.total) FROM reservations r JOIN events e ON e.id=r.event_id WHERE ${eventPayments} AND r.payment_state IN ('paid','completed')),0)
+      +COALESCE((SELECT SUM(amount) FROM wallet_transactions WHERE kind='top_up' AND status IN ('paid','completed')),0)
+      +COALESCE((SELECT SUM(amount_toman) FROM mansha_orders WHERE status IN ('paid','completed')),0) total`)
+      .first<{ total: number }>(),
     count(db, "SELECT COUNT(*) total FROM event_categories"),
   ]);
   return {
@@ -388,6 +458,8 @@ export async function opsLiveCounts(db: D1Database) {
     hosts,
     venues: venues + mapVenues.length,
     users,
+    newUsers7d,
+    newUsers30d,
     tickets: support?.total ?? 0,
     openSupport: support?.open ?? 0,
     bookings: (bookings?.reservations ?? 0) + entryTickets,
@@ -396,6 +468,7 @@ export async function opsLiveCounts(db: D1Database) {
     checkedInTickets: bookings?.checked_in ?? 0,
     entryTickets,
     payments,
+    paidRevenueToman: revenue?.total ?? 0,
     categories: categories + builtInCategories.length,
     pages: initialSiteContent.length,
   };

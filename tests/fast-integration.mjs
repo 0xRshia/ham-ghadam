@@ -17,7 +17,7 @@ export async function testFast({ db, base, host, guest, other, admin, check, cre
     INSTAGRAM_BUSINESS_ACCOUNT_ID: "", INSTAGRAM_GRAPH_ACCESS_TOKEN: "", INSTAGRAM_GRAPH_API_VERSION: "" };
   let cookie = "";
   async function request(route, data, method = data === undefined ? "GET" : "POST", options = {}) {
-    if (options.resetLimits !== false) db.prepare("UPDATE rate_limits SET last_at=0 WHERE key LIKE 'fast-%'").run();
+    if (options.resetLimits !== false) db.prepare("UPDATE rate_limits SET last_at=0 WHERE key LIKE 'fast-%' OR key LIKE 'ops-%'").run();
     const multipart = data instanceof FormData;
     const response = await fetch(base + route, {
       method, redirect: "manual",
