@@ -28,6 +28,7 @@ export function sectionLinks(route, caps = {}) {
   </nav>
   <div class="section-links-foot">
     ${action('حساب کاربری','data-action="account"','user','button subtle')}
+    <a class="button subtle" href="/studio/" target="_blank" rel="noopener noreferrer">استودیوی پوستر رویداد</a>
     ${caps.canEditFast ? '<a class="button subtle" href="/fast">مدیریت پیشرفتهٔ رویدادها</a>' : ''}
     <a class="button subtle" href="https://scan.hmghadam.app/admin" target="_blank" rel="noopener noreferrer">اسکنر و بلیت‌های ورود</a>
     <a class="button subtle" href="https://hmghadam.app" target="_blank" rel="noopener noreferrer">وب‌سایت هم‌قدم</a>

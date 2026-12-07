@@ -79,6 +79,9 @@ function rowActions(kind, row, caps = {}) {
   if (inline) {
     items.push(iconAction('ویرایش ' + row.title, `data-action="live-edit" data-kind="${kind}" data-id="${esc(row.id)}"`, 'edit', 'icon-button row-button'));
   }
+  if (kind === 'events') {
+    items.push(`<a class="icon-button row-button" href="/studio/?event=${esc(encodeURIComponent(row.id))}" target="_blank" rel="noopener noreferrer" title="ساخت پوستر در استودیو" aria-label="ساخت پوستر برای ${esc(row.title)}">${icon('image',17)}</a>`);
+  }
   if (kind === 'events' && caps.canManageSite && !row.sheetManaged && Number.isSafeInteger(row.revision)) {
     const nextPublished = row.state !== 'published';
     items.push(`<button type="button" class="button row-chip" data-action="live-toggle-event" data-id="${esc(row.id)}" data-revision="${row.revision}" data-published="${nextPublished}">${nextPublished ? 'انتشار' : 'پیش‌نویس'}</button>`);
@@ -107,7 +110,7 @@ export function liveTable(kind, rows, compact = false, caps = {}) {
   const dateColumn = rows.some(row => row.date || row.scheduleLabel);
   const statusColumn = !compact && rows.some(row => row.status);
   const inline = canInlineEdit(kind, caps);
-  const hasActions = !compact && (inline || (kind === 'categories' && caps.canManageSite && rows.some(row => row.custom)));
+  const hasActions = !compact && (inline || kind === 'events' || (kind === 'categories' && caps.canManageSite && rows.some(row => row.custom)));
   const detailLabel = {events:'محل برگزاری', hosts:'تعداد رویداد', content:'نویسنده', users:'فعالیت', categories:'تعداد رویداد', tickets:'خلاصهٔ پیام'}[kind] || 'جزئیات';
   const detail = detailColumn ? [detailLabel, row => esc(details(row) || '—')] : null;
   const eventHour = row => row.scheduleLabel || (hour(row) === '۰۰:۰۰' ? '' : hour(row));
