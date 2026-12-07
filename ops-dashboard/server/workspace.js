@@ -19,7 +19,15 @@ export async function getWorkspace(db) {
     await db.prepare('INSERT OR IGNORE INTO ops_workspace (id, revision, payload) VALUES (1, 0, ?)').bind(JSON.stringify(emptyWorkspace())).run();
     row = await db.prepare(sqliteVersion).first();
   }
-  return {revision: row.revision, state: JSON.parse(row.payload)};
+  const state = JSON.parse(row.payload);
+  // Ensure live site views are counted even on workspaces saved with the older default.
+  if (state.settings?.source === 'demo') state.settings.source = 'imported';
+  if (Array.isArray(state.settings?.tracked) && state.settings.tracked.length === 9 &&
+      !state.settings.tracked.includes('landing_view') && state.settings.tracked.includes('event_view') &&
+      state.settings.tracked.includes('search_no_results')) {
+    state.settings.tracked = [...activeEvents];
+  }
+  return {revision: row.revision, state};
 }
 
 export async function publishedCatalog(db) {
@@ -117,6 +125,7 @@ function checkedSettings(data) {
 }
 function checkedInstagramReport(record) {
   assert(record && typeof record === 'object', 'گزارش اینستاگرام معتبر نیست.');
+  if (record.clear === true) return null;
   const {bioLinkTaps, from = '', to = ''} = record;
   assert(Number.isSafeInteger(bioLinkTaps) && bioLinkTaps >= 0, 'تعداد کلیک‌های بیو باید یک عدد صحیح و نامنفی باشد.');
   assert(from === '' && to === '' || isDay(from) && isDay(to) && from <= to && to <= dayKey(),
@@ -151,8 +160,10 @@ export async function updateWorkspace(db, actor, command, categories) {
     state.settings = checkedSettings(record);
     state.audit = activity(state, actor, 'settings', kind, '', 'تنظیمات آمار و هدف');
   } else if (kind === 'instagram') {
-    state.instagramReport = checkedInstagramReport(record);
-    state.audit = activity(state, actor, 'update', 'analytics', '', 'گزارش کلیک لینک بیوی اینستاگرام');
+    const nextReport = checkedInstagramReport(record);
+    if (nextReport === null) delete state.instagramReport;
+    else state.instagramReport = nextReport;
+    state.audit = activity(state, actor, 'update', 'analytics', '', nextReport ? 'گزارش کلیک لینک بیوی اینستاگرام' : 'حذف گزارش کلیک لینک بیوی اینستاگرام');
   } else {
     assert(Object.hasOwn(recordLabels, kind), 'بخش مورد نظر پیدا نشد.');
     const value = checkedRecord(kind, record, state, categories);
@@ -168,9 +179,12 @@ export async function updateWorkspace(db, actor, command, categories) {
 }
 export async function recordImport(db, actor, count) {
   if (!count) return;
+  await recordOpsAudit(db, actor, 'import', 'analytics', '', count + ' رویداد آماری');
+}
+export async function recordOpsAudit(db, actor, action, kind, id, label) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const {state, revision} = await getWorkspace(db);
-    state.audit = activity(state, actor, 'import', 'analytics', '', count + ' رویداد آماری');
+    state.audit = activity(state, actor, action, kind, id, label);
     if (await saveWorkspace(db, state, revision)) return;
   }
 }

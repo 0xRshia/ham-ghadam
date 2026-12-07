@@ -9,8 +9,9 @@ export const eventNames = [
   'attendance_confirmed', 'account_created', 'search_no_results'
 ];
 export const activeEvents = new Set([
-  'search_submitted', 'event_view', 'map_pin_opened', 'event_saved', 'directions_clicked',
-  'booking_started', 'booking_confirmed', 'attendance_confirmed', 'search_no_results'
+  'landing_view', 'journal_view', 'discovery_view', 'search_submitted', 'event_view', 'map_pin_opened',
+  'event_saved', 'directions_clicked', 'booking_started', 'booking_confirmed', 'attendance_confirmed',
+  'search_no_results'
 ]);
 export const intentEvents = new Set(['event_saved', 'directions_clicked', 'booking_started', 'booking_confirmed']);
 export const trackedEventLabels = {

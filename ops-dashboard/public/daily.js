@@ -69,6 +69,9 @@ export function instagramForm(report, today) {
       <label class="field">پایان گزارش (میلادی)<input name="to" type="date" max="${esc(today)}" value="${esc(report?.to)}"></label>
     </div>
     <p class="form-error" id="instagram-error" role="alert"></p>
-    <div class="form-actions"><button class="button primary" type="submit">ذخیرهٔ گزارش</button></div>
+    <div class="form-actions">
+      <button class="button primary" type="submit">ذخیرهٔ گزارش</button>
+      ${report ? action('پاک کردن گزارش','data-action="clear-instagram"','trash','button danger-subtle') : ''}
+    </div>
   </form>`;
 }

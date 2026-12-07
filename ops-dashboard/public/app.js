@@ -1,8 +1,12 @@
-import { dayKey, eventEffectiveStatus, isDay, recordLabels, shiftDay, signalRecords } from './model.js';
-import { demoMetrics } from './metrics.js';
-import { action, activityChart, empty, esc, fa, icon, iconAction, localDate } from './ui.js';
-import { analytics, analyticsHistory, audit, chartOptions, listBody, liveManager, overview, overviewQueue, pendingList, records, recordsFor, routes, sectionLinks, settings, shell, upcomingEvents, weekend } from './views.js';
-import { formRecord, importForm, preview } from './forms.js';
+import { dayKey, isDay, shiftDay } from './model.js';
+import { action, activityChart, empty, esc, fa, icon, localDate } from './ui.js';
+import {
+  activeChartSeries, analytics, analyticsHistory, audit, chartOptions, liveManager, overview,
+  overviewQueue, overviewStats, records, routes, sectionLinks, settings, shell, upcomingEvents, weekend
+} from './views.js';
+import {
+  importForm, liveBlogForm, liveCategoryForm, liveEventForm, liveHostForm, liveSupportForm, liveUserForm
+} from './forms.js';
 import { liveBody, liveSections, liveSummary } from './live.js';
 import { dailyContent, instagramForm, reportDate } from './daily.js';
 
@@ -11,6 +15,7 @@ const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#notification');
 const opsLogin = '/admin/login?next=%2Ffast%2Fops';
 const mq = matchMedia('(prefers-color-scheme: dark)');
+
 function preference(key, fallback) {
   try { return localStorage.getItem('hmghadam-ops.'+key) || fallback; }
   catch { return fallback; }
@@ -34,15 +39,17 @@ function weekStart(day) {
   const weekday = new Date(day+'T12:00:00Z').getUTCDay();
   return shiftDay(day,-((weekday+1)%7));
 }
+
 const ctx = {
-  route: route(), state:null, revision:0, actor:{name:'مدیر هم‌قدم'}, today:dayKey(),
+  route: route(), state:null, revision:0, actor:{name:'مدیر هم‌قدم'}, capabilities:{}, today:dayKey(),
+  categories:[], categoryItems:[], organizers:[],
   range: [7,14,30].includes(Number(preference('range',7))) ? Number(preference('range',7)) : 7,
   compare: preference('compare','false') === 'true',
+  chartMetric: ['registrations','views','active'].includes(preference('chartMetric','registrations')) ? preference('chartMetric','registrations') : 'registrations',
   theme:preference('theme',mq.matches?'dark':'light') === 'dark' ? 'dark' : 'light',
-  eventView:'list', calendarStart:weekStart(dayKey()), filters:{}, pages:{},
-  workspace:false, liveLists:{}, liveSummary:{},
+  liveLists:{}, liveSummary:{},
   dailyDay:null, dailyStats:null, dailyError:'',
-  metrics:null, coverage:null, chartFocus:null, loadingAnalytics:false, analyticsError:''
+  metrics:null, real:null, coverage:null, chartFocus:null, loadingAnalytics:false, analyticsError:''
 };
 document.documentElement.dataset.theme = ctx.theme;
 let toastTimer;
@@ -51,11 +58,13 @@ let liveSearchTimer;
 let liveRequest = 0;
 let summaryRequest = 0;
 let dailyRequest = 0;
-const demoCache = new Map();
 
-async function api(path, payload) {
-  const response = await fetch('/fast/ops' + path,payload === undefined ? undefined : {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+async function api(path, payload, method) {
+  const resolvedMethod = method ?? (payload === undefined ? 'GET' : 'POST');
+  const response = await fetch('/fast/ops' + path, {
+    method: resolvedMethod,
+    headers: payload === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload)
   });
   const result = await response.json().catch(()=>({error:'پاسخ سرور قابل خواندن نبود.'}));
   if (!response.ok) throw Object.assign(new Error(result.error || 'خطای دریافت اطلاعات.'),{status:response.status});
@@ -65,22 +74,16 @@ function showToast(message, error = false) {
   clearTimeout(toastTimer);
   toast.textContent = message;
   toast.className = 'toast show' + (error ? ' error' : '');
-  toastTimer = setTimeout(()=>toast.classList.remove('show'),4000);
+  toastTimer = setTimeout(()=>toast.classList.remove('show'),4200);
 }
 function formatError(error) {
   return error instanceof TypeError ? 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.' : error.message;
 }
 function render(focusMain = false) {
   if (!ctx.state) return;
-  const showSources = document.querySelector('.live-sources')?.open;
   const pages = {overview,analytics,audit,settings};
   app.innerHTML = shell(ctx,(pages[ctx.route] ?? records)(ctx));
-  if (showSources && ctx.route === 'overview') document.querySelector('.live-sources').open = true;
   if (focusMain) document.querySelector('#main')?.focus({preventScroll:true});
-}
-function renderResults() {
-  const results = document.querySelector('#record-results');
-  if (results) results.innerHTML = listBody(ctx);
 }
 function switchRoute() {
   const target = route();
@@ -95,7 +98,6 @@ function switchRoute() {
   }
   clearTimeout(liveSearchTimer);
   ctx.route = target;
-  ctx.workspace = false;
   if (target === 'analytics') ctx.dailyDay = requestedDailyDay(ctx.today);
   hideDialog();
   render(true);
@@ -118,15 +120,17 @@ function livePath(kind, {query,status,category,calendar,page}) {
   return '/api/live/'+kind+'?'+params;
 }
 function renderLiveResults(kind) {
-  if (ctx.route !== kind || ctx.workspace) return;
+  if (ctx.route !== kind) return;
   const list = liveList(kind);
   const results = document.querySelector('#live-results');
   if (!results) return;
-  results.innerHTML = liveBody(kind,list,list.calendar);
-  document.querySelector('#live-controls').hidden = Boolean(list.result?.restricted);
-  document.querySelector('#live-manager').innerHTML = liveManager(ctx);
+  results.innerHTML = liveBody(kind,list,list.calendar,ctx.capabilities);
+  const controls = document.querySelector('#live-controls');
+  if (controls) controls.hidden = Boolean(list.result?.restricted);
+  const mgr = document.querySelector('#live-manager');
+  if (mgr) mgr.innerHTML = liveManager(ctx);
   const exportButton = document.querySelector('[data-action="export-live"]');
-  exportButton.disabled = Boolean(list.result?.restricted);
+  if (exportButton) exportButton.disabled = Boolean(list.result?.restricted);
 }
 async function refreshLive(kind = ctx.route) {
   clearTimeout(liveSearchTimer);
@@ -157,9 +161,10 @@ async function refreshSummary() {
     ctx.liveSummary = {error:{message:formatError(error)}};
   }
   const sections = {
+    'overview-stats': () => overviewStats(ctx),
     'live-summary': () => liveSummary(ctx.liveSummary),
     'overview-queue': () => overviewQueue(ctx),
-    'upcoming-events': () => upcomingEvents(ctx.liveSummary),
+    'upcoming-events': () => upcomingEvents(ctx),
     'live-weekend': () => weekend(ctx),
     'analytics-history': () => analyticsHistory(ctx)
   };
@@ -168,11 +173,16 @@ async function refreshSummary() {
     if (target) target.innerHTML = view();
   }
 }
+async function refreshState() {
+  const payload = await api('/api/state');
+  Object.assign(ctx,payload);
+}
 function refreshSection() {
   if (!ctx.state) return;
-  if (Object.hasOwn(liveSections,ctx.route) && !ctx.workspace) return refreshLive();
+  if (Object.hasOwn(liveSections,ctx.route)) return refreshLive();
   if (ctx.route === 'analytics') return Promise.all([refreshSummary(),refreshDaily()]);
   if (ctx.route === 'overview') return refreshSummary();
+  if (ctx.route === 'audit') return refreshState().then(() => render());
 }
 function selectDailyDay(day) {
   if (!validDailyDay(day,ctx.today) || ctx.dailyDay === day) return;
@@ -217,26 +227,13 @@ async function refreshMetrics() {
   const id = ++metricsRequest;
   ctx.analyticsError = '';
   ctx.chartFocus = null;
-  if (ctx.state.settings.source==='demo') {
-    const key = [ctx.range, ctx.today, ...ctx.state.settings.tracked].join('|');
-    if (!demoCache.has(key)) {
-      if (demoCache.size >= 8) demoCache.clear();
-      demoCache.set(key,demoMetrics(ctx.range,ctx.today,ctx.state.settings.tracked));
-    }
-    ctx.metrics = demoCache.get(key);
-    ctx.coverage = null;
-    ctx.loadingAnalytics = false;
-    renderMetrics();
-    return;
-  }
   ctx.loadingAnalytics = true;
-  ctx.metrics = null;
-  ctx.coverage = null;
   renderMetrics();
   try {
     const fetched = await api('/api/analytics?days='+ctx.range);
     if (metricsRequest !== id) return;
     ctx.metrics = fetched.metrics;
+    ctx.real = fetched.real;
     ctx.coverage = fetched.coverage;
   } catch (error) {
     if (metricsRequest !== id) return;
@@ -246,15 +243,14 @@ async function refreshMetrics() {
   ctx.loadingAnalytics = false;
   renderMetrics();
 }
-async function load(FocusAfterError = false) {
+async function load(focusAfterError = false) {
   try {
     const payload = await api('/api/state');
     Object.assign(ctx,payload);
-    ctx.calendarStart = weekStart(ctx.today);
     if (ctx.route === 'analytics') ctx.dailyDay = requestedDailyDay(ctx.today);
-    render(FocusAfterError);
+    render(focusAfterError);
     await Promise.all([refreshSection(),refreshMetrics()]);
-    if (FocusAfterError) document.querySelector('#main')?.focus();
+    if (focusAfterError) document.querySelector('#main')?.focus();
   } catch (error) {
     const recovery = error.status === 401
       ? `<a class="button" href="${opsLogin}">ورود به پنل</a>`
@@ -262,10 +258,11 @@ async function load(FocusAfterError = false) {
     app.innerHTML = `<main class="boot" id="main" tabindex="-1">${empty('پنل در دسترس نیست',formatError(error),'warning',recovery)}</main>`;
   }
 }
+
 function showDialog(title, body, {hint='',drawer=false, autofocus} = {}) {
   dialog.classList.toggle('drawer',drawer);
   dialog.innerHTML = `<div class="dialog-head"><div><h2 id="dialog-title">${esc(title)}</h2>${hint ? `<p>${esc(hint)}</p>` : ''}</div>
-    ${iconAction('بستن','data-action="close"','close')}</div><div class="dialog-body">${body}</div>`;
+    <button type="button" class="icon-button" data-action="close" title="بستن" aria-label="بستن">${icon('close',19)}</button></div><div class="dialog-body">${body}</div>`;
   if (!dialog.open) dialog.showModal();
   const focus = autofocus ? dialog.querySelector(autofocus) : dialog.querySelector('.dialog-head button');
   focus?.focus({preventScroll:true});
@@ -274,68 +271,262 @@ function showDialog(title, body, {hint='',drawer=false, autofocus} = {}) {
 function hideDialog() {
   if (dialog.open) dialog.close();
 }
-function edit(kind,id) {
-  if (!Object.hasOwn(recordLabels,kind)) return;
-  const old = id ? ctx.state[kind].find(record=>record.id===id) : null;
-  if (id && !old) return showToast('رکورد مورد نظر پیدا نشد.',true);
-  const title = old ? 'ویرایش '+recordLabels[kind] : recordLabels[kind]+' جدید';
-  showDialog(title,formRecord(ctx,kind,old),{
-    hint: old?.title || '', drawer:true, autofocus:'input[name="title"]'
-  });
+
+async function openLiveCreate(kind) {
+  if (kind === 'events') {
+    await refreshState();
+    return showDialog('رویداد جدید', liveEventForm(ctx, null), {
+      hint: 'رویداد مستقیماً در پایگاه دادهٔ وب‌اپ هم‌قدم ثبت می‌شود.',
+      drawer: true, autofocus: 'input[name="title"]'
+    });
+  }
+  if (kind === 'content') {
+    const origin = ctx.liveLists.content?.result?.journalOrigin || '';
+    return showDialog('مطلب جدید در مجله', liveBlogForm(null, origin), {
+      hint: 'مطلب مستقیماً در مجلهٔ هم‌قدم ذخیره و منتشر می‌شود.',
+      drawer: true, autofocus: 'input[name="title"]'
+    });
+  }
+  if (kind === 'categories') {
+    return showDialog('افزودن دسته‌بندی رویداد', liveCategoryForm(), { autofocus: 'input[name="label"]' });
+  }
+  if (kind === 'hosts') {
+    return showDialog('افزودن برگزارکننده', liveHostForm(null), { autofocus: 'input[name="name"]' });
+  }
 }
-function formDataRecord(form) {
-  const formData = new FormData(form);
-  const record = Object.fromEntries(formData);
-  record.id = form.dataset.id;
-  record.featured = formData.has('featured');
-  if (record.imageUrl?.trim()) record.image = record.imageUrl.trim();
-  delete record.imageUrl;
-  return record;
+
+async function openLiveEdit(kind, id) {
+  showDialog('در حال بارگیری…', '<p class="chart-loading" role="status">در حال دریافت اطلاعات از سرور…</p>', { drawer: true });
+  try {
+    const data = await api(`/api/live/${kind}/${encodeURIComponent(id)}`);
+    if (kind === 'events') {
+      ctx.categoryItems = data.categories;
+      ctx.organizers = data.organizers;
+      return showDialog('ویرایش رویداد', liveEventForm(ctx, data.event), {
+        hint: data.event.title, drawer: true, autofocus: 'input[name="title"]'
+      });
+    }
+    if (kind === 'content') {
+      return showDialog('ویرایش مطلب مجله', liveBlogForm(data.post, data.journalOrigin || ''), {
+        hint: data.post.title, drawer: true, autofocus: 'input[name="title"]'
+      });
+    }
+    if (kind === 'users') {
+      return showDialog(data.user.name?.trim() || 'پروندهٔ کاربر', liveUserForm(data), {
+        hint: data.user.phone, drawer: true, autofocus: 'input[name="name"]'
+      });
+    }
+    if (kind === 'tickets') {
+      return showDialog('جزئیات پیام پشتیبانی', liveSupportForm(data.ticket), {
+        hint: data.ticket.subject, drawer: true, autofocus: 'select[name="status"]'
+      });
+    }
+    if (kind === 'hosts') {
+      return showDialog('ویرایش برگزارکننده', liveHostForm(data.host), {
+        hint: data.host.name, drawer: true, autofocus: 'input[name="name"]'
+      });
+    }
+  } catch (error) {
+    hideDialog();
+    showToast(formatError(error), true);
+  }
 }
-function updatePreview(form) {
-  const target = form.querySelector('#record-preview');
-  if (target && target.closest('details').open) target.innerHTML = preview(ctx,form.dataset.kind,formDataRecord(form));
-}
-function syncSchedule(form) {
-  const wrap = form.querySelector('[data-schedule]');
-  if (!wrap) return;
-  const scheduled = form.elements.status.value === 'scheduled';
-  wrap.hidden = !scheduled;
-  wrap.querySelector('input').required = scheduled;
-}
-async function mutate(kind,record) {
+
+async function mutateWorkspace(kind,record) {
   try {
     const result = await api('/api/record',{kind,record,revision:ctx.revision});
     Object.assign(ctx,result);
     return result;
   } catch (error) {
     if (error.status === 409) {
-      const current = await api('/api/state');
-      Object.assign(ctx,current);
-      if (kind === 'settings') render();
-      else renderResults();
-      throw new Error('نسخهٔ تازه بارگیری شد. اطلاعات فرم را دوباره بررسی و ذخیره کنید.');
+      await refreshState();
+      render();
+      throw new Error('نسخهٔ تازه بارگیری شد. دوباره ذخیره کنید.');
     }
     throw error;
   }
 }
-async function saveRecord(form, changes = {}) {
-  const errorArea = form.querySelector('#record-error');
-  errorArea.textContent = '';
+
+async function submitLiveEvent(form) {
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
   const buttons = [...form.querySelectorAll('button')];
-  for (const button of buttons) button.disabled = true;
+  for (const b of buttons) b.disabled = true;
   try {
-    await mutate(form.dataset.kind,{...formDataRecord(form),...changes});
+    const id = form.dataset.id;
+    const isSheet = form.dataset.sheet === '1';
+    const fd = new FormData(form);
+    const payload = Object.fromEntries(fd);
+    if (!isSheet) payload.published = fd.has('published');
+    if (id) payload.revision = Number(form.dataset.revision);
+    if (payload.original_price === '') payload.original_price = null;
+    if (payload.capacity === '') payload.capacity = null;
+    await api(id ? `/api/live/events/${encodeURIComponent(id)}` : '/api/live/events', payload, id ? 'PUT' : 'POST');
     hideDialog();
-    render();
-    showToast('تغییرات ذخیره شد.');
+    showToast(id ? 'تغییرات رویداد در سایت ذخیره شد.' : 'رویداد جدید در سایت ایجاد شد.');
+    await Promise.all([refreshSummary(), ctx.route === 'events' ? refreshLive('events') : Promise.resolve()]);
   } catch (error) {
-    errorArea.textContent = formatError(error);
-    errorArea.scrollIntoView({block:'nearest'});
+    err.textContent = formatError(error);
+    err.scrollIntoView({block:'nearest'});
   } finally {
-    for (const button of buttons) button.disabled = false;
+    for (const b of buttons) b.disabled = false;
   }
 }
+
+async function submitLiveBlog(form, publishNow = false) {
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
+  const buttons = [...form.querySelectorAll('button')];
+  for (const b of buttons) b.disabled = true;
+  try {
+    const id = form.dataset.id;
+    const fd = new FormData(form);
+    const pubLocal = String(fd.get('publishedAtLocal') || '').trim();
+    const publishedAt = publishNow ? '' : pubLocal ? pubLocal + ':00+03:30' : '';
+    const post = {
+      kind: String(fd.get('kind') || 'article'),
+      status: publishNow ? 'published' : String(fd.get('status') || 'draft'),
+      slug: String(fd.get('slug') || '').trim(),
+      title: String(fd.get('title') || '').trim(),
+      excerpt: String(fd.get('excerpt') || '').trim(),
+      body: String(fd.get('body') || '').trim(),
+      author: String(fd.get('author') || '').trim(),
+      category: String(fd.get('category') || '').trim(),
+      coverImage: String(fd.get('coverImage') || '').trim(),
+      coverAlt: String(fd.get('coverAlt') || '').trim(),
+      seoTitle: String(fd.get('seoTitle') || '').trim(),
+      seoDescription: String(fd.get('seoDescription') || '').trim(),
+      canonicalUrl: '',
+      ogTitle: '',
+      ogDescription: '',
+      ogImage: '',
+      noIndex: false,
+      featured: fd.has('featured'),
+      publishedAt,
+      ...(id ? { version: Number(form.dataset.version) } : {})
+    };
+    await api(id ? `/api/live/content/${encodeURIComponent(id)}` : '/api/live/content', { post, publishNow }, id ? 'PUT' : 'POST');
+    hideDialog();
+    showToast(publishNow ? 'مطلب در مجله منتشر شد.' : id ? 'تغییرات مطلب در مجله ذخیره شد.' : 'مطلب جدید در مجله ثبت شد.');
+    await Promise.all([refreshSummary(), ctx.route === 'content' ? refreshLive('content') : Promise.resolve()]);
+  } catch (error) {
+    err.textContent = formatError(error);
+    err.scrollIntoView({block:'nearest'});
+  } finally {
+    for (const b of buttons) b.disabled = false;
+  }
+}
+
+async function submitLiveUser(form) {
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
+  const buttons = [...form.querySelectorAll('button')];
+  for (const b of buttons) b.disabled = true;
+  try {
+    const id = form.dataset.id;
+    const fd = new FormData(form);
+    await api(`/api/live/users/${encodeURIComponent(id)}`, {
+      name: String(fd.get('name') || ''),
+      phone: String(fd.get('phone') || ''),
+      city: String(fd.get('city') || ''),
+      bio: String(fd.get('bio') || ''),
+      onboarding_completed: fd.has('onboarding_completed'),
+    }, 'PATCH');
+    hideDialog();
+    showToast('اطلاعات کاربر در سایت ذخیره شد.');
+    if (ctx.route === 'users') await refreshLive('users');
+  } catch (error) {
+    err.textContent = formatError(error);
+  } finally {
+    for (const b of buttons) b.disabled = false;
+  }
+}
+
+async function submitLiveSupport(form) {
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
+  const submit = form.querySelector('[type=submit]');
+  submit.disabled = true;
+  try {
+    const id = form.dataset.id;
+    const status = new FormData(form).get('status');
+    await api(`/api/live/tickets/${encodeURIComponent(id)}`, { status }, 'PATCH');
+    hideDialog();
+    showToast('وضعیت پیام پشتیبانی به‌روزرسانی شد.');
+    await Promise.all([refreshSummary(), ctx.route === 'tickets' ? refreshLive('tickets') : Promise.resolve()]);
+  } catch (error) {
+    err.textContent = formatError(error);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function submitLiveCategory(form) {
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
+  const submit = form.querySelector('[type=submit]');
+  submit.disabled = true;
+  try {
+    const label = String(new FormData(form).get('label') || '').trim();
+    await api('/api/live/categories', { label }, 'POST');
+    hideDialog();
+    showToast('دسته‌بندی جدید اضافه شد.');
+    await Promise.all([refreshState(), refreshSummary(), ctx.route === 'categories' ? refreshLive('categories') : Promise.resolve()]);
+  } catch (error) {
+    err.textContent = formatError(error);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function submitLiveHost(form) {
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
+  const submit = form.querySelector('[type=submit]');
+  submit.disabled = true;
+  try {
+    const id = form.dataset.id;
+    const fd = new FormData(form);
+    const payload = { name: String(fd.get('name') || '').trim(), instagram_handle: String(fd.get('instagram_handle') || '').trim() };
+    await api(id ? `/api/live/hosts/${encodeURIComponent(id)}` : '/api/live/hosts', payload, id ? 'PATCH' : 'POST');
+    hideDialog();
+    showToast(id ? 'برگزارکننده به‌روزرسانی شد.' : 'برگزارکنندهٔ جدید ثبت شد.');
+    await Promise.all([refreshState(), refreshSummary(), ctx.route === 'hosts' ? refreshLive('hosts') : Promise.resolve()]);
+  } catch (error) {
+    err.textContent = formatError(error);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function handleBlogCoverUpload(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const form = input.closest('#live-blog-form');
+  const err = form.querySelector('#live-form-error');
+  err.textContent = '';
+  input.disabled = true;
+  try {
+    const response = await fetch('/fast/ops/api/live/content/media', {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream', Accept: 'application/json' },
+      body: await file.arrayBuffer(),
+    });
+    const result = await response.json().catch(() => ({ error: 'بارگذاری تصویر انجام نشد.' }));
+    if (!response.ok) throw new Error(result.error || 'بارگذاری تصویر انجام نشد.');
+    form.elements.coverImage.value = result.url;
+    if (!form.elements.coverAlt.value.trim()) form.elements.coverAlt.value = form.elements.title.value.trim() || 'تصویر جلد مطلب';
+    form.querySelector('#blog-cover-preview').innerHTML = `<img class="blog-cover-thumb" src="${esc(result.previewUrl)}" alt="">`;
+    form.querySelector('[data-action="clear-blog-cover"]').hidden = false;
+    showToast('تصویر جلد بارگذاری شد.');
+  } catch (error) {
+    err.textContent = formatError(error);
+  } finally {
+    input.disabled = false;
+    input.value = '';
+  }
+}
+
 function csvCell(value) {
   let text = String(value ?? '');
   if (/^[\s\uFEFF]*[=+\-@\t\r]/.test(text)) text = "'" + text;
@@ -387,21 +578,13 @@ function download(name, text, type = 'text/csv;charset=utf-8') {
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 function exportMetrics() {
-  const {metrics,coverage,state} = ctx;
-  if (!metrics || state.settings.source==='imported' && !coverage?.count) {
-    return showToast('هنوز داده‌ای برای خروجی گرفتن وجود ندارد.',true);
-  }
-  const target = state.settings.targetEnabled ? state.settings.target : '';
-  download('hamghadam-dau-'+ctx.today+'.csv',csv(['date_tehran','daily_active_users','previous_period_date','previous_period_value','target','source'],
-    metrics.dates.map((date,i)=>[date,metrics.daily[i],metrics.oldDates[i],metrics.previous[i],target,state.settings.source])));
+  const series = activeChartSeries(ctx);
+  if (!series.dates.length) return showToast('هنوز داده‌ای برای خروجی گرفتن وجود ندارد.',true);
+  download(`hamghadam-${ctx.chartMetric}-${ctx.today}.csv`, csv(
+    ['date_tehran','value','previous_period_date','previous_period_value'],
+    series.dates.map((date,i)=>[date,series.daily[i],series.oldDates[i] ?? '',series.previous[i] ?? '']),
+  ));
   showToast('گزارش برای دریافت آماده شد.');
-}
-function exportRecords() {
-  const rows = recordsFor(ctx,ctx.route);
-  if (!rows.length) return showToast('رکوردی برای خروجی گرفتن وجود ندارد.',true);
-  const keys = [...new Set(rows.flatMap(row=>Object.keys(row)))];
-  download('hamghadam-'+ctx.route+'-'+ctx.today+'.csv', csv(keys,rows.map(row=>keys.map(key=>key==='status'?eventEffectiveStatus(row):row[key]))));
-  showToast('خروجی فهرست آماده شد.');
 }
 async function exportLive(button) {
   const kind = ctx.route;
@@ -425,6 +608,7 @@ async function exportLive(button) {
     button.disabled = false;
   }
 }
+
 const trackingColumns = ['event_id','visitor_id','name','happened_at','channel','event_key','detail','traffic'];
 async function doImport(form) {
   const feedback = form.querySelector('#import-error');
@@ -439,16 +623,10 @@ async function doImport(form) {
     const events = Array.isArray(raw) ? raw : raw?.events;
     if (!Array.isArray(events) || !events.length || events.length>2000) throw new Error('فایل باید بین ۱ تا ۲۰۰۰ رویداد داشته باشد.');
     const output = await api('/api/import',{events});
-    const current = await api('/api/state');
-    Object.assign(ctx,current);
-    let sourceWarning = '';
-    if (form.elements.useImported.checked && ctx.state.settings.source!=='imported') {
-      try { await mutate('settings',{...ctx.state.settings,source:'imported'}); }
-      catch { sourceWarning = ' منبع نما را از تنظیمات تغییر دهید.'; }
-    }
+    await refreshState();
     hideDialog();
     await refreshMetrics();
-    showToast(`${fa(output.inserted)} ثبت شد؛ ${fa(output.duplicates)} تکراری و ${fa(output.ignored)} نادیده گرفته شد.${sourceWarning}`);
+    showToast(`${fa(output.inserted)} ثبت شد؛ ${fa(output.duplicates)} تکراری و ${fa(output.ignored)} نادیده گرفته شد.`);
   } catch (error) {
     feedback.textContent = error instanceof SyntaxError ? 'محتوای فایل JSON معتبر نیست.' : formatError(error);
   } finally {
@@ -466,7 +644,7 @@ async function saveInstagram(form) {
   const submit = form.querySelector('[type=submit]');
   submit.disabled = true;
   try {
-    await mutate('instagram',{bioLinkTaps:Number(bioLinkTaps),from:from || undefined,to:to || undefined});
+    await mutateWorkspace('instagram',{bioLinkTaps:Number(bioLinkTaps),from:from || undefined,to:to || undefined});
     hideDialog();
     showToast('گزارش اینستاگرام ذخیره شد.');
     await refreshDaily();
@@ -476,8 +654,9 @@ async function saveInstagram(form) {
     submit.disabled = false;
   }
 }
+
 function openSearch() {
-  showDialog('جست‌وجو در پنل', `<label class="search-box search-dialog">${icon('search',19)}<span class="sr-only">عبارت جست‌وجو</span><input id="global-query" autocomplete="off" placeholder="نام رویداد، مکان، کاربر یا بخش…"></label><div id="global-results" class="search-results"></div>`,{autofocus:'#global-query'});
+  showDialog('جست‌وجو در پنل', `<label class="search-box search-dialog">${icon('search',19)}<span class="sr-only">عبارت جست‌وجو</span><input id="global-query" autocomplete="off" placeholder="نام رویداد، مطلب مجله، کاربر، شماره یا بخش…"></label><div id="global-results" class="search-results"></div>`,{autofocus:'#global-query'});
   searchResults('');
 }
 function searchResults(raw) {
@@ -488,43 +667,37 @@ function searchResults(raw) {
   const pages = Object.entries(routes).filter(([,item])=>item.title.includes(q)).slice(0,q?5:6);
   const results = pages.map(([k,item])=>row(item.title,'بخش پنل',item.icon,`data-action="navigate" data-route="${k}"`));
   if (q) {
-    for (const [kind,label] of Object.entries(recordLabels)) {
-      for (const item of ctx.state[kind].filter(record=>[record.title,record.address,record.category,record.externalId].some(text=>text?.toLocaleLowerCase('fa').includes(q))).slice(0,4)) {
-        results.push(row(item.title,label+' در فضای کاری',routes[kind].icon,`data-action="edit" data-kind="${kind}" data-id="${esc(item.id)}"`));
-      }
-    }
     for (const [kind,item] of Object.entries(liveSections)) {
-      results.push(row('جست‌وجو در '+item.title,'دادهٔ سایت',item.icon,`data-action="search-live" data-route="${kind}"`));
+      results.push(row('جست‌وجو در '+item.title,'دادهٔ زندهٔ سایت',item.icon,`data-action="search-live" data-route="${kind}"`));
     }
   }
   dialog.querySelector('#global-results').innerHTML = results.slice(0,16).join('') || empty('نتیجه‌ای پیدا نشد','عبارت دیگری را امتحان کنید.','search');
 }
+
 function chartFocus(index) {
-  const metrics = ctx.metrics;
-  if (!metrics || index<0 || index>=metrics.dates.length || Number.isNaN(index) || ctx.chartFocus===index) return;
+  const series = activeChartSeries(ctx);
+  if (!series.dates.length || index<0 || index>=series.dates.length || Number.isNaN(index) || ctx.chartFocus===index) return;
   ctx.chartFocus = index;
   const {target, compare} = chartOptions(ctx);
   const chart = document.querySelector('#chart');
   if (!chart) return;
-  chart.innerHTML = activityChart(metrics,target,compare,index);
-  document.querySelector('#chart-number').textContent = fa(metrics.daily[index]);
-  document.querySelector('#chart-day').textContent = localDate(metrics.dates[index]);
+  chart.innerHTML = activityChart(series,target,compare,index);
+  document.querySelector('#chart-number').textContent = fa(series.daily[index]);
+  document.querySelector('#chart-day').textContent = localDate(series.dates[index]);
 }
 function chartTable() {
-  if (!ctx.metrics || ctx.state.settings.source==='imported' && !ctx.coverage?.count) {
-    return showToast('داده‌ای برای جدول در دسترس نیست.',true);
-  }
-  const info = ctx.metrics;
-  showDialog('جدول کاربران فعال', `<div class="table-wrap"><table class="data-table"><thead><tr><th>روز</th><th>کاربران فعال</th><th>روز معادل قبلی</th><th>فعال در بازهٔ قبل</th></tr></thead><tbody>
-    ${info.dates.map((date,i)=>`<tr><td>${localDate(date)}</td><td>${fa(info.daily[i])}</td><td>${localDate(info.oldDates[i])}</td><td>${fa(info.previous[i])}</td></tr>`).join('')}</tbody></table></div>
+  const series = activeChartSeries(ctx);
+  if (!series.dates.length) return showToast('داده‌ای برای جدول در دسترس نیست.',true);
+  showDialog('جدول ' + series.title, `<div class="table-wrap"><table class="data-table"><thead><tr><th>روز</th><th>مقدار</th><th>بازهٔ قبلی</th></tr></thead><tbody>
+    ${series.dates.map((date,i)=>`<tr><td>${localDate(date)}</td><td>${fa(series.daily[i])}</td><td>${ctx.chartMetric === 'views' ? '—' : fa(series.previous[i] ?? 0)}</td></tr>`).join('')}</tbody></table></div>
     <div class="form-actions">${action('دریافت CSV','data-action="export-metrics"','download')}</div>`);
 }
 function definitions() {
   showDialog('تعریف شاخص‌ها', `<dl class="metric-definitions">
-    <dt>کاربران فعال امروز</dt><dd>افراد یکتا با دست‌کم یک کنش منتخب در روز تقویمی تهران.</dd>
-    <dt>کاربران با قصد شرکت</dt><dd>افراد یکتا در هفت روز گذشته که رویدادی را ذخیره کرده‌اند، مسیریابی را باز کرده‌اند یا رزرو را آغاز یا تأیید کرده‌اند.</dd>
-    <dt>ثبت‌نام‌های جدید</dt><dd>افراد یکتا با کنش ایجاد حساب در بازهٔ انتخابی.</dd>
-    <dt>بازگشت روز یک و هفت</dt><dd>اعضای هر گروه ثبت‌نامی که دقیقاً در روز یکم یا هفتم بعد از ثبت‌نام فعال شده‌اند.</dd>
+    <dt>ثبت‌نام‌های جدید (واقعی)</dt><dd>تعداد حساب‌های واقعی ایجادشده در پایگاه دادهٔ هم‌قدم در بازهٔ انتخابی.</dd>
+    <dt>کاربران فعال امروز</dt><dd>افراد یکتا با دست‌کم یک بازدید یا کنش منتخب در روز تقویمی تهران.</dd>
+    <dt>بازدید و درخواست صفحه</dt><dd>مجموع بازدیدهای ثبت‌شده از مرورگر و درخواست‌های صفحات سایت در گزارش سرور.</dd>
+    <dt>اسکن و ورود تأییدشده</dt><dd>تعداد بلیت‌های رویداد و بلیت‌های ورود که اسکن و تأیید شده‌اند.</dd>
     <dt>مسیر کشف</dt><dd>افرادی که در بازهٔ انتخابی، بازدید لندینگ، کشف، جزئیات و اقدام برای شرکت را به‌ترتیب انجام داده‌اند.</dd>
   </dl>`);
 }
@@ -536,18 +709,79 @@ function searchSection(kind, filters) {
     location.hash = kind;
     return;
   }
-  ctx.workspace = false;
   render(true);
   return refreshLive(kind);
 }
 
 async function actionFrom(name, button) {
-  const {kind,id,view,offset,days,page,route:destination} = button.dataset;
+  const {kind,id,view,offset,days,page,route:destination,revision,version,published,title,metric} = button.dataset;
   switch (name) {
     case 'reload': return load(true);
     case 'close': return hideDialog();
-    case 'create': return edit(kind,null);
-    case 'edit': return edit(kind,id);
+    case 'live-create': return openLiveCreate(kind);
+    case 'live-edit': return openLiveEdit(kind, id);
+    case 'live-toggle-event': {
+      const next = published === 'true';
+      button.disabled = true;
+      try {
+        await api(`/api/live/events/${encodeURIComponent(id)}`, { published: next, revision: Number(revision) }, 'PATCH');
+        showToast(next ? 'رویداد در سایت منتشر شد.' : 'رویداد به حالت پیش‌نویس تغییر یافت.');
+        await Promise.all([refreshSummary(), refreshLive('events')]);
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+    case 'live-delete': {
+      const label = title || id;
+      if (!window.confirm(`آیا از حذف «${label}» مطمئن هستید؟ این تغییر مستقیماً روی سایت اعمال می‌شود.`)) return;
+      button.disabled = true;
+      try {
+        const body = kind === 'events' ? { revision: Number(revision) }
+          : kind === 'content' ? { version: Number(version), title: label }
+          : undefined;
+        await api(`/api/live/${kind}/${encodeURIComponent(id)}`, body, 'DELETE');
+        hideDialog();
+        showToast(`«${label}» حذف شد.`);
+        await Promise.all([refreshState(), refreshSummary(), ctx.route === kind ? refreshLive(kind) : Promise.resolve()]);
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+    case 'live-blog-publish-now': {
+      const form = dialog.querySelector('#live-blog-form');
+      if (!form || !form.reportValidity()) return;
+      return submitLiveBlog(form, true);
+    }
+    case 'clear-blog-cover': {
+      const form = dialog.querySelector('#live-blog-form');
+      if (!form) return;
+      form.elements.coverImage.value = '';
+      form.elements.coverAlt.value = '';
+      form.querySelector('#blog-cover-preview').innerHTML = '';
+      button.hidden = true;
+      return;
+    }
+    case 'live-revoke-sessions': {
+      if (!window.confirm('همهٔ نشست‌های فعال این کاربر بسته شود؟ کاربر باید دوباره وارد شود.')) return;
+      button.disabled = true;
+      try {
+        const res = await api(`/api/live/users/${encodeURIComponent(id)}`, { revokeSessions: true }, 'PATCH');
+        showToast(`${fa(res.revokedSessions ?? 0)} نشست فعال بسته شد.`);
+        await openLiveEdit('users', id);
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+    case 'clear-instagram': {
+      if (!window.confirm('گزارش دستی کلیک لینک بیوی اینستاگرام پاک شود؟')) return;
+      await mutateWorkspace('instagram', { clear: true });
+      hideDialog();
+      showToast('گزارش اینستاگرام پاک شد.');
+      return refreshDaily();
+    }
     case 'account': return showDialog('حساب مدیر',`<p><bdi>${esc(ctx.actor.name)}</bdi></p><div class="form-actions">${action('خروج از حساب','data-action="sign-out"')}</div>`);
     case 'sign-out': {
       const response = await fetch('/api/fast/session', {method:'DELETE'});
@@ -563,7 +797,7 @@ async function actionFrom(name, button) {
       ctx.theme = ctx.theme==='dark' ? 'light' : 'dark';
       remember('theme',ctx.theme); document.documentElement.dataset.theme=ctx.theme; render();
       return document.querySelector('[data-action="theme"]')?.focus({preventScroll:true});
-    case 'sections': return showDialog('بخش‌های پنل',sectionLinks(ctx.route));
+    case 'sections': return showDialog('بخش‌های پنل',sectionLinks(ctx.route, ctx.capabilities));
     case 'refresh-summary': return refreshSummary();
     case 'refresh-live': return refreshLive();
     case 'refresh-daily': return refreshDaily();
@@ -571,18 +805,11 @@ async function actionFrom(name, button) {
     case 'edit-instagram': return showDialog('گزارش اینستاگرام',instagramForm(ctx.state.instagramReport,ctx.today),{
       autofocus:'input[name="bioLinkTaps"]'
     });
-    case 'list-source':
-      ctx.workspace = view === 'workspace';
-      clearTimeout(liveSearchTimer);
-      render();
-      document.querySelector('[data-action="list-source"][aria-pressed="true"]')?.focus({preventScroll:true});
-      if (!ctx.workspace) return refreshLive();
-      return;
     case 'live-page': {
       const active = ctx.route;
       liveList(active).page = Number(page);
       await refreshLive(active);
-      if (ctx.route === active && !ctx.workspace) document.querySelector('#live-result-heading')?.focus({preventScroll:true});
+      if (ctx.route === active) document.querySelector('#live-result-heading')?.focus({preventScroll:true});
       return;
     }
     case 'live-view': {
@@ -603,41 +830,26 @@ async function actionFrom(name, button) {
     }
     case 'search-live': return searchSection(destination,{query:dialog.querySelector('#global-query').value});
     case 'event-drafts': return searchSection('events',{status:'draft',query:'',category:'',calendar:''});
+    case 'blog-drafts': return searchSection('content',{status:'draft',query:''});
     case 'range':
       ctx.range=Number(days); remember('range',ctx.range);
       await refreshMetrics();
       return document.querySelector('[data-action="range"][aria-pressed="true"]')?.focus({preventScroll:true});
+    case 'chart-metric':
+      ctx.chartMetric = metric; remember('chartMetric', metric); ctx.chartFocus = null;
+      render();
+      return document.querySelector('[data-action="chart-metric"][aria-pressed="true"]')?.focus({preventScroll:true});
     case 'compare':
       ctx.compare=!ctx.compare; remember('compare',ctx.compare); render();
       return document.querySelector('[data-action="compare"]')?.focus({preventScroll:true});
-    case 'queue': return showDialog('نیازمند پیگیری',pendingList(signalRecords(ctx.state,ctx.today),100),{hint:'برای اقدام، رکورد مورد نظر را باز کنید.'});
     case 'search': return openSearch();
     case 'navigate': hideDialog(); location.hash=destination; return;
-    case 'event-view':
-      ctx.eventView=view; render();
-      return document.querySelector('[data-action="event-view"][aria-pressed="true"]')?.focus({preventScroll:true});
-    case 'calendar': ctx.calendarStart=Number(offset)===0?weekStart(ctx.today):shiftDay(ctx.calendarStart,Number(offset)); return renderResults();
-    case 'page': ctx.pages[ctx.route]=Number(page); return renderResults();
-    case 'editor-publish':
-    case 'editor-resolve':
-    case 'editor-cancel': {
-      const form = dialog.querySelector('#record-form');
-      if (!form || !form.reportValidity()) return;
-      if (name==='editor-publish') return saveRecord(form,{status:'published'});
-      if (name==='editor-resolve') return saveRecord(form,{status:'resolved'});
-      return saveRecord(form,{status:'cancelled',featured:false});
-    }
     case 'chart-table': return chartTable();
     case 'refresh-metrics': return refreshMetrics();
     case 'export-metrics': return exportMetrics();
-    case 'export-records': return exportRecords();
     case 'export-live': return exportLive(button);
     case 'export-audit':
       return download('hamghadam-audit-'+ctx.today+'.csv',csv(['time','actor','action','kind','title'],ctx.state.audit.map(row=>[row.time,row.actor,row.action,row.kind,row.title])));
-    case 'export-catalog': {
-      const data = await api('/api/catalog');
-      return download('hamghadam-catalog-'+ctx.today+'.json',JSON.stringify(data,null,2),'application/json');
-    }
     case 'import': return showDialog('وارد کردن دادهٔ تحلیلی',importForm());
     case 'import-template':
       return download('hamghadam-tracking-template.csv',csv(trackingColumns,[[`sample-${Date.now()}`,'sample-visitor','event_view',new Date().toISOString(),'direct','listing-1','','test']]));
@@ -645,6 +857,7 @@ async function actionFrom(name, button) {
     default: return;
   }
 }
+
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (button && !button.disabled) actionFrom(button.dataset.action,button).catch(error=>showToast(formatError(error),true));
@@ -680,18 +893,16 @@ document.addEventListener('input',event=>{
     clearTimeout(liveSearchTimer);
     liveSearchTimer = setTimeout(()=>void refreshLive(kind),240);
   }
-  if (target.dataset.filterInput==='search') {
-    (ctx.filters[ctx.route] ??= {}).search=target.value;
-    ctx.pages[ctx.route]=1; renderResults();
+  if (target.form?.id === 'live-blog-form' && target.name === 'title' && !target.form.dataset.id) {
+    const slugField = target.form.elements.slug;
+    if (slugField && !slugField.dataset.touched) {
+      slugField.value = target.value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+    }
   }
-  if (target.form?.id==='record-form' && target.tagName!=='SELECT') updatePreview(target.form);
+  if (target.form?.id === 'live-blog-form' && target.name === 'slug') {
+    target.dataset.touched = '1';
+  }
 });
-document.addEventListener('toggle',event=>{
-  if (event.target.matches?.('.editor-details') && event.target.open) {
-    const form=event.target.closest('#record-form');
-    if (form) updatePreview(form);
-  }
-},true);
 document.addEventListener('change',event=>{
   const target = event.target;
   if (target.id === 'daily-date-input') {
@@ -699,29 +910,26 @@ document.addEventListener('change',event=>{
     else selectDailyDay(target.value);
     return;
   }
+  if (target.id === 'blog-cover-file') {
+    void handleBlogCoverUpload(target);
+    return;
+  }
   if (target.dataset.liveFilter) {
     Object.assign(liveList(ctx.route),{[target.dataset.liveFilter]:target.value,page:1});
     void refreshLive();
   }
-  if (target.dataset.filterInput && target.tagName==='SELECT') {
-    (ctx.filters[ctx.route] ??= {})[target.dataset.filterInput]=target.value;
-    ctx.pages[ctx.route]=1; renderResults();
-  }
-  const form = target.form;
-  if (form?.id!=='record-form') return;
-  if (target.name==='status') syncSchedule(form);
-  if (target.name==='venueId') {
-    const venue = ctx.state.venues.find(row=>row.id===target.value);
-    const address = form.elements.address;
-    if (address && venue?.address && !address.value) address.value=venue.address;
-  }
-  updatePreview(form);
 });
 document.addEventListener('submit',async event=>{
   const form = event.target;
-  if (!['record-form','settings-form','import-form','instagram-form'].includes(form.id)) return;
+  const handled = ['live-event-form','live-blog-form','live-user-form','live-support-form','live-category-form','live-host-form','settings-form','import-form','instagram-form'];
+  if (!handled.includes(form.id)) return;
   event.preventDefault();
-  if (form.id==='record-form') return saveRecord(form);
+  if (form.id==='live-event-form') return submitLiveEvent(form);
+  if (form.id==='live-blog-form') return submitLiveBlog(form, false);
+  if (form.id==='live-user-form') return submitLiveUser(form);
+  if (form.id==='live-support-form') return submitLiveSupport(form);
+  if (form.id==='live-category-form') return submitLiveCategory(form);
+  if (form.id==='live-host-form') return submitLiveHost(form);
   if (form.id==='import-form') return doImport(form);
   if (form.id==='instagram-form') return saveInstagram(form);
   const error = form.querySelector('#settings-error');
@@ -730,7 +938,7 @@ document.addEventListener('submit',async event=>{
   const fields = new FormData(form);
   submit.disabled=true;
   try {
-    await mutate('settings',{target:Number(fields.get('target')),source:fields.get('source'),
+    await mutateWorkspace('settings',{target:Number(fields.get('target')),source:'imported',
       targetEnabled:fields.has('targetEnabled'),tracked:fields.getAll('tracked')});
     await refreshMetrics();
     showToast('تنظیمات ذخیره شد.');

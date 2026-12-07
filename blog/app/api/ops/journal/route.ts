@@ -1,21 +1,24 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import { boundary, json } from "@/lib/http";
-import { journalForOperations } from "@/lib/ops-journal";
+import { boundary, json, readJson } from "@/lib/http";
+import { assertReferencedImages } from "@/lib/media";
+import { journalForOperations, requireOpsJournalBridge } from "@/lib/ops-journal";
+import { savePost } from "@/lib/store";
+import { postInput } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-function digest(value: string) {
-  return createHash("sha256").update(value).digest();
-}
-
 export async function GET(request: Request) {
   return boundary(() => {
-    const token = process.env.OPS_JOURNAL_BRIDGE_TOKEN;
-    const supplied = request.headers.get("authorization") ?? "";
-    if (!token || token.length < 32 || supplied.length > 1024 ||
-      !timingSafeEqual(digest(supplied), digest(`Bearer ${token}`))) {
-      return json({ error: "دسترسی به فهرست مجله وجود ندارد." }, 401);
-    }
+    requireOpsJournalBridge(request);
     return json(journalForOperations(new URL(request.url).searchParams));
+  });
+}
+
+export async function POST(request: Request) {
+  return boundary(async () => {
+    requireOpsJournalBridge(request);
+    const data = await readJson(request);
+    const post = postInput(data.post);
+    await assertReferencedImages(post.body, [post.coverImage, post.ogImage]);
+    return json({ post: savePost(data.post, undefined, data.publishNow ?? false), serverTime: new Date().toISOString() }, 201);
   });
 }

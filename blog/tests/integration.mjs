@@ -125,6 +125,25 @@ try {
   assert.equal(journal.rows[0].body,undefined);
   assert.equal(journal.privateCounts,undefined);
   assert.deepEqual((await ok(journalPath + '&page=2',journalAccess)).rows,[]);
+  // Full live CRUD over the trusted operations journal bridge.
+  const bridgeCreated = await ok('/api/ops/journal', {
+    ...journalAccess, method: 'POST',
+    body: { post: { ...base, slug: 'ops-bridge-draft', title: 'پیش‌نویس ساخته‌شده از پنل عملیات', status: 'draft' } },
+  });
+  assert.equal(bridgeCreated.post.status, 'draft');
+  const allFromBridge = await ok('/api/ops/journal?includeAll=1&privateCounts=1', journalAccess);
+  assert.ok(allFromBridge.rows.some(row => row.id === bridgeCreated.post.id && row.status === 'draft'));
+  const fetchedBridge = await ok('/api/ops/journal/' + bridgeCreated.post.id, journalAccess);
+  assert.equal(fetchedBridge.post.slug, 'ops-bridge-draft');
+  const bridgeUpdated = await ok('/api/ops/journal/' + bridgeCreated.post.id, {
+    ...journalAccess, method: 'PUT',
+    body: { post: { ...fetchedBridge.post, title: 'مطلب منتشرشده از پنل عملیات', status: 'published' }, publishNow: true },
+  });
+  assert.equal(bridgeUpdated.post.status, 'published');
+  await ok('/api/ops/journal/' + bridgeCreated.post.id, {
+    ...journalAccess, method: 'DELETE', body: { version: bridgeUpdated.post.version },
+  });
+  assert.equal((await call('/api/ops/journal/' + bridgeCreated.post.id, journalAccess)).status, 404);
   const publicResponse = await call('/blog/'+post.slug,{auth:false});
   assert.equal(publicResponse.status,200);
   const html = await publicResponse.text();
