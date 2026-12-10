@@ -28,3 +28,11 @@ export function externalBookingAvailability(event: ScheduledEvent & { registrati
   if (!eventAvailable(event, now) || (event.registration_ends_at !== null && event.registration_ends_at <= now)) return "closed";
   return eventSoldOut(event) ? "sold_out" : "open";
 }
+
+/** Footer copy for an outside booking page: a payment, platform or contact link. */
+export function externalBookingLabel(url: string | null, price: number) {
+  const host = url ? new URL(url).hostname : "";
+  if (/(^|\.)instagram\.com$/i.test(host)) return { note: "ثبت‌نام با پیام در", action: "ثبت‌نام در اینستاگرام" };
+  if (/(^|\.)(t\.me|telegram\.me)$/i.test(host)) return { note: "ثبت‌نام با پیام در", action: "ثبت‌نام در تلگرام" };
+  return price > 0 ? { note: "پرداخت در", action: "خرید بلیت در سایت دیگر" } : { note: "رزرو و جزئیات در", action: "ادامه در سایت دیگر" };
+}

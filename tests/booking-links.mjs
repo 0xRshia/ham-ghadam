@@ -69,7 +69,8 @@ function database() {
     CREATE TRIGGER events_edit_revision AFTER UPDATE OF external_booking_url,price ON events
       WHEN NEW.revision=OLD.revision BEGIN UPDATE events SET revision=OLD.revision+1 WHERE id=NEW.id; END;
     CREATE TABLE event_ticket_tiers (id TEXT PRIMARY KEY, event_id TEXT);
-    CREATE TABLE reservations (id TEXT PRIMARY KEY, event_id TEXT);`);
+    CREATE TABLE reservations (id TEXT PRIMARY KEY, event_id TEXT);
+    CREATE TABLE event_catalog_links (external_id TEXT PRIMARY KEY, event_id TEXT);`);
   const insert = db.prepare(`INSERT INTO events (id,title,venue,address,city,lat,lng,starts_at,ends_at,price,original_price,external_booking_url,published,sample)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const add = (id, values = {}) => {
@@ -88,6 +89,8 @@ function database() {
   add("draft", { published: 0 });
   add("sample", { sample: 1 });
   add("ended", { starts_at: NOW - 9 * DAY, ends_at: NOW - DAY });
+  add("imported");
+  db.prepare("INSERT INTO event_catalog_links VALUES ('davvvat:1','imported')").run();
   return db;
 }
 const row = (db, id) => ({ ...db.prepare("SELECT price,external_booking_url,revision FROM events WHERE id=?").get(id) });
@@ -103,7 +106,7 @@ const row = (db, id) => ({ ...db.prepare("SELECT price,external_booking_url,revi
   let { changes, state } = syncBookingLinks(db, [source()], {}, { now: NOW });
   assert.deepEqual(changes.map(c => [c.action, c.id]), [["linked", "free"]]);
   assert.deepEqual(row(db, "free"), { price: 300_000, external_booking_url: "https://www.tiwall.com/p/leila", revision: 2 });
-  for (const id of ["admin-link", "admin-price", "admin-discount", "tiers", "reserved", "draft", "sample", "ended"]) {
+  for (const id of ["admin-link", "admin-price", "admin-discount", "tiers", "reserved", "draft", "sample", "ended", "imported"]) {
     assert.equal(row(db, id).revision, 1, `${id} must stay untouched`);
   }
   assert.equal(state.free.url, "https://www.tiwall.com/p/leila");

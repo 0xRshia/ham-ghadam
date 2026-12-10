@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { nodeSourceModules } from "./node-source-module.mjs";
-import { sameEvent, selectCatalogue } from "../scripts/import-event-catalog.mjs";
+import { eventDestination, sameEvent, selectCatalogue } from "../scripts/import-event-catalog.mjs";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hamghadam-catalog-import-"));
 process.env.DATABASE_PATH = path.join(directory, "events.sqlite");
@@ -49,10 +49,26 @@ function source(id, overrides = {}) {
   ], [{ title: "خاطرات یک گالری (نمایشگاه)", city: "تهران", lat: 35.7001, lng: 51.4201, venue: "", address: "", range: [NOW, NOW + 30 * 86_400_000] }], NOW);
   assert.deepEqual(records.map(record => record.external_id), ["jabama:00011111", "davvvat:instagram"]);
   assert.deepEqual(skipped, { ended: 1, online: 1, incomplete: 2, duplicate: 2, onSite: 1 });
-  // A social booking link falls back to the source event page.
-  assert.equal(records[1].page_url, "https://davvvat.ir/event/instagram/slug");
+  assert.equal(records[1].page_url, "https://www.instagram.com/clay");
   assert.equal(records[0].price, 520000);
   console.log("PASS catalogue selection merges platforms, prefers sellers and skips events the site has");
+}
+
+// Where the button goes: payment link, the platform's order page, the contact link, or nowhere for free events.
+{
+  const paid = { is_free: false, amount: 300000, currency: "IRT" };
+  const ask = { is_free: false, amount: null, text: "جهت ثبت‌نام پیام دهید" };
+  const jabama = { source: "jabama", source_url: "https://jabama.events/events/123" };
+  assert.equal(eventDestination(source("x", { price: paid })), "https://www.tiwall.com/p/ivanilyich");
+  assert.equal(eventDestination(source("x", { ...jabama, price: paid, booking_url: null })), "https://jabama.events/events/123");
+  assert.equal(eventDestination(source("x", { ...jabama, price: paid, booking_url: "https://jabama.events/events/123" })), "https://jabama.events/events/123");
+  assert.equal(eventDestination(source("x", { price: ask, booking_url: "https://www.instagram.com/clay" })), "https://www.instagram.com/clay");
+  assert.equal(eventDestination(source("x", { price: ask, booking_url: "https://t.me/clayclub" })), "https://t.me/clayclub");
+  assert.equal(eventDestination(source("x", { price: { is_free: true }, booking_url: "https://evand.com/events/free" })), null);
+  assert.equal(eventDestination(source("x", { ...jabama, price: { is_free: true } })), null);
+  assert.equal(eventDestination(source("x", { price: paid, booking_url: null })), null, "Davvvat does not sell tickets itself");
+  assert.equal(eventDestination(source("x", { price: paid, booking_url: "https://maps.app.goo.gl/x" })), null);
+  console.log("PASS button destinations follow payment, platform, contact and free rules");
 }
 
 const db = new DatabaseSync(process.env.DATABASE_PATH);
@@ -106,7 +122,7 @@ try {
   assert.equal(concert.starts_at, null, "Multi-day events keep the flexible schedule");
   assert.equal(concert.schedule.date_text, "۲۹ آذر تا ۶ دی");
   assert.equal(concert.schedule.time_text, "۲۱:۰۰");
-  assert.equal(concert.external_booking_url, "https://www.tiwall.com/p/ivanilyich");
+  assert.equal(concert.external_booking_url, null, "Free events have no button");
 
   // Unchanged records cost nothing; a changed source updates in place.
   ({ results } = await (await call({ records: selected })).json());
