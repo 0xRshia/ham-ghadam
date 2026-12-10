@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -46,6 +47,9 @@ class Deployment:
         if not IDENTIFIER.fullmatch(self.image_prefix):
             raise ValueError("Expected a safe image prefix")
         self.root = Path(config["state_dir"])
+        self.min_free_gb = config.get("min_free_gb", 3)
+        if type(self.min_free_gb) not in (int, float) or not 0 < self.min_free_gb <= 100:
+            raise ValueError("min_free_gb must be a positive number of GiB")
         self.env = {**os.environ, "APP_ENV_FILE": config["env_file"]}
         self.port = config.get("app_port")
         self.bind_ip = config.get("bind_ip", "127.0.0.1")
@@ -228,6 +232,11 @@ class Deployment:
             fcntl.flock(lock, fcntl.LOCK_EX)
             if self.fetch_branch() != commit:
                 raise RuntimeError(f"Requested commit is no longer the head of {self.branch}; deploy the latest run")
+            # A full disk fails mid-build; refuse while the running app is still untouched.
+            free = shutil.disk_usage(self.root).free / 1024 ** 3
+            if free < self.min_free_gb:
+                raise RuntimeError(f"Only {free:.1f} GiB free (need {self.min_free_gb}); run "
+                                   "/usr/local/sbin/hamghadam-disk-guard, then retry the deployment")
             transactions = self.root / "transactions"
             transactions.mkdir(exist_ok=True)
             transaction = transactions / f"{commit[:12]}-{time.time_ns()}"

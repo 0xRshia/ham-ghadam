@@ -1,0 +1,28 @@
+.hg-picker{background:#fff8f4;border:1px solid #ffd8c2;border-radius:14px;padding:14px 15px 15px;margin-bottom:18px}
+.hg-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.hg-picker-head h2{font-size:15px;font-weight:600;color:#242323}
+.hg-picker-meta{display:flex;align-items:center;gap:6px}
+.hg-badge{font-size:12px;font-weight:550;color:#9a451d;background:#ffe9dc;padding:2px 8px;border-radius:999px}
+.hg-refresh{background:transparent;border:1px solid #e7d4c8;border-radius:8px;padding:3px 8px;font-size:12px;color:#605b55}
+.hg-refresh:hover{border-color:#ff8142;color:#242323}
+.hg-picker input[type=search],.hg-picker select{width:100%;padding:8px 11px;border:1px solid #e3d5cc;border-radius:10px;background:#fff;font-size:14px;color:#242323;min-height:40px}
+.hg-picker select{margin-top:8px}
+.hg-picker-actions{display:flex;gap:8px;margin-top:10px}
+.hg-picker-actions button{flex:1;min-height:38px;border-radius:10px;font-size:13px;font-weight:550;padding:7px 12px}
+.hg-load-btn{background:#ff8142;color:#fff;border:0}
+.hg-load-btn:hover:not(:disabled){background:#eb6e30}
+.hg-open-btn{background:#fff;color:#242323;border:1px solid #dcdad6;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:520;padding:7px 12px}
+.hg-open-btn:hover{border-color:#ff8142}
+#hgEventStatus{margin-top:8px;font-size:12.5px;color:#605b55;min-height:18px}
+#hgEventStatus[data-tone=ok]{color:#15803d}
+#hgEventStatus[data-tone=err]{color:#b91c1c}
+.night .hg-picker{background:#192233;border-color:#374151}
+.night .hg-picker-head h2{color:#f9fafb}
+.night .hg-badge{background:#3a271d;color:#ffad84}
+.night .hg-refresh{border-color:#4b5563;color:#d1d5db}
+.night .hg-picker input[type=search],.night .hg-picker select{background:#111827;border-color:#4b5563;color:#f9fafb}
+.night .hg-open-btn{background:#1f2937;border-color:#4b5563;color:#f9fafb}
+.night #hgEventStatus{color:#d1d5db}
+.night #hgEventStatus[data-tone=ok]{color:#4ade80}
+.night #hgEventStatus[data-tone=err]{color:#f87171}
+

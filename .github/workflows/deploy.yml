@@ -34,7 +34,7 @@ jobs:
           npm run typecheck
           npm run lint
           npm run test:docs
-          python3 -m unittest discover -s tests -p 'production_deploy_test.py' -v
+          python3 -m unittest -v tests/production_deploy_test.py tests/disk_guard_test.py tests/support_sms_test.py tests/studio_install_test.py
       - name: Domain and frontend regressions
         run: |
           npm run test:discovery

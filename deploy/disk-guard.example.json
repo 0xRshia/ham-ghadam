@@ -1,0 +1,45 @@
+{
+  "keep": 3,
+  "warn_free_gb": 8,
+  "build_cache_hours": 72,
+  "locks": [
+    "/var/lib/hamghadam-deploy/deployment.lock",
+    "/var/lib/hamghadam-stage-deploy/deployment.lock",
+    "/var/lib/hmghadam-blog-release/release.lock",
+    "/var/lib/hmghadam-blog-stage-release/release.lock"
+  ],
+  "repositories": [
+    "hamghadam-release",
+    "hamghadam-rollback-app",
+    "hamghadam-rollback-event-sync",
+    "hamghadam-stage-release",
+    "hamghadam-stage-rollback-app",
+    "hamghadam-stage-rollback-event-sync",
+    "hmghadam-blog",
+    "hmghadam-blog-stage",
+    "hmghadam-data-panel"
+  ],
+  "deployments": [
+    {
+      "state_dir": "/var/lib/hamghadam-deploy",
+      "release_repository": "hamghadam-release",
+      "rollback_repositories": ["hamghadam-rollback-app", "hamghadam-rollback-event-sync"]
+    },
+    {
+      "state_dir": "/var/lib/hamghadam-stage-deploy",
+      "release_repository": "hamghadam-stage-release",
+      "rollback_repositories": ["hamghadam-stage-rollback-app", "hamghadam-stage-rollback-event-sync"]
+    }
+  ],
+  "symlinked_releases": [
+    {"current": "/var/www/hamghadam-studio", "releases": "/var/www/hamghadam-studio-releases", "keep": 2},
+    {"current": "/var/www/hmghadam-landing/hmghadam.app/current", "releases": "/var/www/hmghadam-landing/hmghadam.app/releases"},
+    {"current": "/var/www/hmghadam-landing/blog-stage.hmghadam.app/current", "releases": "/var/www/hmghadam-landing/blog-stage.hmghadam.app/releases"}
+  ],
+  "git_dirs": [
+    "/var/lib/hamghadam-deploy/repository.git",
+    "/var/lib/hamghadam-stage-deploy/repository.git",
+    "/var/lib/hmghadam-blog-release/source.git",
+    "/var/lib/hmghadam-blog-stage-release/source.git"
+  ]
+}

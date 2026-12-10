@@ -202,6 +202,8 @@ class DeploymentTests(unittest.TestCase):
         mock.patch.object(controller.time, "monotonic", side_effect=lambda: next(clock)).start()
         mock.patch.object(controller.time, "sleep").start()
         mock.patch.object(controller, "log").start()
+        self.disk = mock.patch.object(controller.shutil, "disk_usage",
+                                      return_value=controller.shutil._ntuple_diskusage(100 * 1024 ** 3, 50 * 1024 ** 3, 50 * 1024 ** 3)).start()
 
     def stop_calls(self):
         return [args for args, _, _ in self.host.calls if args[:2] == ["docker", "compose"] and "stop" in args]
@@ -332,6 +334,15 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.host.events, ["pin-app", "pin-event-sync", "build"])
         self.assertFalse(self.stop_calls())
         self.assertEqual(self.host.containers["app"]["Image"], "old-app")
+
+    def test_low_disk_space_refuses_before_pinning_building_or_stopping(self):
+        self.disk.return_value = controller.shutil._ntuple_diskusage(100 * 1024 ** 3, 99 * 1024 ** 3, 2 * 1024 ** 3)
+        with self.assertRaisesRegex(RuntimeError, "disk-guard"):
+            self.deployment.deploy(COMMIT)
+        self.assertEqual(self.host.events, [])
+        self.assertFalse(self.host.state.exists())
+        with self.assertRaises(ValueError):
+            controller.Deployment({**self.host.config, "min_free_gb": 0})
 
     def test_build_failure_does_not_stop_or_replace_running_app(self):
         self.host.failure = "build"
