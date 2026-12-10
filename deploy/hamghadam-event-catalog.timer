@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh event payment links from the data panel every hour
+Description=Refresh data panel events and ticket pages every hour
 
 [Timer]
 OnBootSec=15min

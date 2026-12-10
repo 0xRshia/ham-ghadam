@@ -8636,6 +8636,56 @@
         ]
       }
     },
+    "/api/jobs/event-catalog": {
+      "post": {
+        "tags": [
+          "مدیریت سریع"
+        ],
+        "summary": "ورود رویدادهای پنل داده",
+        "operationId": "postEventCatalogImport",
+        "description": "اسکریپت scripts/import-event-catalog.mjs رویدادهای آیندهٔ دوات و جاباما را در دسته‌های حداکثر ده‌تایی می‌فرستد. هر رویداد با پوستر، دسته، زمان‌بندی و پیوند صفحهٔ منبع ذخیره می‌شود و رویداد ویرایش‌شده توسط مدیر دست‌نخورده می‌ماند. فراخوانی retain رویدادهای حذف‌شده از فهرست را از انتشار خارج می‌کند؛ حذف هم‌زمان بیش از نیمی از رویدادهای فعال با 409 رد می‌شود.",
+        "security": [
+          {
+            "CatalogImportJob": []
+          }
+        ],
+        "x-source": "app/api/jobs/event-catalog/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          }
+        }
+      }
+    },
     "/api/jobs/event-sync": {
       "post": {
         "tags": [
@@ -9676,6 +9726,11 @@
         "in": "cookie",
         "name": "hg_fast_session",
         "description": "نشست مستقل هشت‌ساعته، HttpOnly و SameSite=Strict؛ ورود در /fast/login. تغییر اعتبارنامه نشست را باطل می‌کند."
+      },
+      "CatalogImportJob": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "راز CATALOG_IMPORT_SECRET با حداقل ۳۲ نویسه؛ فقط برای اسکریپت واردکنندهٔ داخل کانتینر برنامه."
       },
       "EventSyncJob": {
         "type": "http",
@@ -13855,6 +13910,72 @@
           "category"
         ],
         "description": "ویرایش دسته، قیمت و تخفیف، تیزر و گالری رویداد متصل به شیت؛ جلد و اطلاعات اصلی قابل تغییر نیستند. برای فایل‌های گالری از multipart/data استفاده کنید. قیمت و تخفیف در همگام‌سازی بعدی حفظ می‌شوند."
+      },
+      "CatalogImportRequest": {
+        "type": "object",
+        "description": "دقیقاً یکی از records یا retain.",
+        "properties": {
+          "records": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "رویدادهای منتخب پنل داده با external_id، source، page_url، image_url، عنوان، شهر، تاریخ‌ها و مکان."
+          },
+          "retain": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "شناسهٔ همهٔ رویدادهای فعلی فهرست؛ رویدادهای واردشدهٔ دیگر از انتشار خارج می‌شوند."
+          }
+        }
+      },
+      "CatalogImportResult": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "external_id",
+                "status"
+              ],
+              "properties": {
+                "external_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "updated",
+                    "unchanged",
+                    "kept",
+                    "failed"
+                  ]
+                },
+                "event_id": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unpublished": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "integer"
+          }
+        }
       },
       "EventSyncTick": {
         "type": "object",

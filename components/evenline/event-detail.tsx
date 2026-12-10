@@ -58,7 +58,8 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   const teaser = normalizeEventTeaser(event.teaser ?? event.teaser_url);
   const price = listedPrice(event);
   const purchasable = eventPurchasable(event);
-  const externalBooking = event.price > 0 ? normalizeExternalBookingUrl(event.external_booking_url) : null;
+  // Imported and partner events continue on the page their source sells or registers them on.
+  const externalBooking = normalizeExternalBookingUrl(event.external_booking_url) ?? null;
   const availability = now === null ? "checking" : registrationState(event, now);
   const externalNow = now ?? event.serverNow;
   const externalAvailability = externalNow === undefined ? "checking" : externalBookingAvailability(event, externalNow);
@@ -102,8 +103,8 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
     {purchasable && <EventPurchase event={event} open={availability === "open"} closedLabel={availability === "sold_out" ? copy.soldOut : availability === "checking" ? copy.getTicket : copy.closed} />}
     {externalBooking && <footer className="el-action-footer el-external-booking">
       {externalAvailability === "open" ? <>
-        <p>پرداخت در <bdi dir="ltr">{new URL(externalBooking).hostname}</bdi></p>
-        <a className="el-button el-button-primary" href={externalBooking} rel="noreferrer" onClick={() => { if (trackable) trackAnalytics("booking_started", event.id); }}>خرید بلیت در سایت دیگر <ArrowUpRight size={18} aria-hidden="true" /></a>
+        <p>{event.price > 0 ? "پرداخت در" : "رزرو و جزئیات در"} <bdi dir="ltr">{new URL(externalBooking).hostname}</bdi></p>
+        <a className="el-button el-button-primary" href={externalBooking} rel="noreferrer" onClick={() => { if (trackable) trackAnalytics("booking_started", event.id); }}>{event.price > 0 ? "خرید بلیت در سایت دیگر" : "ادامه در سایت دیگر"} <ArrowUpRight size={18} aria-hidden="true" /></a>
       </> : <Button disabled>{externalAvailability === "sold_out" ? copy.soldOut : externalAvailability === "checking" ? copy.getTicket : copy.closed}</Button>}
     </footer>}
     {playingVideo && event.program?.video_url && <EventVideo url={event.program.video_url} poster={event.image} title={event.title} onClose={()=>setPlayingVideo(false)}/>}

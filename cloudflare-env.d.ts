@@ -16,6 +16,7 @@ declare namespace Cloudflare {
     NOTIFICATION_JOB_SECRET?: string;
     EVENT_SYNC_JOB_SECRET?: string;
     EVENT_SYNC_IMAGE_HOSTS?: string;
+    CATALOG_IMPORT_SECRET?: string;
     INSTAGRAM_BUSINESS_ACCOUNT_ID?: string;
     INSTAGRAM_GRAPH_ACCESS_TOKEN?: string;
     INSTAGRAM_GRAPH_API_VERSION?: string;

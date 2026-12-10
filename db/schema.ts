@@ -205,6 +205,11 @@ export const eventSheetLinks = sqliteTable("event_sheet_links", {
   external_id: text("external_id").primaryKey(), event_id: text("event_id").notNull().unique().references(() => events.id, { onDelete: "cascade" }),
   image_hash: text("image_hash").notNull(), source_hash: text("source_hash").notNull(), last_run_id: text("last_run_id").notNull(),
 });
+export const eventCatalogLinks = sqliteTable("event_catalog_links", {
+  external_id: text("external_id").primaryKey(), event_id: text("event_id").notNull().unique().references(() => events.id, { onDelete: "cascade" }),
+  source: text("source").notNull(), source_url: text("source_url").notNull(), image_url: text("image_url").notNull(),
+  source_hash: text("source_hash").notNull(), revision: integer("revision").notNull(), imported_at: integer("imported_at").notNull(),
+});
 
 export const articles = sqliteTable("articles", {
   id: text("id").primaryKey(),

@@ -128,3 +128,5 @@ node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ## همگام‌سازی شیت
 
 `EVENT_SYNC_JOB_SECRET` راز مستقل سرور/worker با حداقل ۳۲ نویسه است. `EVENT_SYNC_IMAGE_HOSTS` فهرست اختیاری نام دقیق میزبان HTTPS تصاویر، با جداکنندهٔ کاما، افزون بر Drive عمومی است. `EVENT_SYNC_JOB_ORIGIN` فقط در فرآیند worker مبدأ job را تعیین می‌کند؛ Compose مقدار داخلی `http://app:3000` می‌گذارد و در اجرای مستقل پیش‌فرض `APP_ORIGIN` است. پیوند شیت و سال شمسی در پایگاه و `/fast` نگهداری می‌شوند؛ [قرارداد کامل](event-sheet-sync.md).
+
+`CATALOG_IMPORT_SECRET` راز مستقل ورود رویدادهای پنل داده با حداقل ۳۲ نویسه است. اسکریپت واردکنندهٔ داخل کانتینر برنامه با آن `POST /api/jobs/event-catalog` را فرامی‌خواند؛ بدون آن ورود غیرفعال است. این راز را از `EVENT_SYNC_JOB_SECRET` جدا نگه دارید، چون تنظیم آن زمان‌بند شیت را هم فعال می‌کند. [رفتار ورود](discovery-mode.md#رویدادهای-پنل-داده-و-پیوند-خرید-خودکار).

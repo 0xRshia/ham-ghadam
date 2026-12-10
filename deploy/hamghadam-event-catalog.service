@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish data panel events and their ticket pages on Hamghadam
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hamghadam-event-catalog
+TimeoutStartSec=50min
+Nice=10

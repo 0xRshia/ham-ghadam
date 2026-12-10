@@ -22,18 +22,19 @@ export function sheetSource(value: unknown) {
   } catch { throw new ApiError(400, "پیوند معتبر Google Sheets همراه با شناسهٔ برگه وارد کنید."); }
 }
 
-function allowedHost(url: URL, image: boolean) {
+function allowedHost(url: URL, image: boolean, imageHosts?: readonly string[]) {
   if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+  if (image && imageHosts) return imageHosts.includes(url.hostname);
   if (!image) return url.hostname === "docs.google.com" || url.hostname.endsWith("-sheets.googleusercontent.com");
   const extra = (config().EVENT_SYNC_IMAGE_HOSTS ?? "").split(",").map(host => host.trim().toLowerCase()).filter(host => /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(host) && !host.endsWith(".local") && !host.endsWith(".localhost"));
   return ["drive.google.com", "drive.usercontent.google.com", "lh3.googleusercontent.com", ...extra].includes(url.hostname);
 }
-async function publicBytes(initial: string, image: boolean, limit: number) {
+async function publicBytes(initial: string, image: boolean, limit: number, imageHosts?: readonly string[]) {
   let url: URL;
   try { url = new URL(initial); } catch { throw new ApiError(400, "پیوند منبع معتبر نیست."); }
   const signal = AbortSignal.timeout(15000);
   for (let redirects = 0; redirects <= 4; redirects++) {
-    if (!allowedHost(url, image)) throw new ApiError(400, "میزبان پیوند یا تغییر مسیر منبع مجاز نیست.");
+    if (!allowedHost(url, image, imageHosts)) throw new ApiError(400, "میزبان پیوند یا تغییر مسیر منبع مجاز نیست.");
     const response = await fetch(url, { redirect: "manual", signal, headers: { Accept: image ? "image/*" : "text/csv" }, cache: "no-store" });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("location");
@@ -100,11 +101,19 @@ export async function fetchSheetPoster(value: string): Promise<ValidatedImage & 
     if (!id || !/^[\w-]+$/.test(id) || url.protocol !== "https:" || url.username || url.password || url.port) throw new ApiError(400, "پیوند فایل Google Drive معتبر نیست.");
     url = new URL(`https://drive.google.com/uc?export=download&id=${id}`);
   }
-  const bytes = await publicBytes(url.href, true, MAX_IMAGE_BYTES);
+  return coverPoster(await publicBytes(url.href, true, MAX_IMAGE_BYTES));
+}
+
+async function coverPoster(bytes: Uint8Array): Promise<ValidatedImage & { hash: string }> {
   const contentType = validateImageBytes(bytes);
   const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
   const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   return { role: "cover", position: 0, bytes, contentType, hash };
+}
+
+/** A poster from one of the given hosts, with the same size and format checks as sheet posters. */
+export async function fetchHostedPoster(value: string, hosts: readonly string[]): Promise<ValidatedImage & { hash: string }> {
+  return coverPoster(await publicBytes(value, true, MAX_IMAGE_BYTES, hosts));
 }
 
 export function sheetEventInput(row: SheetRow, year: number): { input: SheetEventWrite["input"]; schedule: SheetEventWrite["schedule"]; instagram: string | null; organizer: string } {

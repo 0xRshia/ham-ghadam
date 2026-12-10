@@ -59,6 +59,7 @@ jobs:
           node tests/legal-agreements.mjs
           node tests/event-story.mjs
           node --no-warnings tests/booking-links.mjs
+          node --no-warnings tests/event-catalog-import.mjs
           node tests/location-catalog.mjs
           node tests/map-layout.mjs
           node tests/map-markers.mjs
