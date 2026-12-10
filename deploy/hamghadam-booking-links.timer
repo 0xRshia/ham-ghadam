@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh event payment links from the data panel every hour
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

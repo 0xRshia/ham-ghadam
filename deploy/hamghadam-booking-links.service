@@ -1,0 +1,9 @@
+[Unit]
+Description=Point paid Hamghadam events at their source ticket pages
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hamghadam-booking-links
+Nice=10
