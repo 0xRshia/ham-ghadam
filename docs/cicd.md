@@ -42,7 +42,7 @@
 /etc/sudoers.d/hamghadam-deploy
 ```
 
-کنترل‌گر و درگاه متعلق به root و اجرایی‌اند؛ پوشهٔ تنظیمات و state فقط برای root قابل دسترسی است. تغییر این فایل‌های زیرساختی در Git، نسخهٔ نصب‌شدهٔ کنترل‌گر را خودکار جایگزین نمی‌کند؛ مسئول سرور پس از اجرای آزمون‌ها آن‌ها را دوباره با `install` نصب و sudoers را با `visudo -cf` بررسی می‌کند. در راه‌اندازی فعلی، اصلاح حفظ image پیش از build فقط روی کنترل‌گر مجزای staging نصب می‌شود؛ executable تولید تا نصب صریح نسخهٔ جدید توسط مسئول سرور تغییر نمی‌کند. انتشار روزمرهٔ برنامه به این مرحله نیاز ندارد.
+کنترل‌گر و درگاه متعلق به root و اجرایی‌اند؛ پوشهٔ تنظیمات و state فقط برای root قابل دسترسی است. تغییر این فایل‌های زیرساختی در Git، نسخهٔ نصب‌شدهٔ کنترل‌گر را خودکار جایگزین نمی‌کند؛ مسئول سرور پس از اجرای آزمون‌ها آن‌ها را دوباره با `install` نصب و sudoers را با `visudo -cf` بررسی می‌کند. از ۱۹ آذر ۱۴۰۵ کنترل‌گر تولید و staging از یک نسخهٔ یکسان این مخزن نصب شده‌اند. انتشار روزمرهٔ برنامه به این مرحله نیاز ندارد.
 
 ## شکست، بازگشت و تشخیص
 
@@ -57,7 +57,28 @@
 docker ps --filter label=com.docker.compose.project=ham-ghadam
 ```
 
-فایل `current.json` فقط بعد از موفقیت همهٔ بررسی‌ها به commit تازه تغییر می‌کند. source releaseها، imageها و cache ساخت برای تشخیص/بازگشت حفظ می‌شوند؛ مصرف دیسک باید در عملیات معمول سرور پایش شود. فایل env و snapshot تنظیمات Compose حاوی راز هستند و نباید در گزارش یا Git کپی شوند.
+فایل `current.json` فقط بعد از موفقیت همهٔ بررسی‌ها به commit تازه تغییر می‌کند. فایل env و snapshot تنظیمات Compose حاوی راز هستند و نباید در گزارش یا Git کپی شوند.
+
+### فضای دیسک
+
+هر انتشار یک image حدود ۷۵۰ مگابایتی، دو برچسب rollback، سورس release و snapshot تراکنش می‌سازد. پیش از آذر ۱۴۰۵ هیچ‌کدام پاک نمی‌شد و دیسک سرور به ۹۸٪ رسید. اکنون دو سازوکار جلوی تکرار این وضعیت را می‌گیرند:
+
+- کنترل‌گر پیش از برچسب‌زدن، build یا توقف برنامه فضای آزاد را بررسی می‌کند. اگر کمتر از `min_free_gb` در تنظیمات (پیش‌فرض ۳ گیگابایت) باشد، انتشار بدون تغییر برنامهٔ در حال اجرا متوقف می‌شود و پیام خطا اجرای پاک‌سازی را پیشنهاد می‌دهد.
+- [نگهبان دیسک](../deploy/disk-guard.py) هر ساعت با `hamghadam-disk-guard.timer` اجرا می‌شود. برای هر مخزن image برنامه، rollback، وبلاگ و پنل داده فقط سه image جدیدتر را نگه می‌دارد. imageی که هر کانتینری، حتی متوقف، از آن استفاده کند حذف نمی‌شود. سورس release و snapshot تراکنش فقط تا زمانی می‌مانند که image متناظرشان باقی است. نسخه‌های landing و استودیو، fetchهای git و cache ساخت قدیمی‌تر از ۷۲ ساعت نیز پاک می‌شوند. اگر انتشاری قفل خود را نگه داشته باشد، نگهبان آن نوبت را رد می‌کند.
+
+نصب یا به‌روزرسانی با دسترسی root:
+
+```sh
+install -m 0755 deploy/disk-guard.py /usr/local/sbin/hamghadam-disk-guard
+install -m 0600 deploy/disk-guard.example.json /etc/hamghadam-disk-guard.json
+install -m 0644 deploy/hamghadam-disk-guard.service deploy/hamghadam-disk-guard.timer /etc/systemd/system/
+install -D -m 0644 deploy/journald-hamghadam.conf /etc/systemd/journald.conf.d/hamghadam.conf
+systemctl daemon-reload && systemctl restart systemd-journald
+systemctl enable --now hamghadam-disk-guard.timer
+hamghadam-disk-guard --dry-run
+```
+
+`--dry-run` فهرست حذف‌ها را بدون تغییر نشان می‌دهد. گزارش هر اجرا و هشدار فضای کمتر از `warn_free_gb` در `journalctl -u hamghadam-disk-guard.service` ثبت می‌شود. تنظیم journald حجم لاگ سیستم را به ۵۰۰ مگابایت محدود می‌کند. برای افزودن پروژهٔ تازه، نام مخزن image آن را به `repositories` در `/etc/hamghadam-disk-guard.json` اضافه کنید؛ imageهای خارج از این فهرست دست‌نخورده می‌مانند.
 
 ## محیط آزمایشی stage
 
@@ -114,7 +135,7 @@ curl --fail-with-body https://stage.hmghadam.app/robots.txt
 curl --head --fail https://stage.hmghadam.app/
 ```
 
-صفحهٔ اصلی، جزئیات رویداد، نقشه، تصویر استوری و ورود میزبان را در مرورگر نیز بررسی کنید. metadata و پشتیبان‌ها در state/volume همان محیط حفظ می‌شوند و مصرف دیسک releaseها و imageها باید پایش شود.
+صفحهٔ اصلی، جزئیات رویداد، نقشه، تصویر استوری و ورود میزبان را در مرورگر نیز بررسی کنید. metadata و پشتیبان‌ها در state/volume همان محیط حفظ می‌شوند. releaseها و imageهای قدیمی stage را [نگهبان دیسک](#فضای-دیسک) پاک می‌کند.
 
 ## اعتبارسنجی کنترل‌گر
 
