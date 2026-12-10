@@ -79,11 +79,13 @@ try {
   assert.equal((await call({ records: selected }, "wrong".repeat(10))).status, 401);
   assert.equal((await call({ records: selected, retain: [] })).status, 400);
   assert.equal((await call({ records: Array(11).fill(selected[0]) })).status, 400);
-  let response = await call({ records: [...selected, { ...selected[0], external_id: "davvvat:bad", image_url: "https://evil.example/x.webp" }] });
+  let response = await call({ records: [...selected, { ...selected[0], external_id: "davvvat:bad", image_url: "https://evil.example/x.webp" },
+    { ...selected[0], external_id: "davvvat:a:b:c" }] });
   assert.equal(response.status, 200);
   let { results } = await response.json();
-  assert.deepEqual(results.map(result => result.status), ["created", "created", "failed"]);
+  assert.deepEqual(results.map(result => result.status), ["created", "created", "failed", "failed"]);
   assert.match(results[2].error, /Poster host/);
+  assert.match(results[3].error, /event id/);
   assert.equal(posterRequests, 2);
 
   const listed = (await (await publicEvents.GET(new Request("https://catalog.example.test/api/events"))).json()).events;
@@ -135,6 +137,10 @@ try {
   response = await call({ retain: many.slice(0, 5).map(record => record.external_id) });
   assert.equal(response.status, 409);
   assert.equal(db.prepare("SELECT COUNT(*) count FROM events WHERE published=1").get().count, 26);
+  // Jabama theater listings use a two-part id.
+  ({ results } = await (await call({ records: [{ ...selected[1], external_id: "jabama:theater:64327", source: "jabama",
+    source_url: "https://jabama.events/events/theater/64327", title: "تئاتر دوبخشی آزمایشی" }] })).json());
+  assert.deepEqual(results.map(result => result.status), ["created"]);
   console.log("PASS catalogue import publishes with posters and source pages, respects admin edits and partial crawls");
 } finally {
   globalThis.fetch = originalFetch;

@@ -53,7 +53,8 @@ export function catalogRecord(value: unknown): CatalogRecord {
   const source = raw.source;
   if (source !== "davvvat" && source !== "jabama") throw new ApiError(400, "Unknown catalogue source");
   const externalId = plain(raw.external_id, 80);
-  if (!new RegExp(`^${source}:[\\w-]{1,60}$`).test(externalId)) throw new ApiError(400, "Invalid catalogue event id");
+  // Jabama theater listings carry a second segment, e.g. jabama:theater:64327.
+  if (!new RegExp(`^${source}:[\\w-]{1,30}(?::[\\w-]{1,30})?$`).test(externalId)) throw new ApiError(400, "Invalid catalogue event id");
   const sourceUrl = sourcePage(raw.source_url, source);
   const pageUrl = normalizeExternalBookingUrl(raw.page_url);
   if (!sourceUrl || !pageUrl) throw new ApiError(400, "Missing a valid source or booking page");
