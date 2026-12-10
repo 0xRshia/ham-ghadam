@@ -3,7 +3,7 @@
  * Publish the data panel's upcoming Davvvat and Jabama events on the site.
  *
  * Reads the data panel's events.json array from stdin inside the app container,
- * keeps upcoming in-person events with a poster and a page to send visitors to,
+ * keeps upcoming in-person events with a poster (see eventDestination for the button),
  * merges the same event listed on both platforms, skips events the site already
  * has, and sends the rest to POST /api/jobs/event-catalog in small batches.
  * After a complete run, the full list of selected ids unpublishes imported
@@ -14,6 +14,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { bookingDestination, checkoutRank, samePlace, sourcePrice, sourceRange, titleMatch } from "./sync-booking-links.mjs";
+
+// Platforms that take the order themselves on the event page.
+const SELLING_PLATFORMS = new Set(["jabama"]);
 
 const BATCH = 8;
 const DAY = 86_400_000;
@@ -39,6 +42,16 @@ function posterUrl(record) {
   }
 }
 
+/**
+ * Where the event page's button goes, or null for no button:
+ * free events go nowhere; a payment, Instagram or Telegram link from the source
+ * is used as is; events sold on the platform itself go to its event page.
+ */
+export function eventDestination(record) {
+  if (record.price?.is_free !== false) return null;
+  return bookingDestination(record, { contact: true }) ?? (SELLING_PLATFORMS.has(record.source) ? sourcePage(record) : null);
+}
+
 const tehranToday = now => new Date(now + 210 * 60_000).toISOString().slice(0, 10);
 const placeOf = record => ({ city: record.city, lat: record.latitude, lng: record.longitude, venue: record.venue, address: record.address });
 const overlaps = (a, b) => a && b && a[0] <= b[1] + DAY / 2 && b[0] <= a[1] + DAY / 2;
@@ -57,14 +70,15 @@ export function selectCatalogue(records, siteEvents, now = Date.now()) {
     if (!record || !["davvvat", "jabama"].includes(record.source) || (record.status && !["published", "active"].includes(record.status))) { skipped.incomplete++; continue; }
     if ((record.end_date || record.start_date || "") < today) { skipped.ended++; continue; }
     if (record.schedule_type === "online" || !record.city) { skipped.online++; continue; }
-    const page = bookingDestination(record) ?? sourcePage(record);
+    const page = eventDestination(record);
     const image = posterUrl(record);
     const located = (typeof record.latitude === "number" && typeof record.longitude === "number") || record.address;
-    if (!page || !image || !record.title || !record.start_date || !located || !sourcePage(record)) { skipped.incomplete++; continue; }
+    if (!image || !record.title || !record.start_date || !located || !sourcePage(record)) { skipped.incomplete++; continue; }
     candidates.push({ record, page, image });
   }
   // Ticket sellers first, so a merged duplicate keeps the page people can buy on.
-  candidates.sort((a, b) => checkoutRank(new URL(a.page).hostname) - checkoutRank(new URL(b.page).hostname)
+  const rank = candidate => candidate.page ? checkoutRank(new URL(candidate.page).hostname) : Number.MAX_SAFE_INTEGER;
+  candidates.sort((a, b) => rank(a) - rank(b)
     || String(a.record.event_id).localeCompare(String(b.record.event_id)));
   const selected = [];
   for (const candidate of candidates) {
@@ -76,7 +90,7 @@ export function selectCatalogue(records, siteEvents, now = Date.now()) {
   return {
     skipped,
     records: selected.map(({ record, page, image }) => ({
-      external_id: record.event_id, source: record.source, source_url: sourcePage(record), page_url: page, image_url: image,
+      external_id: record.event_id, source: record.source, source_url: sourcePage(record), page_url: page ?? "", image_url: image,
       title: record.title, description: record.description ?? "", category: record.categories?.[0]?.code ?? "", city: record.city,
       venue: record.venue ?? "", address: record.address ?? "", area: record.area ?? "", lat: record.latitude ?? null, lng: record.longitude ?? null,
       organizer: record.organizer?.name ?? "", start_date: record.start_date, end_date: record.end_date ?? record.start_date,

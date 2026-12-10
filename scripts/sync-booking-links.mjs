@@ -57,8 +57,20 @@ export function titleMatch(a, b) {
   return shared / Math.min(left.size, right.size);
 }
 
-/** Validated HTTPS checkout page, using the same rules as the event page. */
-export function bookingDestination(record) {
+/** Instagram or Telegram pages where an organizer takes registrations by message. */
+export function contactLink(url) {
+  try {
+    return /(^|\.)(instagram\.com|t\.me|telegram\.me)$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validated HTTPS booking page, using the same rules as the event page. Contact
+ * pages (Instagram, Telegram) are only accepted with { contact: true }.
+ */
+export function bookingDestination(record, { contact = false } = {}) {
   if (typeof record?.booking_url !== "string") return null;
   const input = record.booking_url.trim();
   if (!/^https:\/\//i.test(input) || /[\s\\]/.test(input)) return null;
@@ -66,7 +78,7 @@ export function bookingDestination(record) {
     const url = new URL(input);
     const host = url.hostname;
     if (url.username || url.password || url.port || !host.includes(".") || host.endsWith(".") ||
-        /\.(localhost|local|internal)$/.test(host) || /^\d+(\.\d+){3}$/.test(host) || NOT_CHECKOUT.test(host) ||
+        /\.(localhost|local|internal)$/.test(host) || /^\d+(\.\d+){3}$/.test(host) || (NOT_CHECKOUT.test(host) && !(contact && contactLink(url.href))) ||
         url.href.length > MAX_URL_LENGTH) return null;
     return url.href;
   } catch {
@@ -164,7 +176,9 @@ export function syncBookingLinks(db, records, state, { now = Date.now(), dryRun 
   const managed = { ...state };
   const changes = [];
   const events = db.prepare(`SELECT id,title,venue,address,city,lat,lng,starts_at,ends_at,price,original_price,external_booking_url,revision
-    FROM events WHERE published=1 AND sample=0 AND ends_at>? ORDER BY starts_at`).all(now);
+    FROM events e WHERE published=1 AND sample=0 AND ends_at>?
+      -- Imported catalogue events already carry the destination the importer chose.
+      AND NOT EXISTS(SELECT 1 FROM event_catalog_links l WHERE l.event_id=e.id) ORDER BY starts_at`).all(now);
   const sells = db.prepare(`SELECT EXISTS(SELECT 1 FROM event_ticket_tiers WHERE event_id=?1)
     OR EXISTS(SELECT 1 FROM reservations WHERE event_id=?1) AS internal`);
   const update = db.prepare(`UPDATE events SET external_booking_url=?, price=? WHERE id=? AND revision=?`);

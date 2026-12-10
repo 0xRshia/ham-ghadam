@@ -10,8 +10,8 @@ import { ApiError, hash } from "./server";
  * Events crawled by the data panel (data.hmghadam.com) from Davvvat and Jabama.
  * The host feeder (scripts/import-event-catalog.mjs) selects and de-duplicates
  * upcoming in-person events; this module validates each one and saves it through
- * the same trusted importer path as Google Sheet events. Every imported event
- * sends visitors to its source page through external_booking_url.
+ * the same trusted importer path as Google Sheet events. external_booking_url is
+ * the payment, platform or contact page the feeder chose, or empty for free events.
  */
 export const CATALOG_IMAGE_HOSTS = ["davvvat-dastyar-pjkyk.hs3.ir", "cdn.jabama.events", "zbcdn.cloud"] as const;
 export const CATALOG_BATCH_LIMIT = 10;
@@ -25,7 +25,7 @@ const CATEGORY_MAP: Record<string, string> = {
 };
 
 export type CatalogRecord = {
-  external_id: string; source: keyof typeof SOURCES; source_url: string; page_url: string; image_url: string;
+  external_id: string; source: keyof typeof SOURCES; source_url: string; page_url: string | null; image_url: string;
   title: string; description: string; category: string; city: string; venue: string; address: string; area: string;
   lat: number | null; lng: number | null; organizer: string; start_date: string; end_date: string;
   start_time: string; end_time: string; price: number;
@@ -56,8 +56,9 @@ export function catalogRecord(value: unknown): CatalogRecord {
   // Jabama theater listings carry a second segment, e.g. jabama:theater:64327.
   if (!new RegExp(`^${source}:[\\w-]{1,30}(?::[\\w-]{1,30})?$`).test(externalId)) throw new ApiError(400, "Invalid catalogue event id");
   const sourceUrl = sourcePage(raw.source_url, source);
-  const pageUrl = normalizeExternalBookingUrl(raw.page_url);
-  if (!sourceUrl || !pageUrl) throw new ApiError(400, "Missing a valid source or booking page");
+  // An empty page means the event page shows no button (free events).
+  const pageUrl = raw.page_url === "" || raw.page_url == null ? null : normalizeExternalBookingUrl(raw.page_url);
+  if (!sourceUrl || pageUrl === undefined) throw new ApiError(400, "Missing a valid source page or an invalid booking page");
   const imageUrl = typeof raw.image_url === "string" ? raw.image_url.trim() : "";
   let imageHost = "";
   try { const image = new URL(imageUrl); imageHost = image.protocol === "https:" ? image.hostname : ""; } catch { /* invalid */ }
@@ -104,12 +105,12 @@ export function catalogEventInput(record: CatalogRecord): Pick<SheetEventWrite, 
     dates: first === last ? [first] : [], range_start: first === last ? null : first, range_end: first === last ? null : last,
     weekdays: [], excluded_weekdays: [], sessions: start === null ? [] : [{ weekdays: [], start, end: end !== start ? end : null }],
   };
-  const host = new URL(record.page_url).hostname;
   return {
     schedule,
     input: {
       title: record.title,
-      description: record.description || `اطلاعات کامل و ثبت‌نام این رویداد در ${host} است.`,
+      description: record.description || (record.page_url ? `اطلاعات کامل و ثبت‌نام این رویداد در ${new URL(record.page_url).hostname} است.`
+        : `${record.title} در ${record.venue}، ${record.city}.`),
       category: CATEGORY_IDS.has(CATEGORY_MAP[record.category] ?? "") ? CATEGORY_MAP[record.category] : "uncategorized",
       venue: record.venue, address: record.address, city: record.city,
       location: { url: null, lat: record.lat, lng: record.lng },
@@ -135,7 +136,7 @@ async function importRecord(value: unknown): Promise<CatalogResult> {
   let savedId = previous?.id;
   await saveFastEvent({
     revision: previous?.revision, host_id: null, organizer_name: record.organizer, instagram_url: null,
-    published: true, coverAction: replacePoster ? "replace" : "keep", external_booking_url: record.page_url,
+    published: true, coverAction: replacePoster ? "replace" : "keep", external_booking_url: record.page_url ?? "",
   }, poster ? [poster] : [], previous?.id, {
     ...catalogEventInput(record), before: [], after: eventId => {
       savedId = eventId;
