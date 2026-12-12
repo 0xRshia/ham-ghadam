@@ -16,6 +16,13 @@ function searchableText(value: string) {
     .replace(/گفت *و *گو/gu, "گفتگو").trim();
 }
 
+/** Fill the frame proportionally around the event app's focal point and zoom. */
+function framingStyle(framing: LandingEvent["framing"]): React.CSSProperties | undefined {
+  if (!framing) return undefined;
+  const origin = `${framing.x}% ${framing.y}%`;
+  return { objectPosition: origin, ...(framing.zoom > 1 ? { transform: `scale(${framing.zoom})`, transformOrigin: origin } : {}) };
+}
+
 function posterSources(poster: string, href: string) {
   const url = new URL(poster);
   if (url.origin !== new URL(href).origin || !/^\/api\/media\/[^/]+$/.test(url.pathname)) return undefined;
@@ -35,6 +42,7 @@ function EventCards({ events, compact = false }: { events: LandingEvent[]; compa
         src: event.poster, srcSet: posterSources(event.poster, event.href),
         sizes: compact ? "88px" : "(max-width: 347px) 72vw, 250px",
         onError: (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.removeAttribute("srcset"),
+        style: framingStyle(event.framing),
       };
       return <a key={event.id} href={event.href} className={poster ? "event-card" : "event-card without-poster"}>
         <span className="event-print">

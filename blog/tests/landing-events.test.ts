@@ -16,19 +16,19 @@ test("landing keeps public Tehran order, flexible schedules, categories and loca
     events: [
       { ...concert, id: "past", ends_at: now },
       { ...concert, id: "other", city: "اصفهان" },
-      { ...concert, price: 5000, private: "hidden" },
+      { ...concert, price: 5000, private: "hidden", card_image: "/api/media/card", card_framing: { x: 30, y: 20, zoom: 1.5 } },
       { id: "weekly", city: "تهران", title: "ورزش", category: "sports", image: "javascript:bad",
-        schedule: { date_text: "هر هفته جمعه", time_text: "۱۰:۰۰ تا ۱۲:۰۰" } },
+        card_framing: { x: 120, y: 0, zoom: 1 }, schedule: { date_text: "هر هفته جمعه", time_text: "۱۰:۰۰ تا ۱۲:۰۰" } },
     ],
   }, stage, now);
   assert.deepEqual(result, {
     categories, calendar: stage + "/events?view=all",
     events: [
       { id: "concert", title: "کنسرت", city: "تهران", category: "music", venue: "تالار",
-        href: stage + "/events/concert", poster: stage + "/api/media/abc", endsAt: concert.ends_at,
+        href: stage + "/events/concert", poster: stage + "/api/media/card", framing: { x: 30, y: 20, zoom: 1.5 }, endsAt: concert.ends_at,
         scheduleDate: "۲۱ آذر", scheduleTime: "۱۵:۳۰ تا ۱۶:۳۰" },
       { id: "weekly", title: "ورزش", city: "تهران", category: "sports", venue: "", href: stage + "/events/weekly",
-        poster: null, endsAt: null, scheduleDate: "هر هفته جمعه", scheduleTime: "۱۰:۰۰ تا ۱۲:۰۰" },
+        poster: null, framing: null, endsAt: null, scheduleDate: "هر هفته جمعه", scheduleTime: "۱۰:۰۰ تا ۱۲:۰۰" },
     ],
   });
 });

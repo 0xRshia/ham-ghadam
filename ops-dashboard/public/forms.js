@@ -89,6 +89,7 @@ export function liveEventForm(ctx, event = null) {
       ${action('بستن','data-action="close"','','button subtle')}
       ${event ? `<a class="button" href="/studio/?event=${esc(encodeURIComponent(event.id))}" target="_blank" rel="noopener noreferrer">ساخت پوستر در استودیو</a>` : ''}
       ${event && ctx.capabilities?.canEditFast ? `<a class="button" href="/fast/events/${esc(encodeURIComponent(event.id))}">ویرایشگر کامل (تصاویر و سانس)</a>` : ''}
+      ${event && ctx.capabilities?.canEditFast ? `<a class="button" href="/fast/events/${esc(encodeURIComponent(event.id))}/photos">ویرایش و قاب‌بندی عکس‌ها</a>` : ''}
       ${event && event.canDelete ? action('حذف رویداد',`data-action="live-delete" data-kind="events" data-id="${esc(event.id)}" data-revision="${esc(event.revision)}" data-title="${esc(event.title)}"`,'trash','button danger-subtle') : ''}
     </div>
   </form>`;

@@ -41,9 +41,9 @@ try {
       const image = document.querySelector(".el-detail-hero > .el-poster-art");
       return image?.complete && image.naturalWidth > 0;
     });
-    const image = await page.locator(".el-detail-hero > .el-poster-art").evaluate(image => ({ src: image.currentSrc, loading: image.loading, priority: image.fetchPriority, fit: getComputedStyle(image).objectFit }));
+    const image = await page.locator(".el-detail-hero .el-poster-art").evaluate(image => ({ src: image.currentSrc, loading: image.loading, priority: image.fetchPriority, fit: getComputedStyle(image).objectFit }));
     assert.match(image.src, /\?poster=1&w=\d+&v=1$/);
-    assert.equal(image.fit, "fill");
+    assert.equal(image.fit, "cover", "Posters fill their frame proportionally, never stretched");
     assert.equal(await page.locator(".el-detail-hero > img").count(), 1);
     assert.ok(await page.locator(".el-detail-hero").evaluate(frame => {
       const poster = frame.querySelector("img");

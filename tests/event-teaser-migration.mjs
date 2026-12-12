@@ -91,7 +91,8 @@ try {
       before.events = before.events.map(({ teaser, ...event }) => ({ ...event, teaser_url: teaser }));
       before.reservations = before.reservations.map(reservation => ({ ...reservation, squirrel_coupon_code: null, squirrel_coupon_discount: 0 }));
     }
-    before.events = before.events.map(event => ({ ...event, external_booking_url: null }));
+    // Columns added by later migrations start empty on every existing event.
+    before.events = before.events.map(event => ({ ...event, external_booking_url: null, card_image: null, card_framing: null, poster_framing: null }));
     if (branch === "stage") {
       before.squirrel_reward_sessions = before.squirrel_reward_sessions.map(session => ({
         ...session, reward_mode: "coupon", user_id: null, handoff_hash: null, handoff_expires_at: null,

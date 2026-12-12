@@ -87,7 +87,9 @@ async function selectMedia(id: string, data: Record<string, unknown>, uploads: V
   if (combined.reduce((total, item) => total + ("byte_size" in item ? item.byte_size : item.bytes.byteLength), 0) > MAX_EVENT_IMAGE_BYTES)
     throw new ApiError(413, faContent.totalImagesLimit);
   const media = await saveEventImages(id, [...(coverUpload ? [coverUpload] : []), ...selected.filter((item): item is ValidatedImage => "bytes" in item)]);
-  const rows = [...retained, ...selected.filter((item): item is EventMediaRow => "storage_key" in item), ...media.rows];
+  // The photo editor's card cover is managed separately and survives every event save.
+  const cards = old.filter(item => item.role === "card");
+  const rows = [...retained, ...cards, ...selected.filter((item): item is EventMediaRow => "storage_key" in item), ...media.rows];
   const image = action === "keep" ? previous?.image ?? null : action === "remove" ? null : media.coverUrl;
   return { rows, newRows: media.rows, image };
 }

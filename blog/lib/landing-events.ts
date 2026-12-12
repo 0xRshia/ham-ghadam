@@ -9,6 +9,8 @@ export type LandingEvent = {
   city: string;
   venue: string;
   poster: string | null;
+  /** The event app's card framing: focal point (percent) and zoom. */
+  framing: { x: number; y: number; zoom: number } | null;
   href: string;
   endsAt: number | null;
   scheduleDate: string;
@@ -40,6 +42,13 @@ function posterUrl(value: unknown, app: string) {
   }
 }
 
+function framing(value: unknown) {
+  const { x, y, zoom } = asRecord(value);
+  const valid = [x, y, zoom].every(item => typeof item === "number" && Number.isFinite(item))
+    && (x as number) >= 0 && (x as number) <= 100 && (y as number) >= 0 && (y as number) <= 100 && (zoom as number) >= 1 && (zoom as number) <= 4;
+  return valid ? { x: x as number, y: y as number, zoom: zoom as number } : null;
+}
+
 export function landingCatalog(data: unknown, app: string, now = Date.now()) {
   const { events, categories } = asRecord(data);
   if (!Array.isArray(events)) return null;
@@ -64,7 +73,9 @@ export function landingCatalog(data: unknown, app: string, now = Date.now()) {
       id, title, city: city.trim(), endsAt,
       category: asText(category),
       venue: asText(venue),
-      poster: posterUrl(event.thumbnail, app) ?? posterUrl(event.image, app),
+      // Same photo and framing as the event app's cards.
+      poster: posterUrl(event.card_image, app) ?? posterUrl(event.thumbnail, app) ?? posterUrl(event.image, app),
+      framing: framing(event.card_framing),
       href: `${app}/events/${encodeURIComponent(id)}`,
       scheduleDate: asText(schedule.date_text) || (end && end !== start ? `${start} تا ${end}`.trim() : start),
       scheduleTime: asText(schedule.time_text) || (startsAt === null ? "" :

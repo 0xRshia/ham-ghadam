@@ -12,7 +12,7 @@ import {
 } from "@/lib/media-policy";
 
 export type ValidatedImage = {
-  role: "cover" | "gallery";
+  role: "cover" | "gallery" | "card";
   position: number;
   bytes: Uint8Array;
   contentType: ImageMimeType;
@@ -21,7 +21,7 @@ export type ValidatedImage = {
 export type EventMediaRow = {
   id: string;
   event_id: string;
-  role: "cover" | "gallery";
+  role: "cover" | "gallery" | "card";
   position: number;
   storage_key: string;
   content_type: ImageMimeType;
@@ -206,7 +206,8 @@ export function validateImageBytes(bytes: Uint8Array): ImageMimeType {
   invalidImage();
 }
 
-export async function readEventSubmission(req: Request, maxDataBytes = 16000): Promise<{
+/** fileFields: the file fields this endpoint accepts; "card" is the photo editor's card cover. */
+export async function readEventSubmission(req: Request, maxDataBytes = 16000, fileFields: readonly ("cover" | "gallery" | "card")[] = ["cover", "gallery"]): Promise<{
   data: Record<string, unknown>;
   uploads: ValidatedImage[];
 }> {
@@ -242,7 +243,7 @@ export async function readEventSubmission(req: Request, maxDataBytes = 16000): P
   } catch {
     throw new ApiError(exceeded ? 413 : 400, exceeded ? faContent.requestTooLarge : faContent.invalidFiles);
   }
-  if ([...form.keys()].some((key) => !["data", "cover", "gallery"].includes(key))) {
+  if ([...form.keys()].some((key) => key !== "data" && !(fileFields as readonly string[]).includes(key))) {
     throw new ApiError(400, faContent.invalidRequestInformation);
   }
   const fields = form.getAll("data");
@@ -258,11 +259,13 @@ export async function readEventSubmission(req: Request, maxDataBytes = 16000): P
   }
   const covers = form.getAll("cover");
   const gallery = form.getAll("gallery");
-  if (covers.length > 1 || gallery.length > MAX_GALLERY_IMAGES) {
+  const cards = form.getAll("card");
+  if (covers.length > 1 || cards.length > 1 || gallery.length > MAX_GALLERY_IMAGES) {
     throw new ApiError(400, faContent.coverGalleryLimit);
   }
   const selected = [
     ...covers.map((file) => ({ file, role: "cover" as const, position: 0 })),
+    ...cards.map((file) => ({ file, role: "card" as const, position: 0 })),
     ...gallery.map((file, position) => ({ file, role: "gallery" as const, position })),
   ];
   let total = 0;

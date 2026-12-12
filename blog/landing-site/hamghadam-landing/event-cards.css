@@ -1,6 +1,6 @@
 .event-card { position: relative; min-inline-size: 0; color: var(--ink); }
 .event-print { position: relative; display: block; overflow: hidden; background: var(--inset); }
-.event-print .poster { display: block; inline-size: 100%; block-size: 100%; object-fit: fill; }
+.event-print .poster { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
 .event-print .missing { padding: 20%; object-fit: contain; }
 .event-details { display: flex; flex-direction: column; gap: 4px; flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .event-details h3 { font-size: 15px; line-height: 1.5; font-weight: 550; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

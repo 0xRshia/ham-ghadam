@@ -1,0 +1,20 @@
+.controls { display: grid; gap: 16px; margin-block: 16px; }
+.stage { display: grid; gap: 8px; justify-items: start; }
+.frame { position: relative; overflow: hidden; border-radius: 12px; background: var(--muted); display: grid; place-items: center; color: var(--muted-foreground, #888); font-size: .8rem; flex: none; }
+.frame img { display: block; inline-size: 100%; block-size: 100%; user-select: none; pointer-events: none; }
+.editable { cursor: grab; touch-action: none; outline: 1px solid var(--border); }
+.editable:active { cursor: grabbing; }
+.editable:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sliders { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.sliders .button, .sliders button { flex: none; }
+.sliders input[type=range] { min-height: auto; padding: 0; accent-color: var(--primary); }
+.previews { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.preview { display: grid; gap: 6px; margin: 0; }
+.preview figcaption { display: flex; flex-direction: column; font-size: .75rem; color: var(--muted-foreground, #888); }
+.prompts { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-block-start: 8px; }
+.prompts summary { cursor: pointer; font-weight: 600; }
+.prompt { display: grid; gap: 8px; margin-block-start: 12px; }
+.promptHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: .85rem; }
+.promptHead button { margin-inline-start: auto; }
+.prompt textarea { inline-size: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--background); color: var(--foreground); font: .8rem/1.6 ui-monospace, monospace; resize: vertical; }
+@media (max-width: 480px) { .stage .frame { max-inline-size: 100%; } }
