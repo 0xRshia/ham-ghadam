@@ -8169,7 +8169,7 @@
                 "properties": {
                   "data": {
                     "type": "string",
-                    "description": "JSON با card (keep، remove یا replace)، poster (keep یا replace)، card_framing، poster_framing و revision (برای جایگزینی پوستر)."
+                    "description": "JSON با card (keep، remove یا replace)، poster (keep یا replace) و revision برای جایگزینی پوستر. فقط card_framing و poster_framing تغییریافته را بفرستید. null قاب را به حالت پیش‌فرض برمی‌گرداند. برای کنترل ویرایش هم‌زمان، شیء اختیاری expected را با چهار مقدار اولیهٔ card_image، card_framing، poster_image (نشانی image یا در نبود آن thumbnail) و poster_framing بفرستید. هر چهار فیلد لازم و قابل null هستند. تغییر هم‌زمان همان عکس یا قاب با 409 رد می‌شود. مجموع فایل‌های نگه‌داشته‌شده و جدید کاور، پوستر و گالری حداکثر ۲۰ MiB است."
                   },
                   "card": {
                     "type": "string",

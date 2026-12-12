@@ -55,6 +55,13 @@ export function editRevision(value: unknown): number {
   return Number(value);
 }
 
+export function checkEventImageTotal(retained: Pick<EventMediaRow, "byte_size">[], uploads: ValidatedImage[]) {
+  const bytes = retained.reduce((sum, row) => sum + row.byte_size, 0)
+    + uploads.reduce((sum, upload) => sum + upload.bytes.byteLength, 0);
+  // Still permit metadata-only saves and removals on legacy oversized events.
+  if (uploads.length && bytes > MAX_EVENT_IMAGE_BYTES) throw new ApiError(413, faContent.totalImagesLimit);
+}
+
 async function selectMedia(id: string, data: Record<string, unknown>, uploads: ValidatedImage[], previous?: FastEvent) {
   const old = previous ? (await database().prepare("SELECT * FROM event_media WHERE event_id=? ORDER BY role,position").bind(id).all<EventMediaRow>()).results : [];
   const action = data.coverAction === undefined ? "keep" : data.coverAction;
@@ -83,20 +90,27 @@ async function selectMedia(id: string, data: Record<string, unknown>, uploads: V
     selected.push({ ...image, position });
   }
   if (galleryUploads.some((_, index) => !seen.has(`upload:${index}`))) throw new ApiError(400, fastCopy.invalidMedia);
-  const combined = [...retained, ...(coverUpload ? [coverUpload] : []), ...selected];
-  if (combined.reduce((total, item) => total + ("byte_size" in item ? item.byte_size : item.bytes.byteLength), 0) > MAX_EVENT_IMAGE_BYTES)
-    throw new ApiError(413, faContent.totalImagesLimit);
+  retained.push(...selected.filter((item): item is EventMediaRow => "storage_key" in item));
+  // Card writes don't change the event revision. Count them, but never replay
+  // an earlier snapshot over a card that the photo editor just saved.
+  checkEventImageTotal([...retained, ...old.filter(item => item.role === "card")], uploads);
   const media = await saveEventImages(id, [...(coverUpload ? [coverUpload] : []), ...selected.filter((item): item is ValidatedImage => "bytes" in item)]);
-  // The photo editor's card cover is managed separately and survives every event save.
-  const cards = old.filter(item => item.role === "card");
-  const rows = [...retained, ...cards, ...selected.filter((item): item is EventMediaRow => "storage_key" in item), ...media.rows];
+  const rows = [...retained, ...media.rows];
   const image = action === "keep" ? previous?.image ?? null : action === "remove" ? null : media.coverUrl;
   return { rows, newRows: media.rows, image };
 }
 
-function mediaInsert(row: EventMediaRow) {
+export function mediaInsert(row: EventMediaRow) {
   return database().prepare("INSERT INTO event_media(id,event_id,role,position,storage_key,content_type,byte_size,created_at) VALUES(?,?,?,?,?,?,?,?)")
     .bind(row.id, row.event_id, row.role, row.position, row.storage_key, row.content_type, row.byte_size, row.created_at);
+}
+
+// The card and event editors may upload concurrently. Recheck the combined
+// budget inside their transaction after inserting the new rows. A concurrent
+// change that no longer fits aborts the entire batch as a revision conflict.
+export function mediaBudgetGuard(eventId: string) {
+  return database().prepare(`UPDATE events SET revision=NULL WHERE id=?1
+    AND (SELECT SUM(byte_size) FROM event_media WHERE event_id=?1)>?2`).bind(eventId, MAX_EVENT_IMAGE_BYTES);
 }
 
 export async function saveFastEvent(data: Record<string, unknown>, uploads: ValidatedImage[], id?: string, sheet?: SheetEventWrite) {
@@ -145,8 +159,9 @@ export async function saveFastEvent(data: Record<string, unknown>, uploads: Vali
         AND NOT EXISTS(SELECT 1 FROM event_programs p,json_each(p.agenda_json) j WHERE p.event_id=events.id AND (?11 IS NULL OR ?12 IS NULL OR json_extract(j.value,'$.starts_at')<?11 OR json_extract(j.value,'$.ends_at')>?12))
         THEN revision+1 ELSE NULL END WHERE id=?19 RETURNING id`)
         .bind(...values,revision,eventId,Date.now(),organizer.organizer_name,organizer.organizer_id,instagram,input.originalPrice,schedule ? JSON.stringify(schedule) : null,teaser,externalBookingUrl),
-      db.prepare("DELETE FROM event_media WHERE event_id=?").bind(eventId),
+      db.prepare("DELETE FROM event_media WHERE event_id=? AND role IN ('gallery','cover')").bind(eventId),
       ...media.rows.map(mediaInsert),
+      ...(media.newRows.length ? [mediaBudgetGuard(eventId)] : []),
       ...(organizer.host_id !== previous.host_id || organizer.organizer_id !== (previous.organizer_id ?? previous.host_id) ? [
         db.prepare("UPDATE event_programs SET series_id=NULL,revision=revision+1 WHERE event_id=?").bind(eventId),
         db.prepare("DELETE FROM event_scanners WHERE event_id=?").bind(eventId),

@@ -75,6 +75,10 @@ jobs:
           npm run test:build-assets
           npm run test:docs:node
           npm run test:fast:node
+      - name: Check the photo editor and full poster viewer in Chromium
+        run: |
+          npx playwright install --only-shell chromium
+          npm run test:photos:browser
       - name: Verify isolated Docker deployment and persistent data
         run: npm run test:docker
 

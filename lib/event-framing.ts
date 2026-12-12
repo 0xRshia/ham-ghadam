@@ -7,7 +7,7 @@ export type PhotoFraming = { x: number; y: number; zoom: number };
 export const DEFAULT_FRAMING: PhotoFraming = { x: 50, y: 50, zoom: 1 };
 export const MAX_ZOOM = 4;
 
-const round = (value: number) => Math.round(value * 10) / 10;
+const round = (value: number, precision = 10) => Math.round(value * precision) / precision;
 
 /** A valid framing, or null for missing or invalid input (the default applies). */
 export function parseFraming(value: unknown): PhotoFraming | null {
@@ -19,7 +19,8 @@ export function parseFraming(value: unknown): PhotoFraming | null {
   const { x, y, zoom } = raw as Record<string, unknown>;
   if (![x, y, zoom].every(item => typeof item === "number" && Number.isFinite(item))) return null;
   if ((x as number) < 0 || (x as number) > 100 || (y as number) < 0 || (y as number) > 100 || (zoom as number) < 1 || (zoom as number) > MAX_ZOOM) return null;
-  return { x: round(x as number), y: round(y as number), zoom: round(zoom as number) };
+  // The slider moves in 0.05× steps. Keep both digits through storage and decoding.
+  return { x: round(x as number), y: round(y as number), zoom: round(zoom as number, 100) };
 }
 
 /** Inline style for an <img> that fills its frame. */

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { AppLink } from "@/components/event/app-navigation";
-import { api } from "@/lib/client";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { api, ClientError } from "@/lib/client";
 import { DEFAULT_FRAMING, framingStyle, MAX_ZOOM, PHOTO_FRAMES, type PhotoFraming } from "@/lib/event-framing";
 import type { FastEvent } from "@/lib/fast-types";
 import { IMAGE_FILE_ACCEPT } from "@/lib/media-policy";
@@ -25,11 +26,9 @@ export function aiPrompt(frame: Frame) {
 }
 
 function FramePreview({ src, frame, framing, alt }: { src: string | null; frame: Frame; framing: PhotoFraming; alt: string }) {
-  return <figure className={editor.preview}>
-    <div className={editor.frame} style={{ inlineSize: frame.width, blockSize: frame.height }}>
-      {/* Local previews include unsaved blob: files, which the media pipeline cannot resize. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src ? <img src={src} alt={alt} style={framingStyle(framing)} /> : <span>بدون تصویر</span>}
+  return <figure className={editor.preview} style={{ inlineSize: frame.width }}>
+    <div className={editor.frame} style={{ aspectRatio: `${frame.width} / ${frame.height}` }}>
+      {src ? <ResponsiveImage poster src={src} sizes="960px" loading="eager" alt={alt} style={framingStyle(framing)} /> : <span>بدون تصویر</span>}
     </div>
     <figcaption>{frame.label}<span dir="ltr">{frame.width}×{frame.height}</span></figcaption>
   </figure>;
@@ -54,17 +53,30 @@ function FramingControls({ src, frames, framing, onChange, disabled, alt }: {
   src: string | null; frames: readonly Frame[]; framing: PhotoFraming; onChange: (framing: PhotoFraming) => void; disabled: boolean; alt: string;
 }) {
   const main = frames[0];
-  const drag = useRef<{ x: number; y: number; start: PhotoFraming; width: number; height: number } | null>(null);
-  const scale = Math.min(1.4, 340 / main.width);
+  const drag = useRef<{ pointer: number; x: number; y: number; start: PhotoFraming; excessX: number; excessY: number } | null>(null);
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (disabled || !src || !event.isPrimary || event.button !== 0) return;
+    const image = event.currentTarget.querySelector("img");
+    if (!image?.naturalWidth || !image.naturalHeight) return;
+    const { width, height } = event.currentTarget.getBoundingClientRect();
+    // Each axis pans through just the image pixels outside the frame after cover and zoom.
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * framing.zoom;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      pointer: event.pointerId, x: event.clientX, y: event.clientY, start: framing,
+      excessX: image.naturalWidth * scale - width, excessY: image.naturalHeight * scale - height,
+    };
+  }
   function move(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current;
-    if (!current) return;
-    // Dragging right reveals more of the left side, like moving the photo itself.
-    const x = clamp(current.start.x - (event.clientX - current.x) / current.width * 100 / framing.zoom, 0, 100);
-    const y = clamp(current.start.y - (event.clientY - current.y) / current.height * 100 / framing.zoom, 0, 100);
+    if (disabled || !current || event.pointerId !== current.pointer) return;
+    const pan = (start: number, delta: number, excess: number) => excess < 0.5 ? start : clamp(start - delta / excess * 100, 0, 100);
+    const x = pan(current.start.x, event.clientX - current.x, current.excessX);
+    const y = pan(current.start.y, event.clientY - current.y, current.excessY);
     onChange({ ...framing, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
   }
   function nudge(event: KeyboardEvent<HTMLDivElement>) {
+    if (disabled || !src) return;
     const step = event.shiftKey ? 10 : 2;
     const delta = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key];
     if (!delta) return;
@@ -73,20 +85,13 @@ function FramingControls({ src, frames, framing, onChange, disabled, alt }: {
   }
   return <div className={editor.controls}>
     <div className={editor.stage}>
-      <div className={`${editor.frame} ${editor.editable}`} style={{ inlineSize: main.width * scale, blockSize: main.height * scale }}
+      <div className={`${editor.frame} ${editor.editable}`} style={{ maxInlineSize: 340, aspectRatio: `${main.width} / ${main.height}` }}
         role="slider" tabIndex={disabled || !src ? -1 : 0} aria-label={`جای عکس در ${main.label}؛ با کلیدهای جهت جابه‌جا کنید`}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(framing.x)}
         aria-valuetext={`افقی ${Math.round(framing.x)}٪، عمودی ${Math.round(framing.y)}٪`} aria-disabled={disabled || !src}
         onKeyDown={nudge}
-        onPointerDown={event => {
-          if (disabled || !src) return;
-          const box = event.currentTarget.getBoundingClientRect();
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { x: event.clientX, y: event.clientY, start: framing, width: box.width, height: box.height };
-        }}
-        onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src ? <img src={src} alt={alt} draggable={false} style={framingStyle(framing)} /> : <span>بدون تصویر</span>}
+        onPointerDown={startDrag} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
+        {src ? <ResponsiveImage poster src={src} sizes="960px" priority alt={alt} draggable={false} style={framingStyle(framing)} /> : <span>بدون تصویر</span>}
       </div>
       <p className={styles.muted}>عکس را درون قاب بکشید تا بخش مهم آن دیده شود. کلیدهای جهت دقیق‌تر جابه‌جا می‌کنند.</p>
     </div>
@@ -100,9 +105,47 @@ function FramingControls({ src, frames, framing, onChange, disabled, alt }: {
   </div>;
 }
 
+// Match the public poster variant for transparent padding before the first save.
+// Keep the original File for upload and bound the size of the local pixel scan.
+async function trimmedPreview(file: File) {
+  if (process.env.NEXT_PUBLIC_MEDIA_VARIANTS !== "true" || file.type === "image/jpeg") return null;
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+  const width = canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  try { ctx?.drawImage(bitmap, 0, 0, width, height); }
+  finally { bitmap.close(); }
+  if (!ctx) return null;
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (pixels[(y * width + x) * 4 + 3] <= 1) continue;
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = y;
+    }
+  }
+  if (right < left || (!left && !top && right === width - 1 && bottom === height - 1)) return null;
+  const cropped = ctx.getImageData(left, top, right - left + 1, bottom - top + 1);
+  canvas.width = cropped.width;
+  canvas.height = cropped.height;
+  ctx.putImageData(cropped, 0, 0);
+  return new Promise<Blob | null>(resolve => canvas.toBlob(resolve));
+}
+
 function useFilePreview() {
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    let cancelled = false;
+    void trimmedPreview(file).then(blob => {
+      if (blob && !cancelled) setUrl(URL.createObjectURL(blob));
+    }).catch(() => { /* Keep the unmodified preview if this browser cannot trim it. */ });
+    return () => { cancelled = true; };
+  }, [file]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   return { file, url, choose(next: File | null) { setFile(next); setUrl(next ? URL.createObjectURL(next) : null); } };
 }
@@ -116,7 +159,9 @@ export function EventPhotoEditor({ initial }: { initial: FastEvent }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [saved, setSaved] = useState(false);
   const original = poster.url ?? event.image ?? event.thumbnail;
   const cardSource = card.url ?? (removeCard ? null : event.card_image) ?? original;
-  const dirty = !!card.file || !!poster.file || removeCard || !same(cardFraming, event.card_framing) || !same(posterFraming, event.poster_framing);
+  const cardChanged = !same(cardFraming, event.card_framing);
+  const posterChanged = !same(posterFraming, event.poster_framing);
+  const dirty = !!card.file || !!poster.file || removeCard || cardChanged || posterChanged;
   useEffect(() => {
     if (!dirty) return;
     const warn = (unload: BeforeUnloadEvent) => { unload.preventDefault(); unload.returnValue = ""; };
@@ -130,15 +175,20 @@ export function EventPhotoEditor({ initial }: { initial: FastEvent }) {
     setError(""); setSaved(false); target.choose(file);
   }
   async function save() {
+    if (busy || !dirty) return;
     setBusy(true); setError(""); setSaved(false);
     try {
       const form = new FormData();
       form.set("data", JSON.stringify({
         revision: event.revision,
+        expected: {
+          card_image: event.card_image ?? null, card_framing: event.card_framing ?? null,
+          poster_image: event.image ?? event.thumbnail ?? null, poster_framing: event.poster_framing ?? null,
+        },
         card: card.file ? "replace" : removeCard ? "remove" : "keep",
         poster: poster.file ? "replace" : "keep",
-        card_framing: same(cardFraming, DEFAULT_FRAMING) ? null : cardFraming,
-        poster_framing: same(posterFraming, DEFAULT_FRAMING) ? null : posterFraming,
+        ...(cardChanged ? { card_framing: same(cardFraming, DEFAULT_FRAMING) ? null : cardFraming } : {}),
+        ...(posterChanged ? { poster_framing: same(posterFraming, DEFAULT_FRAMING) ? null : posterFraming } : {}),
       }));
       if (card.file) form.set("card", card.file);
       if (poster.file) form.set("cover", poster.file);
@@ -146,11 +196,15 @@ export function EventPhotoEditor({ initial }: { initial: FastEvent }) {
       setEvent(result.event); card.choose(null); poster.choose(null); setRemoveCard(false);
       setCardFraming(result.event.card_framing ?? DEFAULT_FRAMING); setPosterFraming(result.event.poster_framing ?? DEFAULT_FRAMING);
       setSaved(true);
-    } catch (error) { setError((error as Error).message); }
+    } catch (error) {
+      setError(error instanceof ClientError && error.status === 409
+        ? "این عکس یا اطلاعات رویداد هم‌زمان تغییر کرده است. صفحه را تازه کنید و قاب‌بندی جدید را بررسی کنید."
+        : (error as Error).message);
+    }
     finally { setBusy(false); }
   }
   return <>
-    <div className={styles.heading}><div><h1>عکس‌های {event.title}</h1><p>کاور کارت‌ها و پوستر اصلی صفحهٔ رویداد</p></div>
+    <div className={styles.heading}><div className={editor.title}><h1>عکس‌های {event.title}</h1><p>کاور کارت‌ها و پوستر اصلی صفحهٔ رویداد</p></div>
       <div className={styles.actions}><AppLink className="button outline" href={`/events/${encodeURIComponent(event.id)}`}>مشاهدهٔ رویداد</AppLink><AppLink className="button outline" href={`/fast/events/${encodeURIComponent(event.id)}`}>ویرایش رویداد</AppLink></div></div>
     <p className={styles.notice}>عکس‌ها در هر قاب بدون کشیدگی و متناسب پر می‌شوند. با کشیدن و بزرگ‌نمایی، بخشی را که باید دیده شود انتخاب کنید. کاربر با زدن پوستر در صفحهٔ رویداد، نسخهٔ کامل آن را با حاشیه می‌بیند.</p>
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
