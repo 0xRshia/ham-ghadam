@@ -49,11 +49,8 @@ export function EventPoster({ src, alt = "", sizes, priority = false }: {
 }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   if (!src || src === failedImage) return <span className="el-event-placeholder" aria-hidden="true"><ImageIcon size={32}/></span>;
-  const image = { poster: true, src, sizes, priority };
-  return <>
-    <ResponsiveImage {...image} className="el-poster-art" alt={alt} onError={() => setFailedImage(src)} />
-    <ResponsiveImage {...image} className="el-poster-fill" aria-hidden="true" alt="" />
-  </>;
+  return <ResponsiveImage poster src={src} sizes={sizes} priority={priority} className="el-poster-art"
+    alt={alt} onError={() => setFailedImage(src)} />;
 }
 
 export function EventCard({ event, variant = "card", priority = false }: {

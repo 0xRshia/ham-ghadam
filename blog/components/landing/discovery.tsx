@@ -38,10 +38,7 @@ function EventCards({ events, compact = false }: { events: LandingEvent[]; compa
       };
       return <a key={event.id} href={event.href} className={poster ? "event-card" : "event-card without-poster"}>
         <span className="event-print">
-          {poster && <>
-            <img className="poster" {...poster} loading="lazy" decoding="async" alt="" />
-            <img className="poster-fill" {...poster} loading="lazy" decoding="async" alt="" aria-hidden="true" />
-          </>}
+          {poster && <img className="poster" {...poster} loading="lazy" decoding="async" alt="" />}
         </span>
         <div className="event-details">
           <h3>{event.title}</h3>

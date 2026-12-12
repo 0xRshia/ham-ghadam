@@ -69,10 +69,7 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-event-card .el-event-image { block-size: var(--el-card-image-height); }
 .el-event-copy { min-inline-size: 0; }
 .el-event-distance { font-size: var(--el-font-10); color: var(--el-muted); }
-/* The artwork and its soft fill share the same responsive source and fixed frame. */
-.el-poster-card .el-event-image, .el-detail-poster { isolation: isolate; }
-.el-poster-card .el-event-image > .el-poster-art, .el-detail-poster > .el-poster-art { position: relative; z-index: 1; object-fit: contain; }
-.el-poster-fill { position: absolute; inset: 0; transform: scale(1.2); filter: blur(12px) brightness(.8); pointer-events: none; }
+.el-event-image > .el-poster-art, .el-detail-poster > .el-poster-art { object-fit: fill; }
 .el-poster-card { --el-muted: var(--el-greyscale-500); }
 .dark .el-poster-card { --el-muted: var(--el-greyscale-300); }
 .el-poster-card .el-event-copy { display: flex; flex-direction: column; flex: 1; gap: var(--el-space-4); }

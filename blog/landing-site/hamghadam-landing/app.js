@@ -60,7 +60,6 @@ function eventCard(event, compact) {
     image.removeAttribute("srcset");
     image.src = "hamghadam-landing/assets/fondogh-mark.png";
     image.classList.add("missing");
-    card.querySelector(".poster-fill")?.remove();
   };
   if (url) {
     if (url.origin === appOrigin && /^\/api\/media\/[a-f0-9-]+$/.test(url.pathname)) {
@@ -69,14 +68,9 @@ function eventCard(event, compact) {
         url.href + "?poster=1&w=" + width + "&v=1 " + width + "w").join(", ");
     }
     image.src = url.href;
-    const fill = image.cloneNode();
-    fill.className = "poster-fill";
-    fill.setAttribute("aria-hidden", "true");
-    image.after(fill);
     image.addEventListener("error", () => {
       if (image.srcset) {
         image.removeAttribute("srcset");
-        fill.removeAttribute("srcset");
         image.addEventListener("error", fallback, { once: true });
       } else fallback();
     }, { once: true });

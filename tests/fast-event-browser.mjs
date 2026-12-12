@@ -140,7 +140,7 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false,'Event cards and five navigation links fit the viewport');
     const city = pricedCard.locator('.el-location span');
     assert.ok(await city.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1),'City is visible alongside the details link');
-    assert.equal(await pricedCard.locator('.el-poster-art').evaluate(el=>getComputedStyle(el).objectFit),'contain');
+    assert.equal(await pricedCard.locator('.el-event-image > img').evaluate(el=>getComputedStyle(el).objectFit),'fill');
     if(width===320)await pricedCard.screenshot({path:'/tmp/hamghadam-price-card-mobile.png'});
   }
   await page.getByRole('link',{name:'کافه‌گردی',exact:true}).click();
