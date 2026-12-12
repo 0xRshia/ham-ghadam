@@ -48,6 +48,14 @@ async function sample(frame) {
   return red > 200 && blue < 50 ? "red" : blue > 200 && red < 50 ? "blue" : "unexpected";
 }
 
+async function waitForEditor(page) {
+  // Streaming can briefly leave both the hidden server copy and the mounted
+  // form in the DOM. Only inspect the two controls the admin can actually use.
+  const zoom = page.locator("form input[type=range]:visible");
+  await zoom.nth(1).waitFor();
+  return zoom;
+}
+
 async function save(page, status = 200) {
   await delay(110); // The admin session has a 100ms write cooldown.
   const response = page.waitForResponse(r => r.url() === `${origin}/api/fast/events/${id}/photos` && r.request().method() === "POST");
@@ -81,7 +89,8 @@ try {
   const editor = `/fast/events/${id}/photos`;
   const page = await context.newPage();
   await page.goto(editor);
-  const sections = page.locator("form section");
+  await waitForEditor(page);
+  const sections = page.locator("form:visible section");
   const card = sections.first(), poster = sections.last();
   await card.locator("summary").click();
   await poster.locator("summary").click();
@@ -128,7 +137,8 @@ try {
   // Start from the same snapshot. Each tab changes only one side of the editor.
   const other = await context.newPage();
   await other.goto(editor);
-  for (const [section, key] of [[card, "Shift+ArrowRight"], [other.locator("form section").last(), "Shift+ArrowDown"]]) {
+  await waitForEditor(other);
+  for (const [section, key] of [[card, "Shift+ArrowRight"], [other.locator("form:visible section").last(), "Shift+ArrowDown"]]) {
     const frame = section.locator("[role=slider]");
     await frame.locator("img").evaluate(img => img.decode());
     assert.equal(await sample(frame), "blue");
@@ -145,7 +155,8 @@ try {
   await poster.locator("[role=slider]").press("ArrowDown");
   await save(page, 409);
   await other.reload();
-  assert.deepEqual(await other.locator("form input[type=range]").evaluateAll(inputs => inputs.map(i => i.valueAsNumber)), [1.05, 1.05]);
+  const restored = await waitForEditor(other);
+  assert.deepEqual(await restored.evaluateAll(inputs => inputs.map(i => i.valueAsNumber)), [1.05, 1.05]);
 
   for (const [url, selector, src, position] of [
     ["/events?view=all", ".el-event-list .el-event-image img", uploaded.card_image, "30% 50%"],
