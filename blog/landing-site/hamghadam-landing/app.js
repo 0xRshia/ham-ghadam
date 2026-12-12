@@ -58,9 +58,9 @@ function eventCard(event, compact) {
   const url = event.poster && new URL(event.poster);
   const fallback = () => {
     image.removeAttribute("srcset");
+    image.removeAttribute("style");
     image.src = "hamghadam-landing/assets/fondogh-mark.png";
     image.classList.add("missing");
-    card.querySelector(".poster-fill")?.remove();
   };
   if (url) {
     if (url.origin === appOrigin && /^\/api\/media\/[a-f0-9-]+$/.test(url.pathname)) {
@@ -69,14 +69,18 @@ function eventCard(event, compact) {
         url.href + "?poster=1&w=" + width + "&v=1 " + width + "w").join(", ");
     }
     image.src = url.href;
-    const fill = image.cloneNode();
-    fill.className = "poster-fill";
-    fill.setAttribute("aria-hidden", "true");
-    image.after(fill);
+    // Fill the frame proportionally around the event app's focal point and zoom.
+    if (event.framing) {
+      const origin = event.framing.x + "% " + event.framing.y + "%";
+      image.style.objectPosition = origin;
+      if (event.framing.zoom > 1) {
+        image.style.transform = "scale(" + event.framing.zoom + ")";
+        image.style.transformOrigin = origin;
+      }
+    }
     image.addEventListener("error", () => {
       if (image.srcset) {
         image.removeAttribute("srcset");
-        fill.removeAttribute("srcset");
         image.addEventListener("error", fallback, { once: true });
       } else fallback();
     }, { once: true });

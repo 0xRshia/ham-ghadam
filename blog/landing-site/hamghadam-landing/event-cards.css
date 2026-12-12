@@ -1,9 +1,7 @@
 .event-card { position: relative; min-inline-size: 0; color: var(--ink); }
 .event-print { position: relative; display: block; overflow: hidden; background: var(--inset); }
-.event-print .poster, .event-print .poster-fill { inline-size: 100%; block-size: 100%; }
-.event-print .poster { display: block; position: relative; z-index: 1; object-fit: contain; }
-.event-print .poster-fill { position: absolute; inset: 0; object-fit: cover; transform: scale(1.2); filter: blur(12px) brightness(.8); }
-.event-print .missing { padding: 20%; }
+.event-print .poster { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.event-print .missing { padding: 20%; object-fit: contain; }
 .event-details { display: flex; flex-direction: column; gap: 4px; flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .event-details h3 { font-size: 15px; line-height: 1.5; font-weight: 550; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .event-bottom, .event-meta, .event-schedule { display: flex; align-items: center; }

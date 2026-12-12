@@ -1,6 +1,6 @@
 "use client";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowUpRight, CalendarPlus, Heart, Share2 } from "lucide-react";
 import { AppLink } from "@/components/event/app-navigation";
 import { useResource } from "@/hooks/use-resource";
@@ -14,6 +14,7 @@ import { type EventDetailData, clock, date } from "@/lib/types";
 import { copy } from "@/locales/fa";
 import { Button, Header, ErrorState, LoadingState, SourceIcon, useFavorites } from "./primitives";
 import { DateBadge, EventPoster, ListedPrice, listedPrice } from "./event-card";
+import { PhotoViewer } from "./photo-viewer";
 import { EventDescription } from "./event-description";
 import { FigmaIcon } from "./source-icon";
 import { OrganizerRow } from "./community";
@@ -48,6 +49,8 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   const [playingVideo, setPlayingVideo] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
+  const [viewingPhoto, setViewingPhoto] = useState(false);
+  const closePhoto = useCallback(() => setViewingPhoto(false), []);
   const { ids, toggle, loading: favoriteLoading, error: favoriteError } = useFavorites();
   const saved = ids.includes(id);
   const now = useDeadlineClock(event ? registrationClosesAt(event) ?? event.registration_ends_at ?? undefined : undefined, 60000, event?.serverNow);
@@ -75,7 +78,9 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
     <Header actions={<><button className="el-icon-button" aria-label={copy.share} onClick={() => setSharing(true)}><Share2 size={24} aria-hidden="true" /></button><button className="el-icon-button el-favorite-button" aria-label={saved ? copy.saved : copy.save} aria-pressed={saved} disabled={favoriteLoading} data-celebrating={celebrating && saved ? "true" : undefined} onClick={() => void toggleFavorite()}><span className="el-heart-motion" onAnimationEnd={() => setCelebrating(false)}><Heart size={24} fill={saved ? "currentColor" : "none"} aria-hidden="true" /></span>{celebrating && saved && <span className="el-heart-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>}</button></>} />
     <div className="el-detail-content">
       <div className="el-detail-hero el-detail-poster">
-        <EventPoster src={poster} alt={event.title} priority sizes="(max-width: 375px) calc(100vw - 48px), 327px" />
+        {poster ? <button type="button" className="el-detail-hero-button" aria-label={`نمایش کامل تصویر ${event.title}`} onClick={() => setViewingPhoto(true)}>
+          <EventPoster src={poster} framing={event.poster_framing} alt={event.title} priority sizes="(max-width: 375px) calc(100vw - 48px), 327px" />
+        </button> : <EventPoster src={poster} alt={event.title} sizes="327px" />}
       </div>
       <div className="el-detail-controls">
         {teaser && <a className="el-event-teaser" href={teaser} target="_blank" rel="noopener noreferrer" title={eventTeaserCopy.action}><FigmaIcon screen={45} name="camera" size={20} /><span>{eventTeaserCopy.heroAction}</span></a>}
@@ -111,5 +116,6 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
     </footer>}
     {playingVideo && event.program?.video_url && <EventVideo url={event.program.video_url} poster={event.image} title={event.title} onClose={()=>setPlayingVideo(false)}/>}
     {sharing && <EventShare event={event} onClose={() => setSharing(false)} />}
+    {viewingPhoto && poster && <PhotoViewer src={poster} alt={event.title} onClose={closePhoto} />}
   </main>;
 }

@@ -66,6 +66,9 @@ export const events = sqliteTable(
     instagram_url: text("instagram_url"),
     teaser_url: text("teaser_url"),
     external_booking_url: text("external_booking_url"),
+    card_image: text("card_image"),
+    card_framing: text("card_framing"),
+    poster_framing: text("poster_framing"),
     title: text("title").notNull(),
     description: text("description").notNull(),
     category: text("category").notNull(),
@@ -121,7 +124,7 @@ export const eventPrograms = sqliteTable("event_programs", {
 export const eventMedia = sqliteTable("event_media", {
   id: text("id").primaryKey(),
   event_id: text("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
-  role: text("role", { enum: ["cover", "gallery"] }).notNull(),
+  role: text("role", { enum: ["cover", "gallery", "card"] }).notNull(),
   position: integer("position").notNull(),
   storage_key: text("storage_key").notNull().unique(),
   content_type: text("content_type").notNull(),

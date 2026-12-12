@@ -69,10 +69,8 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-event-card .el-event-image { block-size: var(--el-card-image-height); }
 .el-event-copy { min-inline-size: 0; }
 .el-event-distance { font-size: var(--el-font-10); color: var(--el-muted); }
-/* The artwork and its soft fill share the same responsive source and fixed frame. */
-.el-poster-card .el-event-image, .el-detail-poster { isolation: isolate; }
-.el-poster-card .el-event-image > .el-poster-art, .el-detail-poster > .el-poster-art { position: relative; z-index: 1; object-fit: contain; }
-.el-poster-fill { position: absolute; inset: 0; transform: scale(1.2); filter: blur(12px) brightness(.8); pointer-events: none; }
+/* Photos fill each frame proportionally; the admin's focal point and zoom arrive as inline styles. */
+.el-poster-art { inline-size: 100%; block-size: 100%; display: block; object-fit: cover; }
 .el-poster-card { --el-muted: var(--el-greyscale-500); }
 .dark .el-poster-card { --el-muted: var(--el-greyscale-300); }
 .el-poster-card .el-event-copy { display: flex; flex-direction: column; flex: 1; gap: var(--el-space-4); }
@@ -169,6 +167,22 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-detail-content { padding: var(--el-space-12) var(--el-gutter) var(--el-gutter); }
 .el-detail-hero { aspect-ratio: 327 / 240; border-radius: var(--el-radius-16); overflow: hidden; background: var(--el-inset); }
 .el-detail-hero > img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.el-detail-hero-button { display: block; inline-size: 100%; block-size: 100%; padding: 0; border: 0; background: none; overflow: hidden; cursor: zoom-in; }
+.el-detail-hero-button:focus-visible { outline: 2px solid var(--el-accent); outline-offset: -2px; }
+/* Full original photo: its own proportions, margins, and zoom with native panning. */
+.el-photo-viewer { position: fixed; inset: 0; inline-size: 100%; block-size: 100dvh; max-inline-size: none; max-block-size: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--el-greyscale-900); color: var(--el-others-white); }
+.el-photo-viewer[open] { display: flex; flex-direction: column; }
+.el-photo-viewer::backdrop { background: var(--el-greyscale-900); }
+.el-photo-viewer-actions { display: flex; justify-content: space-between; padding: calc(var(--el-space-12) + env(safe-area-inset-top)) var(--el-gutter) var(--el-space-8); }
+.el-photo-viewer .el-icon-button { min-inline-size: 44px; block-size: 44px; border-radius: 50%; color: var(--el-others-white); background: rgb(255 255 255 / 12%); }
+.el-app .el-photo-viewer .lucide { color: inherit; }
+.el-app .el-photo-viewer .el-icon-button:focus-visible { outline-color: currentColor; }
+.el-photo-viewer-stage { flex: 1; min-block-size: 0; display: flex; padding: var(--el-space-8) var(--el-gutter) calc(var(--el-gutter) + env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; touch-action: manipulation; }
+.el-photo-viewer-stage:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+/* Auto margins centre smaller images but collapse on overflow, keeping both edges reachable in RTL. */
+.el-photo-viewer-stage > img { flex: none; margin: auto; display: block; max-inline-size: 100%; max-block-size: 100%; inline-size: auto; block-size: auto; object-fit: contain; cursor: zoom-in; user-select: none; }
+.el-photo-viewer-zoomed > img { max-inline-size: none; max-block-size: none; inline-size: 250%; cursor: zoom-out; }
+@media (min-width: 768px) { .el-photo-viewer-zoomed > img { inline-size: 160%; } }
 .el-detail-content > h1 { font-size: var(--el-font-20); font-weight: var(--weight-bold); line-height: 1.4; margin-block-start: var(--el-space-16); }
 .el-event-calendar { display: flex; align-items: center; gap: var(--el-space-16); margin-block: var(--el-space-24); }
 .el-event-calendar strong { font-weight: var(--weight-medium); }

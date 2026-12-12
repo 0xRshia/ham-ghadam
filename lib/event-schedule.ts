@@ -1,5 +1,6 @@
 import { digits, date, clock } from "./types";
 import { parsePersianDate } from "./persian-date";
+import { parseFraming } from "./event-framing";
 
 const DAY = 86400000;
 const OFFSET = 210 * 60000;
@@ -101,7 +102,11 @@ export function sheetExactTimes(schedule: FlexibleSchedule) {
 }
 export function decodeEvent<T extends object>(row: T) {
   const { schedule_json, ...rest } = row as T & { schedule_json?: string | null; teaser_url?: string | null };
-  return { ...rest, teaser: rest.teaser_url ?? null, ...(Object.hasOwn(rest, "sheet_managed") ? { sheet_managed: !!(rest as Record<string, unknown>).sheet_managed } : {}), schedule: schedule_json ? JSON.parse(schedule_json) as FlexibleSchedule : null };
+  const framing = Object.hasOwn(rest, "card_framing") || Object.hasOwn(rest, "poster_framing") ? {
+    card_framing: parseFraming((rest as Record<string, unknown>).card_framing),
+    poster_framing: parseFraming((rest as Record<string, unknown>).poster_framing),
+  } : {};
+  return { ...rest, teaser: rest.teaser_url ?? null, ...framing, ...(Object.hasOwn(rest, "sheet_managed") ? { sheet_managed: !!(rest as Record<string, unknown>).sheet_managed } : {}), schedule: schedule_json ? JSON.parse(schedule_json) as FlexibleSchedule : null };
 }
 export function tehranDay(now: number) { return Math.floor((now + OFFSET) / DAY) * DAY - OFFSET; }
 

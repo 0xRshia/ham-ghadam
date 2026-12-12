@@ -9,6 +9,7 @@ import { DISCOVERY_ONLY } from "@/lib/product-mode";
 import { eventSoldOut } from "@/lib/registration";
 import { TicketPrice } from "./ticket-price";
 import { scheduleDateLabel, scheduleTimeLabel, tehranDay, type FlexibleSchedule } from "@/lib/event-schedule";
+import { framingStyle, type PhotoFraming } from "@/lib/event-framing";
 
 export { Price } from "./price";
 // In discovery mode only an explicitly entered event price is announced. A stored
@@ -44,16 +45,14 @@ export function DateBadge({ value, endsAt, schedule }: { value: number | null; e
   const content = <>{days ? <strong>{days}</strong> : <CalendarDays size={16} aria-hidden="true" />}<span>{months}</span></>;
   return first != null && (!schedule || knownDates.length === 1) ? <time className={className} dateTime={new Date(first).toISOString()} aria-label={label} title={label}>{content}</time> : <span className={className} aria-label={label} title={label}>{content}</span>;
 }
-export function EventPoster({ src, alt = "", sizes, priority = false }: {
-  src?: string | null; alt?: string; sizes: string; priority?: boolean;
+/** A photo that fills its frame proportionally around the admin's focal point and zoom. */
+export function EventPoster({ src, alt = "", sizes, priority = false, framing }: {
+  src?: string | null; alt?: string; sizes: string; priority?: boolean; framing?: PhotoFraming | null;
 }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   if (!src || src === failedImage) return <span className="el-event-placeholder" aria-hidden="true"><ImageIcon size={32}/></span>;
-  const image = { poster: true, src, sizes, priority };
-  return <>
-    <ResponsiveImage {...image} className="el-poster-art" alt={alt} onError={() => setFailedImage(src)} />
-    <ResponsiveImage {...image} className="el-poster-fill" aria-hidden="true" alt="" />
-  </>;
+  return <ResponsiveImage poster src={src} sizes={sizes} priority={priority} className="el-poster-art"
+    style={framingStyle(framing)} alt={alt} onError={() => setFailedImage(src)} />;
 }
 
 export function EventCard({ event, variant = "card", priority = false }: {
@@ -62,13 +61,14 @@ export function EventCard({ event, variant = "card", priority = false }: {
   priority?: boolean;
 }) {
   const href = `/events/${encodeURIComponent(event.id)}`;
-  const image = variant === "feature" ? event.image || event.thumbnail : event.thumbnail || event.image;
+  // An admin-made card cover takes precedence over the original poster in every card frame.
+  const image = event.card_image || (variant === "feature" ? event.image || event.thumbnail : event.thumbnail || event.image);
   const scheduleId = useId();
   const timeLabel = scheduleTimeLabel(event);
   const soldOut = eventSoldOut(event);
   return <article className={`el-event-${variant} el-poster-card`}>
     <AppLink className="el-event-image" href={href} tabIndex={-1} aria-hidden="true">
-      <EventPoster src={image} priority={priority} sizes={variant === "list" ? "88px" : variant === "feature" ? "250px" : "240px"} />
+      <EventPoster src={image} framing={event.card_framing} priority={priority} sizes={variant === "list" ? "88px" : variant === "feature" ? "250px" : "240px"} />
     </AppLink>
     <div className="el-event-copy">
       <h3><AppLink href={href} aria-describedby={scheduleId}>{event.title}</AppLink></h3>

@@ -32,6 +32,10 @@ export type EventItem = {
   capacity: number | null;
   image: string | null;
   thumbnail: string | null;
+  /** Optional cover made for card frames; cards fall back to image. */
+  card_image?: string | null;
+  card_framing?: import("./event-framing").PhotoFraming | null;
+  poster_framing?: import("./event-framing").PhotoFraming | null;
   published: number;
   sample: number;
   created_at: number | null;

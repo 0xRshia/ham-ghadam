@@ -8130,6 +8130,110 @@
         }
       }
     },
+    "/api/fast/events/{id}/photos": {
+      "post": {
+        "tags": [
+          "مدیریت سریع"
+        ],
+        "summary": "ویرایش و قاب‌بندی عکس‌های رویداد",
+        "operationId": "postFastEventsIdPhotos",
+        "description": "کاور جداگانهٔ کارت‌ها (فایل card)، جایگزینی پوستر اصلی (فایل cover) و قاب‌بندی هر کدام را ذخیره می‌کند. عکس‌ها در هر قاب بدون کشیدگی و متناسب پر می‌شوند و card_framing و poster_framing نقطهٔ کانونی و بزرگ‌نمایی آن را تعیین می‌کنند. قاب‌بندی و کاور کارت revision را تغییر نمی‌دهند؛ جایگزینی پوستر revision فعلی را لازم دارد و آن را افزایش می‌دهد. پوستر رویداد متصل به شیت با 409 رد می‌شود. فایل‌های قبلی برای سازگاری پشتیبان باقی می‌مانند.",
+        "security": [
+          {
+            "FastSessionCookie": []
+          }
+        ],
+        "x-source": "app/api/fast/events/[id]/photos/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data"
+                ],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "description": "JSON با card (keep، remove یا replace)، poster (keep یا replace) و revision برای جایگزینی پوستر. فقط card_framing و poster_framing تغییریافته را بفرستید. null قاب را به حالت پیش‌فرض برمی‌گرداند. برای کنترل ویرایش هم‌زمان، شیء اختیاری expected را با چهار مقدار اولیهٔ card_image، card_framing، poster_image (نشانی image یا در نبود آن thumbnail) و poster_framing بفرستید. هر چهار فیلد لازم و قابل null هستند. تغییر هم‌زمان همان عکس یا قاب با 409 رد می‌شود. مجموع فایل‌های نگه‌داشته‌شده و جدید کاور، پوستر و گالری حداکثر ۲۰ MiB است."
+                  },
+                  "card": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "کاور کارت‌ها؛ JPEG، PNG یا WebP."
+                  },
+                  "cover": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "پوستر اصلی جایگزین؛ JPEG، PNG یا WebP."
+                  }
+                }
+              },
+              "encoding": {
+                "data": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "event": {
+                      "$ref": "#/components/schemas/FastEvent"
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
     "/api/fast/events/{id}/program": {
       "get": {
         "tags": [
@@ -10479,6 +10583,65 @@
           },
           "external_booking_url": {
             "$ref": "#/components/schemas/ExternalBookingUrl"
+          },
+          "card_image": {
+            "type": "string",
+            "nullable": true,
+            "description": "کاور جداگانهٔ کارت‌ها؛ بدون آن کارت‌ها از image استفاده می‌کنند."
+          },
+          "card_framing": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "x",
+              "y",
+              "zoom"
+            ],
+            "description": "نقطهٔ کانونی (درصد) و بزرگ‌نمایی عکس در قاب‌ها؛ null یعنی وسط و اندازهٔ کامل.",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4
+              }
+            }
+          },
+          "poster_framing": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "x",
+              "y",
+              "zoom"
+            ],
+            "description": "نقطهٔ کانونی (درصد) و بزرگ‌نمایی عکس در قاب‌ها؛ null یعنی وسط و اندازهٔ کامل.",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4
+              }
+            }
           },
           "teaser_url": {
             "type": "string",

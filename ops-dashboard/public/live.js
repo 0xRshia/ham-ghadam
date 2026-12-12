@@ -81,6 +81,7 @@ function rowActions(kind, row, caps = {}) {
   }
   if (kind === 'events') {
     items.push(`<a class="icon-button row-button" href="/studio/?event=${esc(encodeURIComponent(row.id))}" target="_blank" rel="noopener noreferrer" title="ساخت پوستر در استودیو" aria-label="ساخت پوستر برای ${esc(row.title)}">${icon('image',17)}</a>`);
+    if (caps.canEditFast) items.push(`<a class="icon-button row-button" href="/fast/events/${esc(encodeURIComponent(row.id))}/photos" title="ویرایش و قاب‌بندی عکس‌ها" aria-label="ویرایش عکس‌های ${esc(row.title)}">${icon('crop',17)}</a>`);
   }
   if (kind === 'events' && caps.canManageSite && !row.sheetManaged && Number.isSafeInteger(row.revision)) {
     const nextPublished = row.state !== 'published';

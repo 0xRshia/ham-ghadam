@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import sharp from "sharp";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : "playwright");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "image-browser-"));
@@ -12,14 +13,71 @@ const origin = "http://127.0.0.1:5194";
 const env = { ...process.env, DATABASE_PATH: path.join(directory, "db.sqlite"), MEDIA_PATH: path.join(directory, "media"), APP_ORIGIN: origin, HOST: "127.0.0.1", PORT: "5194", SEED_SAMPLE_EVENTS: "false" };
 assert.equal(spawnSync(process.execPath, ["scripts/migrate-node.mjs"], { env }).status, 0);
 const db = new DatabaseSync(env.DATABASE_PATH);
-const id = crypto.randomUUID(), mediaId = crypto.randomUUID(), key = `${crypto.randomUUID()}.png`;
 fs.mkdirSync(env.MEDIA_PATH);
-const source = fs.readFileSync("public/illustrations/events-light.png");
-fs.writeFileSync(path.join(env.MEDIA_PATH, key), source);
-db.prepare("INSERT INTO events(id,title,description,category,venue,address,city,price,published,sample,starts_at,ends_at,image) VALUES(?,?,?,?,?,?,?,0,1,0,?,?,?)")
-  .run(id, "آزمون تصویر", "بررسی تصویر واقعی در پایگاه ایزوله", "books", "محل آزمون", "نشانی", "تهران", Date.now() + 86400000, Date.now() + 90000000, `/api/media/${mediaId}`);
-db.prepare("INSERT INTO event_media(id,event_id,storage_key,content_type,byte_size,role,position,created_at) VALUES(?,?,?,?,?,'cover',0,?)")
-  .run(mediaId, id, key, "image/png", source.length, Date.now());
+async function seedPoster(width, height) {
+  const id = crypto.randomUUID(), mediaId = crypto.randomUUID(), key = `${crypto.randomUUID()}.png`;
+  // The optimized hero can trim transparent edges, but opening it must restore the original canvas.
+  const source = await sharp("public/illustrations/events-light.png")
+    .resize(width, height, { fit: "contain", background: "#00000000" }).png().toBuffer();
+  fs.writeFileSync(path.join(env.MEDIA_PATH, key), source);
+  db.prepare("INSERT INTO events(id,title,description,category,venue,address,city,price,published,sample,starts_at,ends_at,image) VALUES(?,?,?,?,?,?,?,0,1,0,?,?,?)")
+    .run(id, "آزمون تصویر", "بررسی تصویر واقعی در پایگاه ایزوله", "books", "محل آزمون", "نشانی", "تهران", Date.now() + 86400000, Date.now() + 90000000, `/api/media/${mediaId}`);
+  db.prepare("INSERT INTO event_media(id,event_id,storage_key,content_type,byte_size,role,position,created_at) VALUES(?,?,?,?,?,'cover',0,?)")
+    .run(mediaId, id, key, "image/png", source.length, Date.now());
+  return { id, mediaId, width, height, bytes: source.length };
+}
+const portrait = await seedPoster(1440, 2160), landscape = await seedPoster(2160, 1080);
+
+async function checkViewer(page, poster, mobile) {
+  const trigger = page.locator(".el-detail-hero-button");
+  const dialog = page.locator(".el-photo-viewer[open]");
+  const image = dialog.locator("img");
+  const zoom = dialog.locator("button[aria-pressed]");
+  await trigger.click();
+  await dialog.waitFor();
+  const initial = await image.evaluate(async img => {
+    await img.decode();
+    const box = img.getBoundingClientRect(), stage = img.parentElement.getBoundingClientRect();
+    return { source: img.currentSrc, dimensions: [img.naturalWidth, img.naturalHeight],
+      fits: box.left > stage.left && box.right < stage.right && box.top > stage.top && box.bottom < stage.bottom,
+      proportional: Math.abs(box.width - box.height * img.naturalWidth / img.naturalHeight) < 1 };
+  });
+  assert.equal(initial.source, `${origin}/api/media/${poster.mediaId}`);
+  assert.deepEqual(initial.dimensions, [poster.width, poster.height]);
+  assert.ok(initial.fits && initial.proportional, "The whole poster fits with margins at its original aspect ratio");
+  assert.deepEqual(await dialog.locator("button svg").evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color)),
+    ["rgb(255, 255, 255)", "rgb(255, 255, 255)"], "Both controls contrast with the dark viewer");
+  assert.ok(await dialog.evaluate(el => el.matches(":modal") && document.activeElement === el.querySelector("button")));
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await zoom.evaluate(button => document.activeElement === button), "Focus stays in the modal");
+  await page.keyboard.press("Enter");
+  const enlarged = dialog.locator(".el-photo-viewer-zoomed");
+  await enlarged.waitFor();
+  assert.ok(await enlarged.evaluate(stage => {
+    const img = stage.querySelector("img"), view = stage.getBoundingClientRect();
+    if (getComputedStyle(stage).direction !== "rtl" || stage.scrollWidth <= stage.clientWidth) return false;
+    stage.scrollTo(0, 0);
+    const start = img.getBoundingClientRect();
+    stage.scrollTo(-stage.scrollWidth, stage.scrollHeight);
+    const end = img.getBoundingClientRect();
+    return start.right <= view.right + 1 && start.top >= view.top - 1 && end.left >= view.left - 1 && end.bottom <= view.bottom + 1;
+  }), "Panning reaches all four edges of the zoomed image in RTL");
+  await zoom.click();
+  await enlarged.waitFor({ state: "detached" });
+  if (mobile) {
+    await image.tap();
+    await image.tap();
+  } else {
+    await image.dblclick();
+  }
+  await enlarged.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(await trigger.evaluate(button => document.activeElement === button), "Escape returns focus to the poster");
+  await trigger.click();
+  await dialog.locator(".el-photo-viewer-stage").click({ position: { x: 5, y: 5 } });
+  await dialog.waitFor({ state: "detached" });
+}
 const server = spawn(process.execPath, ["dist/standalone/server.js"], { env, stdio: ["ignore", "pipe", "pipe"] });
 let output = "";
 for (const stream of [server.stdout, server.stderr]) stream.on("data", chunk => { output += chunk; });
@@ -30,28 +88,39 @@ try {
     if (server.exitCode !== null) throw new Error(output);
     await new Promise(resolve => setTimeout(resolve, 200));
   }
-  browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+  await page.route("https://**/*", route => route.abort());
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  for (const width of [390, 1280]) {
+  for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto(`${origin}/events/${id}`);
+    await page.goto(`${origin}/events/${portrait.id}`);
     await page.waitForFunction(() => {
-      const image = document.querySelector(".el-detail-hero > .el-poster-art");
+      const image = document.querySelector(".el-detail-hero .el-poster-art");
       return image?.complete && image.naturalWidth > 0;
     });
-    const image = await page.locator(".el-detail-hero > .el-poster-art").evaluate(image => ({ src: image.currentSrc, loading: image.loading, priority: image.fetchPriority, fit: getComputedStyle(image).objectFit }));
+    const image = await page.locator(".el-detail-hero .el-poster-art").evaluate(image => ({ src: image.currentSrc, loading: image.loading, priority: image.fetchPriority, fit: getComputedStyle(image).objectFit }));
     assert.match(image.src, /\?poster=1&w=\d+&v=1$/);
-    assert.equal(image.fit, "contain");
-    assert.equal(await page.locator(".el-detail-hero > .el-poster-fill").evaluate(image => image.currentSrc), image.src);
+    assert.equal(image.fit, "cover", "Posters fill their frame proportionally, never stretched");
+    assert.equal(await page.locator(".el-detail-hero img").count(), 1);
+    assert.ok(await page.locator(".el-detail-hero").evaluate(frame => {
+      const poster = frame.querySelector("img");
+      return poster.clientWidth === frame.clientWidth && poster.clientHeight === frame.clientHeight;
+    }), "The whole poster fills the existing detail frame");
     assert.equal(image.loading, "eager");
     assert.equal(image.priority, "high");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     const response = await fetch(image.src);
     assert.equal(response.headers.get("content-type"), "image/webp");
-    assert.ok((await response.arrayBuffer()).byteLength < source.length);
+    assert.ok((await response.arrayBuffer()).byteLength < portrait.bytes);
     assert.equal((await fetch(image.src, { headers: { "If-None-Match": response.headers.get("etag") } })).status, 304);
+    await checkViewer(page, portrait, width < 768);
+    await page.evaluate(() => localStorage.setItem("hg_theme", "dark"));
+    await page.goto(`${origin}/events/${landscape.id}`);
+    await page.locator("html.dark").waitFor();
+    await checkViewer(page, landscape, width < 768);
+    await page.evaluate(() => localStorage.setItem("hg_theme", "light"));
   }
   await page.goto(`${origin}/events`);
   await page.locator(".el-category-3d img").first().waitFor();
@@ -59,7 +128,7 @@ try {
   assert.match(await page.locator(".el-category-3d img").first().evaluate(image => image.currentSrc), /\/optimized\/.+\.webp$/);
   assert.equal(await page.locator('.el-category-3d img[loading="lazy"]').count() > 0, true);
   assert.deepEqual(errors, []);
-  console.log("PASS localhost production browser: mobile/desktop RTL, optimized media, high-priority hero, static WebP banners, lazy loading, cache revalidation and no page errors");
+  console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");
 } catch (error) { console.error(output.slice(-4000)); throw error; }
 finally {
   await browser?.close();
