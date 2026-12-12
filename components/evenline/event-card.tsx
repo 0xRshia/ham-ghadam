@@ -44,28 +44,43 @@ export function DateBadge({ value, endsAt, schedule }: { value: number | null; e
   const content = <>{days ? <strong>{days}</strong> : <CalendarDays size={16} aria-hidden="true" />}<span>{months}</span></>;
   return first != null && (!schedule || knownDates.length === 1) ? <time className={className} dateTime={new Date(first).toISOString()} aria-label={label} title={label}>{content}</time> : <span className={className} aria-label={label} title={label}>{content}</span>;
 }
-export function EventCard({ event, variant = "card", action = "join", priority = false }: { event: EventItem; variant?: "card" | "list" | "feature"; action?: "join" | "price"; priority?: boolean }) {
+export function EventPoster({ src, alt = "", sizes, priority = false }: {
+  src?: string | null; alt?: string; sizes: string; priority?: boolean;
+}) {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  if (!src || src === failedImage) return <span className="el-event-placeholder" aria-hidden="true"><ImageIcon size={32}/></span>;
+  const image = { poster: true, src, sizes, priority };
+  return <>
+    <ResponsiveImage {...image} className="el-poster-art" alt={alt} onError={() => setFailedImage(src)} />
+    <ResponsiveImage {...image} className="el-poster-fill" aria-hidden="true" alt="" />
+  </>;
+}
+
+export function EventCard({ event, variant = "card", priority = false }: {
+  event: EventItem;
+  variant?: "card" | "list" | "feature";
+  priority?: boolean;
+}) {
   const href = `/events/${encodeURIComponent(event.id)}`;
   const image = variant === "feature" ? event.image || event.thumbnail : event.thumbnail || event.image;
-  const [failedImage, setFailedImage] = useState<string | null>(null);
   const scheduleId = useId();
   const timeLabel = scheduleTimeLabel(event);
-  const price = listedPrice(event);
   const soldOut = eventSoldOut(event);
-  return <article className={`el-event-${variant}${event.schedule ? " el-event-scheduled" : ""}`}>
+  return <article className={`el-event-${variant} el-poster-card`}>
     <AppLink className="el-event-image" href={href} tabIndex={-1} aria-hidden="true">
-      {image && image !== failedImage ? <ResponsiveImage src={image} alt="" priority={priority} sizes={variant === "list" ? "88px" : variant === "feature" ? "250px" : "238px"} onError={() => setFailedImage(image)} /> : <span className="el-event-placeholder" aria-hidden="true"><ImageIcon size={32}/></span>}
-      {variant === "list" && <DateBadge value={event.starts_at} endsAt={event.ends_at} schedule={event.schedule} />}
+      <EventPoster src={image} priority={priority} sizes={variant === "list" ? "88px" : variant === "feature" ? "250px" : "240px"} />
     </AppLink>
-    {variant === "feature" && <DateBadge value={event.starts_at} endsAt={event.ends_at} schedule={event.schedule} />}
     <div className="el-event-copy">
-      {(variant === "card" || event.schedule) && <div className={`el-event-time${event.schedule ? " el-flexible-schedule" : ""}`}><span>{scheduleDateLabel(event)}</span>{timeLabel && <><span aria-hidden="true"> · </span><span>{timeLabel}</span></>}</div>}
       <h3><AppLink href={href} aria-describedby={scheduleId}>{event.title}</AppLink></h3>
-      <span className="el-sr-only" id={scheduleId}>{scheduleDateLabel(event, true)}{timeLabel ? `، ${timeLabel}` : ""}</span>
+      <div className="el-event-time" id={scheduleId}>
+        <span>{scheduleDateLabel(event)}</span>
+        {timeLabel && <span>{timeLabel}</span>}
+        {soldOut && <span className="el-sold-out">{copy.soldOut}</span>}
+      </div>
       {variant === "list" && event.distance !== undefined && <p className="el-event-distance">{copy.approximateDistance} {fa(Math.round(event.distance * 10) / 10)} {copy.kilometers}</p>}
-      <div className="el-event-bottom"><span className="el-location">{variant !== "feature" && <MapPin size={16} fill="none" aria-hidden="true" />}<span>{event.city}</span>{variant !== "card" && !event.schedule && timeLabel && <><i className="el-meta-dot" aria-hidden="true"/><span className="el-card-hours" title={timeLabel}>{timeLabel}</span></>}</span>
-        {soldOut ? <span className="el-price el-price-sold-out">{copy.soldOut}</span> : price !== null && <span className="el-price"><ListedPrice value={price} originalPrice={event.original_price} /></span>}
-        {variant === "list" && action === "join" && <AppLink className="el-button el-button-primary el-button-small" href={href}>{DISCOVERY_ONLY ? "جزئیات رویداد" : copy.join}</AppLink>}
+      <div className="el-event-bottom">
+        <span className="el-location"><MapPin size={14} aria-hidden="true" /><span>{event.city}</span></span>
+        {variant === "list" && <AppLink className="el-button el-button-primary el-button-small" href={href}>{DISCOVERY_ONLY ? "جزئیات رویداد" : copy.join}</AppLink>}
       </div>
     </div>
   </article>;

@@ -1,38 +1,13 @@
 import { isPhonePosterLayout, mountPhonePosters } from "./phone-posters.js";
 
-const appOrigin = "https://web.hmghadam.app";
-const events = [
-  {
-    title: "زیر نیم کاسه (نمایشگاه)", id: "9d11bd86-2f20-466d-81e2-49c90cbb8d07", poster: "delgosha",
-    kind: "نمایشگاه نقاشی", venue: "گالری دلگشا", topics: ["art"],
-    startDay: "۱۱", startMonth: "آبان", day: "۱۳", month: "آذر", hours: "۱۶:۰۰ تا ۲۰:۰۰", endDate: "2026-12-04T20:00:00+03:30"
-  },
-  {
-    title: "خاطرم سرشار باد (نمایشگاه)", id: "cf207eab-61b5-4340-ab98-c5e56a7e1bd9", poster: "khateram",
-    kind: "نمایشگاه", venue: "گالری ایرانشهر", topics: ["art"],
-    startDay: "۲۵", startMonth: "آبان", day: "۲۲", month: "آذر", hours: "۰۹:۰۰ تا ۲۱:۰۰", endDate: "2026-12-13T21:00:00+03:30"
-  },
-  {
-    title: "جان اشیا (نمایشگاه)", id: "addf0a86-78a4-4759-8c53-49ab3dd0fa1e", poster: "jan-ashya",
-    kind: "نمایشگاه", venue: "نگارخانه لاله", topics: ["art"],
-    startDay: "۲۵", startMonth: "آبان", day: "۱۵", month: "آذر", hours: "۱۰:۰۰ تا ۱۸:۰۰", endDate: "2026-12-06T18:00:00+03:30"
-  },
-  {
-    title: "نشست‌های لذت به مثابه هسته سخت", id: "4b53d2b3-0a6c-4a10-878a-33a9263943d4", poster: "degareh",
-    kind: "نشست گفت‌وگو", venue: "خونه‌کار دگره", topics: ["books"],
-    startDay: "۲۰", startMonth: "آبان", day: "۹", month: "دی", hours: "۱۷:۰۰ تا ۲۱:۰۰", endDate: "2026-12-30T21:00:00+03:30"
-  },
-  {
-    title: "پرده سوم (نمایشگاه)", id: "a6fac8b3-b62b-4fbf-8a5a-432606fb74b7", poster: "ghaf",
-    kind: "نمایشگاه گروهی", venue: "نگارخانه قاف", topics: ["coffee", "art"],
-    startDay: "۲۵", startMonth: "آبان", day: "۶", month: "آذر", hours: "۱۶:۰۰ تا ۲۰:۰۰", endDate: "2026-11-27T20:00:00+03:30"
-  },
-  {
-    title: "منشا ارواح (رویداد ویژه همقدم)", id: "73e8c6e0-8a8e-4514-bd05-085bbd8923ef", poster: "mansha",
-    kind: "رویداد ویژهٔ هم‌قدم", venue: "عمارت منشا", topics: [], singleDay: true,
-    day: "۵", month: "آذر", hours: "۱۹:۰۰ تا ۲۲:۰۰", endDate: "2026-11-26T22:00:00+03:30"
-  }
-];
+const appOrigin = location.hostname === "blog-stage.hmghadam.app"
+  ? "https://stage.hmghadam.app" : "https://web.hmghadam.app";
+for (const link of document.querySelectorAll('a[href^="https://web.hmghadam.app/"]')) {
+  link.href = link.href.replace("https://web.hmghadam.app", appOrigin);
+}
+let events;
+let loading = false;
+let loadedAt = 0;
 
 const form = document.getElementById("event-search");
 const input = document.getElementById("search-input");
@@ -68,26 +43,46 @@ function topicFromAddress() {
   return location.hash.startsWith("#topic-") && topicNames.has(key) ? key : "all";
 }
 
-function matchesQuery(event, terms) {
-  const topicText = event.topics.map(key => topicNames.get(key)).join(" ");
-  const text = normalizeText([event.title, event.kind, event.venue, "تهران", topicText,
-    event.startDay, event.startMonth, event.day, event.month, event.hours, event.hours.replaceAll(":۰۰", "")].join(" "));
-  const compact = text.replaceAll(" ", "");
-  return terms.every(term => text.includes(term) || compact.includes(term));
+function prepareEvent(event) {
+  const { scheduleDate: date, scheduleTime: hours } = event;
+  const text = normalizeText([event.title, event.venue, event.city, topicNames.get(event.category),
+    date, hours, hours.replaceAll(":۰۰", "")].join(" "));
+  return { ...event, date, hours, text, compact: text.replaceAll(" ", "") };
 }
 
-function eventCard(event) {
+function eventCard(event, compact) {
   const card = eventTemplate.content.firstElementChild.cloneNode(true);
-  card.href = appOrigin + "/events/" + event.id;
-  const end = event.day + " " + event.month;
-  const start = event.startDay && event.startMonth;
-  const date = start ? "از " + event.startDay + " " + event.startMonth + " تا " + end : (event.singleDay ? "" : "تا ") + end;
-  card.setAttribute("aria-label", event.title + "، تهران، " + event.venue + "، " + date + "، ساعت " + event.hours + "، جزئیات رویداد");
-  card.querySelector(".poster").src = "hamghadam-landing/assets/event-" + event.poster + ".webp";
-  const badge = card.querySelector(".date-badge");
-  badge.querySelector("strong").textContent = start ? event.startDay + "–" + event.day : (event.singleDay ? "" : "تا ") + event.day;
-  badge.querySelector("span").textContent = start && event.startMonth !== event.month ? event.startMonth + "–" + event.month : event.month;
+  card.href = event.href;
+  card.setAttribute("aria-label", [event.title, event.city, event.venue, event.date, event.hours, "جزئیات رویداد"].filter(Boolean).join("، "));
+  const image = card.querySelector(".poster");
+  const url = event.poster && new URL(event.poster);
+  const fallback = () => {
+    image.removeAttribute("srcset");
+    image.src = "hamghadam-landing/assets/fondogh-mark.png";
+    image.classList.add("missing");
+    card.querySelector(".poster-fill")?.remove();
+  };
+  if (url) {
+    if (url.origin === appOrigin && /^\/api\/media\/[a-f0-9-]+$/.test(url.pathname)) {
+      image.sizes = compact ? "88px" : "(max-width: 347px) 72vw, 250px";
+      image.srcset = [96, 192, 384, 640, 960].map(width =>
+        url.href + "?poster=1&w=" + width + "&v=1 " + width + "w").join(", ");
+    }
+    image.src = url.href;
+    const fill = image.cloneNode();
+    fill.className = "poster-fill";
+    fill.setAttribute("aria-hidden", "true");
+    image.after(fill);
+    image.addEventListener("error", () => {
+      if (image.srcset) {
+        image.removeAttribute("srcset");
+        fill.removeAttribute("srcset");
+        image.addEventListener("error", fallback, { once: true });
+      } else fallback();
+    }, { once: true });
+  } else fallback();
   card.querySelector("h3").textContent = event.title;
+  card.querySelector(".event-date").textContent = event.date;
   card.querySelector(".hours").textContent = event.hours;
   return card;
 }
@@ -95,7 +90,7 @@ function eventCard(event) {
 function eventCollection(records, compact) {
   const collection = document.createElement("div");
   collection.className = compact ? "event-list" : "event-carousel";
-  collection.append(...records.map(eventCard));
+  collection.append(...(compact ? records : records.slice(0, 8)).map(event => eventCard(event, compact)));
   if (!compact) {
     collection.setAttribute("role", "group");
     collection.setAttribute("aria-label", "پوستر رویدادها");
@@ -116,8 +111,8 @@ function eventCollection(records, compact) {
 function emptyState(hasCriteria) {
   const state = emptyTemplate.content.firstElementChild.cloneNode(true);
   let title = "قرار بعدی‌ات رو توی تقویم پیدا کن.";
-  if (input.value.trim()) title = "توی گزیده‌ها نتیجه‌ای برای این جست‌وجو پیدا نشد.";
-  else if (activeTopic !== "all") title = "فعلاً رویدادی در گزیده‌های «" + topicNames.get(activeTopic) + "» نداریم.";
+  if (input.value.trim()) title = "برای این جست‌وجو رویدادی در تهران پیدا نشد.";
+  else if (activeTopic !== "all") title = "فعلاً در تهران رویدادی در دستهٔ «" + topicNames.get(activeTopic) + "» نداریم.";
   state.querySelector("h3").textContent = title;
   state.querySelector("p").textContent = hasCriteria
     ? "یه موضوع دیگه رو امتحان کنیم؟ می‌تونی فیلترها رو پاک کنی یا تقویم کامل رو ببینی."
@@ -136,10 +131,6 @@ function emptyState(hasCriteria) {
 function render(announce = false) {
   const now = Date.now();
   const terms = normalizeText(input.value).split(" ").filter(Boolean);
-  const available = events.filter(event => Date.parse(event.endDate) > now);
-  const selected = available.filter(event =>
-    (activeTopic === "all" || event.topics.includes(activeTopic)) && matchesQuery(event, terms)
-  );
   for (const tab of tabs) {
     const active = tab.dataset.topic === activeTopic;
     tab.classList.toggle("active", active);
@@ -148,6 +139,23 @@ function render(announce = false) {
   }
   results.setAttribute("aria-labelledby", "tab-" + activeTopic);
   clear.hidden = input.value.length === 0;
+  if (!events) {
+    const state = emptyTemplate.content.firstElementChild.cloneNode(true);
+    state.querySelector("h3").textContent = loading ? "در حال دریافت رویدادها…" : "دریافت رویدادها ممکن نشد.";
+    state.querySelector("a").href = appOrigin + "/events?view=all";
+    const retry = state.querySelector(".reset-filter");
+    retry.hidden = loading;
+    retry.textContent = "تلاش دوباره";
+    retry.addEventListener("click", loadCatalog);
+    content.replaceChildren(state);
+    status.textContent = state.querySelector("h3").textContent;
+    return;
+  }
+  const available = events.filter(event => event.endsAt === null || event.endsAt > now);
+  const selected = available.filter(event =>
+    (activeTopic === "all" || event.category === activeTopic) &&
+    terms.every(term => event.text.includes(term) || event.compact.includes(term))
+  );
   const showAlternatives = !selected.length && available.length > 0;
   const hasCriteria = activeTopic !== "all" || Boolean(input.value.trim());
   if (selected.length) {
@@ -156,6 +164,7 @@ function render(announce = false) {
     content.replaceChildren(emptyState(hasCriteria));
     if (showAlternatives) {
       const others = alternativesTemplate.content.firstElementChild.cloneNode(true);
+      others.querySelector("a").href = appOrigin + "/events?view=all";
       others.append(eventCollection(available, false));
       content.append(others);
     }
@@ -165,8 +174,8 @@ function render(announce = false) {
       + (showAlternatives ? " پیشنهادهای دیگر تهران در ادامه آمده‌اند." : "");
   }
   clearTimeout(expiryTimer);
-  if (available.length) {
-    const next = Math.min(...available.map(event => Date.parse(event.endDate)));
+  const next = Math.min(...available.map(event => event.endsAt ?? Infinity));
+  if (Number.isFinite(next)) {
     expiryTimer = setTimeout(() => render(), Math.min(next - now + 100, 2147483647));
   }
 }
@@ -195,7 +204,7 @@ function rtlTabDestination(key, index, length) {
 
 tablist.setAttribute("role", "tablist");
 results.setAttribute("role", "tabpanel");
-for (const [index, tab] of tabs.entries()) {
+function bindTab(tab, index) {
   tab.href = "#topic-" + tab.dataset.topic;
   tab.setAttribute("role", "tab");
   tab.setAttribute("aria-controls", "results");
@@ -216,6 +225,45 @@ for (const [index, tab] of tabs.entries()) {
       selectTopic(tab.dataset.topic);
     }
   });
+}
+
+tabs.forEach(bindTab);
+
+function updateTopics(categories) {
+  for (const { id, label } of categories) {
+    if (topicNames.has(id) || id === "uncategorized") continue;
+    const tab = document.createElement("a");
+    tab.className = "chip";
+    tab.id = "tab-" + id;
+    tab.dataset.topic = id;
+    tab.textContent = label;
+    bindTab(tab, tabs.length);
+    tablist.append(tab);
+    tabs.push(tab);
+    topicNames.set(id, label);
+  }
+}
+
+async function loadCatalog() {
+  if (loading) return;
+  loading = true;
+  results.setAttribute("aria-busy", "true");
+  if (!events) render();
+  try {
+    const response = await fetch("/api/landing-events", { credentials: "omit", signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("Catalog unavailable");
+    const catalog = await response.json();
+    updateTopics(catalog.categories);
+    activeTopic = topicFromAddress();
+    events = catalog.events.map(prepareEvent);
+    loadedAt = Date.now();
+  } catch {
+    events = null;
+  } finally {
+    loading = false;
+    results.setAttribute("aria-busy", "false");
+    render(true);
+  }
 }
 
 const wall = document.querySelector(".poster-wall");
@@ -381,7 +429,9 @@ window.addEventListener("hashchange", () => {
   }
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) render();
+  if (document.hidden) return;
+  if (Date.now() - loadedAt >= 60000) loadCatalog();
+  else render();
 });
 
 for (const card of document.querySelectorAll(".story")) {
@@ -470,5 +520,5 @@ systemTheme.addEventListener("change", () => applyTheme(readTheme()));
 window.addEventListener("storage", event => {
   if (event.key === themePreference || event.key === null) applyTheme(readTheme());
 });
-render();
+loadCatalog();
 if (location.hash.startsWith("#topic-")) section.scrollIntoView({behavior: "instant"});

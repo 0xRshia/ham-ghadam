@@ -132,10 +132,15 @@ try {
   await page.screenshot({path:'/tmp/hamghadam-price-detail-mobile.png',fullPage:true});
   await page.goto(origin+'/events?view=all');
   const pricedCard=page.locator('.el-event-list').filter({hasText:result.event.title});
-  await pricedCard.locator('.el-ticket-price-before del').waitFor();
+  await pricedCard.getByRole('link',{name:'جزئیات رویداد'}).waitFor();
+  assert.doesNotMatch(await pricedCard.innerText(),/تومان|۴۵۰٬۰۰۰|۶۰۰٬۰۰۰/);
+  assert.equal(await pricedCard.locator('.el-discount-badge').count(),0);
   for (const width of [320,390,1280]) {
     await page.setViewportSize({width,height:844});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false,'Prices and five navigation links fit the viewport');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false,'Event cards and five navigation links fit the viewport');
+    const city = pricedCard.locator('.el-location span');
+    assert.ok(await city.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1),'City is visible alongside the details link');
+    assert.equal(await pricedCard.locator('.el-poster-art').evaluate(el=>getComputedStyle(el).objectFit),'contain');
     if(width===320)await pricedCard.screenshot({path:'/tmp/hamghadam-price-card-mobile.png'});
   }
   await page.getByRole('link',{name:'کافه‌گردی',exact:true}).click();

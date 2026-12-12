@@ -2,14 +2,11 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
-import { eventApp, eventCalendar, topics, type Topic } from "@/lib/landing-content";
+import { eventCalendar, topics, type Topic } from "@/lib/landing-content";
 import type { LandingEvent } from "@/lib/landing-events";
 import { plainClick, PosterWall, topicHref } from "./poster-wall";
 
 const chipOrder = ["music", "art", "books", "games", "coffee"] as const;
-const persianDate = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", day: "numeric", month: "long", year: "numeric" });
-const tehranTime = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" });
-
 function searchableText(value: string) {
   return value.normalize("NFKC").toLowerCase()
     .replace(/[\u064b-\u065f\u0670\u0640]/gu, "")
@@ -19,41 +16,12 @@ function searchableText(value: string) {
     .replace(/گفت *و *گو/gu, "گفتگو").trim();
 }
 
-function dateParts(value: number | null) {
-  if (value === null) return null;
-  const parts = persianDate.formatToParts(value);
-  return {
-    day: parts.find(part => part.type === "day")?.value,
-    month: parts.find(part => part.type === "month")?.value,
-    year: parts.find(part => part.type === "year")?.value,
-  };
-}
-
-function eventDate(event: LandingEvent) {
-  const start = dateParts(event.startsAt);
-  const end = dateParts(event.endsAt);
-  if (!start && !end) return null;
-  if (!end) return { day: start?.day, month: start?.month };
-  if (!start) return { day: `تا ${end.day}`, month: end.month };
-  if (start.year === end.year && start.month === end.month && start.day === end.day) return end;
-  return {
-    day: `${start.day}–${end.day}`,
-    month: start.month === end.month ? end.month : `${start.month}–${end.month}`,
-  };
-}
-
-function eventTime(event: LandingEvent) {
-  if (event.scheduleTime) return event.scheduleTime;
-  if (event.startsAt === null) return "";
-  const start = tehranTime.format(event.startsAt);
-  return event.endsAt === null ? start : `${start} تا ${tehranTime.format(event.endsAt)}`;
-}
-
-function posterSources(poster: string) {
+function posterSources(poster: string, href: string) {
   const url = new URL(poster);
-  if (url.origin !== eventApp || !/^\/api\/media\/[^/]+$/.test(url.pathname)) return undefined;
+  if (url.origin !== new URL(href).origin || !/^\/api\/media\/[^/]+$/.test(url.pathname)) return undefined;
   // Match the event app's public image rendition widths and version.
-  return [192, 384, 640].map(width => {
+  url.searchParams.set("poster", "1");
+  return [96, 192, 384, 640, 960].map(width => {
     url.searchParams.set("w", String(width));
     url.searchParams.set("v", "1");
     return `${url.href} ${width}w`;
@@ -63,26 +31,23 @@ function posterSources(poster: string) {
 function EventCards({ events, compact = false }: { events: LandingEvent[]; compact?: boolean }) {
   return <div className={compact ? "event-list" : "event-carousel"} aria-label="پوستر رویدادها" role="group">
     {events.map(event => {
-      const date = eventDate(event);
-      const time = eventTime(event);
-      return <a key={event.id} href={`${eventApp}/events/${encodeURIComponent(event.id)}`}
-        className={event.poster ? "event-card" : "event-card without-poster"}>
+      const poster = event.poster && {
+        src: event.poster, srcSet: posterSources(event.poster, event.href),
+        sizes: compact ? "88px" : "(max-width: 347px) 72vw, 250px",
+        onError: (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.removeAttribute("srcset"),
+      };
+      return <a key={event.id} href={event.href} className={poster ? "event-card" : "event-card without-poster"}>
         <span className="event-print">
-          {event.poster && <img className="poster" src={event.poster} srcSet={posterSources(event.poster)}
-            sizes={compact ? "88px" : "(max-width: 347px) 72vw, 250px"}
-            width={384} height={683} loading="lazy" decoding="async" alt=""
-            onError={event => { event.currentTarget.removeAttribute("srcset"); }} />}
-          {date && <span className="date-badge">
-            {event.scheduleDate && <span className="sr-only">{event.scheduleDate}</span>}
-            <strong aria-hidden={Boolean(event.scheduleDate)}>{date.day}</strong>
-            <span aria-hidden={Boolean(event.scheduleDate)}>{date.month}</span>
-          </span>}
+          {poster && <>
+            <img className="poster" {...poster} loading="lazy" decoding="async" alt="" />
+            <img className="poster-fill" {...poster} loading="lazy" decoding="async" alt="" aria-hidden="true" />
+          </>}
         </span>
         <div className="event-details">
           <h3>{event.title}</h3>
+          <div className="event-schedule"><span>{event.scheduleDate}</span><bdi dir="rtl">{event.scheduleTime}</bdi></div>
           <div className="event-bottom">
             <span className="event-meta"><Icon name="pin" className="ico" /><span>{event.city}</span>
-              {time && <><i aria-hidden="true" /><bdi className="hours" dir="rtl">{time}</bdi></>}
               {compact && event.venue && <span className="sr-only">{event.venue}</span>}
             </span>
             <span className="event-cta">جزئیات رویداد</span>
@@ -93,9 +58,10 @@ function EventCards({ events, compact = false }: { events: LandingEvent[]; compa
   </div>;
 }
 
-export function Discovery({ masthead, events, initialTopic, initialQuery }: {
+export function Discovery({ masthead, events, calendar = eventCalendar, initialTopic, initialQuery }: {
   masthead: ReactNode;
   events: LandingEvent[];
+  calendar?: string;
   initialTopic: Topic | "all";
   initialQuery: string;
 }) {
@@ -110,7 +76,7 @@ export function Discovery({ masthead, events, initialTopic, initialQuery }: {
     if (topic !== "all" && topic !== event.category) return false;
     if (!terms.length) return true;
     const category = topics.find(item => item.id === event.category)?.title;
-    const text = searchableText([event.title, event.city, event.venue, category, event.scheduleDate, eventTime(event)].join(" "));
+    const text = searchableText([event.title, event.city, event.venue, category, event.scheduleDate, event.scheduleTime].join(" "));
     const compact = text.replaceAll(" ", "");
     return terms.every(term => text.includes(term) || compact.includes(term));
   });
@@ -131,7 +97,7 @@ export function Discovery({ masthead, events, initialTopic, initialQuery }: {
     <section className="wrap catalog" id="experiences" ref={catalog} aria-labelledby="catalog-title">
       <div className="section-head">
         <h2 id="catalog-title">رویدادهای پیش رو</h2>
-        <a className="inline-link" href={eventCalendar}>مشاهدهٔ همه <Icon name="chevron-left" className="ico" /></a>
+        <a className="inline-link" href={calendar}>مشاهدهٔ همه <Icon name="chevron-left" className="ico" /></a>
       </div>
       <div className="catalog-toolbar">
         <form className="search-box" role="search" action="/#experiences"
@@ -139,7 +105,7 @@ export function Discovery({ masthead, events, initialTopic, initialQuery }: {
           <span className="app-icon icon-search" aria-hidden="true" />
           <label className="sr-only" htmlFor="event-search">جست‌وجو در رویدادها بر اساس نام، موضوع یا محل</label>
           <input id="event-search" name="q" ref={search} value={query} onChange={event => setQuery(event.target.value)}
-            autoComplete="off" type="search" placeholder="جست‌وجو در رویدادهای منتخب…" enterKeyHint="search" maxLength={120} />
+            autoComplete="off" type="search" placeholder="جست‌وجو در رویدادهای تهران…" enterKeyHint="search" maxLength={120} />
           {topic !== "all" && <input type="hidden" name="topic" value={topic} />}
           {query && <button type="button" className="search-clear" aria-label="پاک کردن جست‌وجو"
             onClick={() => { setQuery(""); search.current?.focus(); }}><Icon name="close" className="ico" /></button>}
@@ -160,7 +126,7 @@ export function Discovery({ masthead, events, initialTopic, initialQuery }: {
       </div>
       <div ref={results} tabIndex={-1} aria-label="نتایج رویدادها" role="region">
         <p className="sr-only" role="status">{filtered ? `${shown.length.toLocaleString("fa-IR")} رویداد پیدا شد.` : ""}</p>
-        {shown.length > 0 ? <EventCards events={filtered ? shown : shown.slice(0, 6)} compact={filtered} /> : <>
+        {shown.length > 0 ? <EventCards events={filtered ? shown : shown.slice(0, 8)} compact={filtered} /> : <>
           <div className="landing-empty">
             <div className="empty-guide">
               <span className="theme-mark" aria-hidden="true" />
@@ -176,12 +142,12 @@ export function Discovery({ masthead, events, initialTopic, initialQuery }: {
                 setQuery("");
                 search.current?.focus();
               }}>پاک کردن فیلترها</a>}
-              <a className="landing-button primary" href={eventCalendar}>کشف در وب‌اپ <Icon name="arrow-up-left" className="ico" /></a>
+              <a className="landing-button primary" href={calendar}>کشف در وب‌اپ <Icon name="arrow-up-left" className="ico" /></a>
             </div>
           </div>
           {filtered && events.length > 0 && <section className="other-events" aria-label="پیشنهادهای دیگر تهران">
             <div className="section-head"><h3>پیشنهادهای دیگر تهران</h3></div>
-            <EventCards events={events.slice(0, 6)} />
+            <EventCards events={events.slice(0, 8)} />
           </section>}
         </>}
       </div>
