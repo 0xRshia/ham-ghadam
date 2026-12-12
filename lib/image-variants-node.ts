@@ -36,7 +36,7 @@ async function trimCache(directory: string, incomingBytes: number) {
   }
 }
 
-export async function readImageVariant(key: string, width: number): Promise<ArrayBuffer | null> {
+export async function readImageVariant(key: string, width: number, poster = false): Promise<ArrayBuffer | null> {
   const root = process.env.MEDIA_PATH;
   if (!root || !isAbsolute(root)) throw new ApiError(503, "ذخیره‌سازی رسانه در دسترس نیست.");
   if (!MEDIA_KEY_PATTERN.test(key) || !(IMAGE_WIDTHS as readonly number[]).includes(width)) throw new ApiError(400, "اندازهٔ تصویر نامعتبر است.");
@@ -48,7 +48,7 @@ export async function readImageVariant(key: string, width: number): Promise<Arra
     throw error;
   }
   const directory = join(root, ".image-cache");
-  const destination = join(directory, `${key}-v${IMAGE_VARIANT_VERSION}-${width}.webp`);
+  const destination = join(directory, `${key}-${poster ? "poster-" : ""}v${IMAGE_VARIANT_VERSION}-${width}.webp`);
   const cached = await read(destination);
   if (cached) return Uint8Array.from(cached).buffer;
   const existing = pending.get(destination);
@@ -56,8 +56,15 @@ export async function readImageVariant(key: string, width: number): Promise<Arra
   if (pending.size >= 16) throw new ApiError(503, "پردازش تصویر مشغول است؛ دوباره تلاش کنید.");
   // Serialize cold transforms to bound decoder memory; identical requests share work.
   const work = queue.then(async () => {
-    const bytes = await sharp(original, { limitInputPixels: 40_000_000, animated: true })
-      .autoOrient().resize({ width, withoutEnlargement: true })
+    const image = sharp(original, { limitInputPixels: 40_000_000, animated: true });
+    if (poster) {
+      // Some posters are exported on a much taller transparent story canvas.
+      const metadata = await image.metadata();
+      if (metadata.hasAlpha && (metadata.pages ?? 1) === 1) {
+        image.trim({ background: "#00000000", threshold: 1, lineArt: true });
+      }
+    }
+    const bytes = await image.autoOrient().resize({ width, withoutEnlargement: true })
       .webp({ quality: 80, effort: 4 }).toBuffer();
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await trimCache(directory, bytes.byteLength);

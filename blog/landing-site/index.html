@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://hmghadam.app/hamghadam-landing/assets/topic-art.webp">
   <link rel="icon" id="favicon-light" type="image/png" sizes="128x128" href="hamghadam-landing/assets/favicon.png" media="(prefers-color-scheme: light)">
   <link rel="icon" id="favicon-dark" type="image/png" sizes="128x128" href="hamghadam-landing/assets/favicon-dark.png" media="(prefers-color-scheme: dark)">
-  <link rel="preload" href="hamghadam-landing/assets/darbareh.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/darbareh/darbareh-variable.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     (() => {
       let preference;
@@ -41,6 +41,7 @@
     })();
   </script>
   <link rel="stylesheet" href="hamghadam-landing/style.css">
+  <link rel="stylesheet" href="hamghadam-landing/event-cards.css">
   <link rel="stylesheet" href="hamghadam-landing/phone-posters.css" media="(max-width: 650px)">
   <script src="hamghadam-landing/app.js" type="module"></script>
 </head>
@@ -64,7 +65,7 @@
   <div class="wrap header-inner">
     <a class="brand" href="#top" aria-label="هم‌قدم، ابتدای صفحه"><span class="theme-mark" aria-hidden="true"><img class="ink-day" src="hamghadam-landing/assets/fondogh-mark.png" width="833" height="500" alt=""><img class="ink-night" src="hamghadam-landing/assets/fondogh-mark-dark.png" width="856" height="520" alt=""></span></a>
     <nav class="desktop-nav" aria-label="منوی اصلی">
-      <a href="#experiences">رویدادهای منتخب</a><a href="#places">تهران روی نقشه</a><a href="#hosts">برای میزبان‌ها</a><a href="#journal">مجلهٔ هم‌قدم</a>
+      <a href="#experiences">رویدادهای تهران</a><a href="#places">تهران روی نقشه</a><a href="#hosts">برای میزبان‌ها</a><a href="#journal">مجلهٔ هم‌قدم</a>
     </nav>
     <div class="header-tools">
       <button class="icon-button" id="theme-toggle" type="button" aria-label="تغییر به حالت تیره" title="تغییر به حالت تیره" hidden><svg class="ico" aria-hidden="true"><use href="#i-moon"></use></svg></button>
@@ -124,8 +125,8 @@
     <div class="catalog-toolbar">
       <form class="search-box" role="search" id="event-search" hidden>
         <span class="app-icon icon-search" aria-hidden="true"></span>
-        <label class="sr-only" for="search-input">جست‌وجو در رویدادهای منتخب بر اساس نام، موضوع یا محل</label>
-        <input id="search-input" autocomplete="off" type="search" placeholder="جست‌وجو در رویدادهای منتخب…" enterkeyhint="search">
+        <label class="sr-only" for="search-input">جست‌وجو در رویدادهای تهران بر اساس نام، موضوع یا محل</label>
+        <input id="search-input" autocomplete="off" type="search" placeholder="جست‌وجو در رویدادهای تهران…" enterkeyhint="search">
         <button type="button" id="clear-search" class="search-clear" aria-label="پاک کردن جست‌وجو" hidden><svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </form>
       <nav id="topics" class="chips" aria-label="دسته‌بندی رویدادها">
@@ -245,12 +246,12 @@
   <a class="event-card">
     <span class="event-print">
       <img class="poster" width="384" height="683" loading="lazy" alt="">
-      <span class="date-badge" aria-hidden="true"><strong></strong><span></span></span>
     </span>
     <div class="event-details">
       <h3></h3>
+      <div class="event-schedule"><span class="event-date"></span><bdi class="hours" dir="rtl"></bdi></div>
       <div class="event-bottom">
-        <span class="event-meta"><svg class="ico" aria-hidden="true"><use href="#i-pin"></use></svg><span>تهران</span><i aria-hidden="true"></i><bdi class="hours" dir="rtl"></bdi></span>
+        <span class="event-meta"><svg class="ico" aria-hidden="true"><use href="#i-pin"></use></svg><span>تهران</span></span>
         <span class="event-cta">جزئیات رویداد</span>
       </div>
     </div>

@@ -4,11 +4,12 @@ import { Venues } from "@/components/landing/venues";
 import { Markdown } from "@/components/markdown";
 import { topics } from "@/lib/landing-content";
 import { LandingTheme } from "@/components/landing/landing-theme";
-import { getLandingEvents } from "@/lib/landing-events";
+import { getLandingCatalog } from "@/lib/landing-events";
 import { absoluteUrl, homeMetadata, jsonLd } from "@/lib/seo";
 import { getSettings, listPosts } from "@/lib/store";
 import "@/components/landing/landing.css";
 import "@/landing-site/hamghadam-landing/phone-posters.css";
+import "@/landing-site/hamghadam-landing/event-cards.css";
 
 type HomeProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -19,7 +20,7 @@ export function generateMetadata() {
 export default async function Home({ searchParams }: HomeProps) {
   const settings = getSettings();
   const { posts } = listPosts({ kind: "article", publishedOnly: true, pageSize: 6 });
-  const [{ topic, q }, events] = await Promise.all([searchParams, getLandingEvents()]);
+  const [{ topic, q }, catalog] = await Promise.all([searchParams, getLandingCatalog()]);
   const initialTopic = topics.find(item => item.id === topic)?.id ?? "all";
   const initialQuery = typeof q === "string" ? q.trim().slice(0, 120) : "";
 
@@ -35,7 +36,7 @@ export default async function Home({ searchParams }: HomeProps) {
     }) }} />
     <LandingHeader settings={settings} />
     <main id="main" tabIndex={-1}>
-      <Discovery masthead={<Masthead settings={settings} />} events={events} initialTopic={initialTopic} initialQuery={initialQuery} />
+      <Discovery masthead={<Masthead settings={settings} />} events={catalog?.events ?? []} calendar={catalog?.calendar} initialTopic={initialTopic} initialQuery={initialQuery} />
       <Venues />
       <HostCallout />
       <Journal posts={posts} settings={settings} />

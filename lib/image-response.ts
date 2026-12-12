@@ -16,7 +16,9 @@ export async function imageResponse(req: Request, media: Media, policy: "immutab
   if (width !== null && (String(width) !== value || !(IMAGE_WIDTHS as readonly number[]).includes(width) || params.getAll("w").length !== 1 || params.get("v") !== IMAGE_VARIANT_VERSION || params.getAll("v").length !== 1)) {
     throw new ApiError(400, "اندازه یا نسخهٔ تصویر نامعتبر است.");
   }
-  const etag = `"${media.storage_key}-${width === null ? "original" : `v${IMAGE_VARIANT_VERSION}-${width}`}"`;
+  const poster = policy === "immutable" && width !== null && params.get("poster") === "1";
+  const version = poster ? `poster-v${IMAGE_VARIANT_VERSION}` : `v${IMAGE_VARIANT_VERSION}`;
+  const etag = `"${media.storage_key}-${width === null ? "original" : `${version}-${width}`}"`;
   const headers = new Headers({
     "Content-Type": width === null ? media.content_type : "image/webp",
     "Cache-Control": policy === "immutable" ? "public, max-age=31536000, immutable" : policy === "private" ? "private, no-store" : "private, no-cache",
@@ -28,7 +30,7 @@ export async function imageResponse(req: Request, media: Media, policy: "immutab
   if (policy !== "private" && req.headers.get("if-none-match")?.split(",").some(value => value.trim().replace(/^W\//, "") === etag || value.trim() === "*")) {
     return new Response(null, { status: 304, headers });
   }
-  const bytes = width === null ? await readMedia(media.storage_key) : await readImageVariant(media.storage_key, width);
+  const bytes = width === null ? await readMedia(media.storage_key) : await readImageVariant(media.storage_key, width, poster);
   if (!bytes) throw new ApiError(404, faContent.imageNotFound);
   headers.set("Content-Length", String(bytes instanceof ArrayBuffer ? bytes.byteLength : media.byte_size));
   return new Response(bytes, { headers });

@@ -164,7 +164,7 @@ function OrganizerProfile({ id, back, onBack }: { id: string; back: string; onBa
     </div>
     <Tabs value={tab} onChange={setTab} />
     <div id="profile-panel" role="tabpanel" aria-labelledby={"tab-" + tab} className="el-organizer-panel">
-      {tab === "events" && (events.length ? <div className="el-list-stack">{events.map(event => <EventCard key={event.id} event={event} variant="list" action="price" />)}</div> : <EmptyContent title={copy.noOrganizerEvents} />)}
+      {tab === "events" && (events.length ? <div className="el-list-stack">{events.map(event => <EventCard key={event.id} event={event} variant="list" />)}</div> : <EmptyContent title={copy.noOrganizerEvents} />)}
       {tab === "collections" && (collections.length ? <div className="el-collection-carousel">{collections.map(collection => <CollectionCard key={collection.id} collection={collection} />)}</div> : <EmptyContent />)}
       {tab === "about" && <div className="el-organizer-about"><OrganizerBiography text={organizer.bio} />{organizer.city && <p className="el-muted">{organizer.city}</p>}</div>}
     </div>

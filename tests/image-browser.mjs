@@ -38,11 +38,13 @@ try {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`${origin}/events/${id}`);
     await page.waitForFunction(() => {
-      const image = document.querySelector(".el-detail-hero > img");
+      const image = document.querySelector(".el-detail-hero > .el-poster-art");
       return image?.complete && image.naturalWidth > 0;
     });
-    const image = await page.locator(".el-detail-hero > img").evaluate(image => ({ src: image.currentSrc, loading: image.loading, priority: image.fetchPriority, width: image.naturalWidth }));
-    assert.match(image.src, /\?w=\d+&v=1$/);
+    const image = await page.locator(".el-detail-hero > .el-poster-art").evaluate(image => ({ src: image.currentSrc, loading: image.loading, priority: image.fetchPriority, fit: getComputedStyle(image).objectFit }));
+    assert.match(image.src, /\?poster=1&w=\d+&v=1$/);
+    assert.equal(image.fit, "contain");
+    assert.equal(await page.locator(".el-detail-hero > .el-poster-fill").evaluate(image => image.currentSrc), image.src);
     assert.equal(image.loading, "eager");
     assert.equal(image.priority, "high");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

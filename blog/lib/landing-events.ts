@@ -1,4 +1,6 @@
-import { eventApp } from "./landing-content";
+import { origin } from "./config.ts";
+import { journalAnalyticsOrigins } from "./journal-analytics.ts";
+import { eventApp } from "./landing-content.ts";
 
 export type LandingEvent = {
   id: string;
@@ -7,21 +9,14 @@ export type LandingEvent = {
   city: string;
   venue: string;
   poster: string | null;
-  startsAt: number | null;
+  href: string;
   endsAt: number | null;
   scheduleDate: string;
   scheduleTime: string;
 };
 
-// The reference selects these posters first while the events are still public.
-const featuredEventIds = [
-  "9d11bd86-2f20-466d-81e2-49c90cbb8d07",
-  "cf207eab-61b5-4340-ab98-c5e56a7e1bd9",
-  "addf0a86-78a4-4759-8c53-49ab3dd0fa1e",
-  "4b53d2b3-0a6c-4a10-878a-33a9263943d4",
-  "a6fac8b3-b62b-4fbf-8a5a-432606fb74b7",
-  "73e8c6e0-8a8e-4514-bd05-085bbd8923ef",
-];
+const date = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", day: "numeric", month: "long" });
+const time = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
@@ -35,54 +30,60 @@ function asTimestamp(value: unknown) {
   return typeof value === "number" && Number.isFinite(new Date(value).getTime()) ? value : null;
 }
 
-function posterUrl(value: unknown) {
+function posterUrl(value: unknown, app: string) {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
-    const url = new URL(value, eventApp);
+    const url = new URL(value, app);
     return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
   } catch {
     return null;
   }
 }
 
-export async function getLandingEvents(): Promise<LandingEvent[]> {
+export function landingCatalog(data: unknown, app: string, now = Date.now()) {
+  const { events, categories } = asRecord(data);
+  if (!Array.isArray(events)) return null;
+  const topics = Array.isArray(categories) ? categories.flatMap(value => {
+    const { id, label } = asRecord(value);
+    return asText(id) && asText(label) ? [{ id: asText(id), label: asText(label) }] : [];
+  }) : [];
+
+  // Keep the app's public ordering, including events with flexible schedules.
+  const tehran = new Map<string, LandingEvent>();
+  for (const value of events) {
+    const event = asRecord(value);
+    const { id, title, category, city, venue } = event;
+    const startsAt = asTimestamp(event.starts_at);
+    const endsAt = asTimestamp(event.ends_at);
+    if (typeof id !== "string" || !id || typeof title !== "string" || !title.trim()) continue;
+    if (typeof city !== "string" || city.trim() !== "تهران" || (endsAt !== null && endsAt <= now)) continue;
+    const schedule = asRecord(event.schedule);
+    const start = startsAt === null ? "" : date.format(startsAt);
+    const end = endsAt === null ? "" : date.format(endsAt);
+    tehran.set(id, {
+      id, title, city: city.trim(), endsAt,
+      category: asText(category),
+      venue: asText(venue),
+      poster: posterUrl(event.thumbnail, app) ?? posterUrl(event.image, app),
+      href: `${app}/events/${encodeURIComponent(id)}`,
+      scheduleDate: asText(schedule.date_text) || (end && end !== start ? `${start} تا ${end}`.trim() : start),
+      scheduleTime: asText(schedule.time_text) || (startsAt === null ? "" :
+        endsAt === null ? time.format(startsAt) : `${time.format(startsAt)} تا ${time.format(endsAt)}`),
+    });
+  }
+  return { events: [...tehran.values()], categories: topics, calendar: `${app}/events?view=all` };
+}
+
+export async function getLandingCatalog() {
+  const app = journalAnalyticsOrigins[new URL(origin()).hostname] ?? eventApp;
   try {
-    const response = await fetch(`${eventApp}/api/events`, {
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(2500),
+    // Anonymous upstream request. Never forward a visitor's cookies or booking history.
+    const response = await fetch(`${app}/api/events`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return [];
-    const { events } = asRecord(await response.json());
-    if (!Array.isArray(events)) return [];
-
-    const now = Date.now();
-    const tehran = new Map<string, LandingEvent>();
-    for (const value of events) {
-      const event = asRecord(value);
-      const { id, title, category, city, venue } = event;
-      const endsAt = asTimestamp(event.ends_at);
-      if (typeof id !== "string" || !id || typeof title !== "string" || !title.trim()) continue;
-      if (typeof city !== "string" || city.trim() !== "تهران" || (endsAt !== null && endsAt <= now)) continue;
-      const schedule = asRecord(event.schedule);
-      tehran.set(id, {
-        id, title, city: city.trim(), endsAt,
-        category: asText(category),
-        venue: asText(venue),
-        poster: posterUrl(event.thumbnail) ?? posterUrl(event.image),
-        startsAt: asTimestamp(event.starts_at),
-        scheduleDate: asText(schedule.date_text),
-        scheduleTime: asText(schedule.time_text),
-      });
-    }
-
-    const featured = featuredEventIds.flatMap(id => {
-      const event = tehran.get(id);
-      tehran.delete(id);
-      return event ? [event] : [];
-    });
-    return [...featured, ...tehran.values()];
+    return response.ok ? landingCatalog(await response.json(), app) : null;
   } catch {
-    // The public journal and calendar link remain available during catalog outages.
-    return [];
+    return null;
   }
 }

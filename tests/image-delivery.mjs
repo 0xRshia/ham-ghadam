@@ -41,6 +41,19 @@ try {
   const conditional = await imageResponse(request("?w=384&v=1", { "If-None-Match": `"other", W/${first.headers.get("etag")}` }), media, "immutable");
   assert.equal(conditional.status, 304);
   assert.equal((await conditional.arrayBuffer()).byteLength, 0);
+  const paddedKey = `${crypto.randomUUID()}.png`;
+  const padded = await sharp({ create: { width: 120, height: 180, channels: 4, background: "#111827" } })
+    .extend({ top: 40, bottom: 40, left: 15, right: 15, background: "#00000000" }).png().toBuffer();
+  await writeFile(path.join(process.env.MEDIA_PATH, paddedKey), padded);
+  const posterMedia = { ...media, storage_key: paddedKey, byte_size: padded.length };
+  const standard = await imageResponse(request("?w=384&v=1"), posterMedia, "immutable");
+  const poster = await imageResponse(request("?poster=1&w=384&v=1", { "If-None-Match": standard.headers.get("etag") }), posterMedia, "immutable");
+  assert.notEqual(poster.headers.get("etag"), standard.headers.get("etag"));
+  for (const [response, width, height] of [[standard, 150, 260], [poster, 120, 180]]) {
+    const meta = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+    assert.deepEqual([meta.width, meta.height], [width, height]);
+  }
+  assert.deepEqual(await readFile(path.join(process.env.MEDIA_PATH, paddedKey)), padded);
   const privateImage = await imageResponse(request("?w=384&v=1", { "If-None-Match": first.headers.get("etag") }), media, "private");
   assert.equal(privateImage.status, 200);
   assert.equal(privateImage.headers.get("cache-control"), "private, no-store");

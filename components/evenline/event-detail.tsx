@@ -13,7 +13,7 @@ import { eventTeaserCopy } from "@/locales/event-teaser-fa";
 import { type EventDetailData, clock, date } from "@/lib/types";
 import { copy } from "@/locales/fa";
 import { Button, Header, ErrorState, LoadingState, SourceIcon, useFavorites } from "./primitives";
-import { DateBadge, ListedPrice, listedPrice } from "./event-card";
+import { DateBadge, EventPoster, ListedPrice, listedPrice } from "./event-card";
 import { EventDescription } from "./event-description";
 import { FigmaIcon } from "./source-icon";
 import { OrganizerRow } from "./community";
@@ -53,6 +53,7 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   const now = useDeadlineClock(event ? registrationClosesAt(event) ?? event.registration_ends_at ?? undefined : undefined, 60000, event?.serverNow);
   if (loading) return <main><Header /><LoadingState /></main>;
   if (error || !event) return <main><Header /><ErrorState message={error || copy.notFound} retry={reload} /></main>;
+  const poster = event.image || event.thumbnail;
   const location = eventLocationUrl(event);
   const instagram = normalizeInstagramProfile(event.instagram_url);
   const teaser = normalizeEventTeaser(event.teaser ?? event.teaser_url);
@@ -73,12 +74,12 @@ export function EventDetail({ id,configuration,initialEvent }: { id: string; con
   return <main className={`el-detail${purchasable || externalBooking ? " el-bottom-space" : ""}`}>
     <Header actions={<><button className="el-icon-button" aria-label={copy.share} onClick={() => setSharing(true)}><Share2 size={24} aria-hidden="true" /></button><button className="el-icon-button el-favorite-button" aria-label={saved ? copy.saved : copy.save} aria-pressed={saved} disabled={favoriteLoading} data-celebrating={celebrating && saved ? "true" : undefined} onClick={() => void toggleFavorite()}><span className="el-heart-motion" onAnimationEnd={() => setCelebrating(false)}><Heart size={24} fill={saved ? "currentColor" : "none"} aria-hidden="true" /></span>{celebrating && saved && <span className="el-heart-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>}</button></>} />
     <div className="el-detail-content">
-      <div className="el-detail-hero">
-        {event.image && <ResponsiveImage src={event.image} alt={event.title} priority sizes="(max-width: 375px) calc(100vw - 48px), 327px" />}
-        <div className="el-detail-controls">
-          {teaser && <a className="el-event-teaser" href={teaser} target="_blank" rel="noopener noreferrer" title={eventTeaserCopy.action}><FigmaIcon screen={45} name="camera" size={20} /><span>{eventTeaserCopy.heroAction}</span></a>}
-          {!event.schedule && event.registration_ends_at !== null && <RegistrationCountdown deadline={event.registration_ends_at} serverNow={event.serverNow} tiles squareTiles className="el-detail-countdown" />}
-        </div>
+      <div className="el-detail-hero el-detail-poster">
+        <EventPoster src={poster} alt={event.title} priority sizes="(max-width: 375px) calc(100vw - 48px), 327px" />
+      </div>
+      <div className="el-detail-controls">
+        {teaser && <a className="el-event-teaser" href={teaser} target="_blank" rel="noopener noreferrer" title={eventTeaserCopy.action}><FigmaIcon screen={45} name="camera" size={20} /><span>{eventTeaserCopy.heroAction}</span></a>}
+        {!event.schedule && event.registration_ends_at !== null && <RegistrationCountdown deadline={event.registration_ends_at} serverNow={event.serverNow} tiles squareTiles className="el-detail-countdown" />}
         {event.program?.video_url && <button className="el-detail-video" aria-label={copy.playVideo} onClick={()=>setPlayingVideo(true)}><FigmaIcon screen={20} name="video"/><span>{copy.playVideo}</span></button>}
       </div>
       <h1>{event.title}</h1>
