@@ -9,7 +9,7 @@
  * After a complete run, the full list of selected ids unpublishes imported
  * events the catalogue no longer lists.
  *
- *   node scripts/import-event-catalog.mjs [--dry-run] < events.json
+ *   node scripts/import-event-catalog.mjs [--dry-run] [--keep-unlisted] < events.json
  */
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -32,11 +32,10 @@ function sourcePage(record) {
   }
 }
 
-function posterUrl(record) {
-  const value = record.photos?.find(photo => photo?.role === "cover")?.url ?? record.photos?.[0]?.url;
+function posterUrl(value) {
   try {
     const url = new URL(String(value ?? ""));
-    return url.protocol === "https:" && IMAGE_HOSTS.has(url.hostname) ? url.href : null;
+    return url.protocol === "https:" && !url.username && !url.password && !url.port && IMAGE_HOSTS.has(url.hostname) ? url.href : null;
   } catch {
     return null;
   }
@@ -62,7 +61,7 @@ export function sameEvent(a, b) {
 }
 
 /** Records worth publishing, one per real event, in the shape the job route expects. */
-export function selectCatalogue(records, siteEvents, now = Date.now()) {
+export function selectCatalogue(records, siteEvents, now = Date.now(), allowAlternatives = false) {
   const today = tehranToday(now);
   const skipped = { ended: 0, online: 0, incomplete: 0, duplicate: 0, onSite: 0 };
   const candidates = [];
@@ -71,10 +70,17 @@ export function selectCatalogue(records, siteEvents, now = Date.now()) {
     if ((record.end_date || record.start_date || "") < today) { skipped.ended++; continue; }
     if (record.schedule_type === "online" || !record.city) { skipped.online++; continue; }
     const page = eventDestination(record);
-    const image = posterUrl(record);
+    const photos = Array.isArray(record.photos) ? record.photos : [];
+    const primary = photos.find(photo => photo?.role === "cover") ?? photos[0];
+    // Take alternatives from this exact record, before deduplication. Do not
+    // substitute a venue logo, organizer portrait or another platform's image.
+    const choices = allowAlternatives
+      ? [primary, ...photos.filter(photo => photo?.role === "event" || photo?.role === "cover")]
+      : [primary];
+    const [image, ...alternatives] = [...new Set(choices.map(photo => posterUrl(photo?.url)).filter(Boolean))].slice(0, 3);
     const located = (typeof record.latitude === "number" && typeof record.longitude === "number") || record.address;
     if (!image || !record.title || !record.start_date || !located || !sourcePage(record)) { skipped.incomplete++; continue; }
-    candidates.push({ record, page, image });
+    candidates.push({ record, page, image, alternatives });
   }
   // Ticket sellers first, so a merged duplicate keeps the page people can buy on.
   const rank = candidate => candidate.page ? checkoutRank(new URL(candidate.page).hostname) : Number.MAX_SAFE_INTEGER;
@@ -89,8 +95,9 @@ export function selectCatalogue(records, siteEvents, now = Date.now()) {
   }
   return {
     skipped,
-    records: selected.map(({ record, page, image }) => ({
+    records: selected.map(({ record, page, image, alternatives }) => ({
       external_id: record.event_id, source: record.source, source_url: sourcePage(record), page_url: page ?? "", image_url: image,
+      ...(alternatives.length && { image_alternatives: alternatives }),
       title: record.title, description: record.description ?? "", category: record.categories?.[0]?.code ?? "", city: record.city,
       venue: record.venue ?? "", address: record.address ?? "", area: record.area ?? "", lat: record.latitude ?? null, lng: record.longitude ?? null,
       organizer: record.organizer?.name ?? "", start_date: record.start_date, end_date: record.end_date ?? record.start_date,
@@ -124,6 +131,7 @@ async function post(url, secret, payload) {
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
+  const keepUnlisted = process.argv.includes("--keep-unlisted");
   const secret = process.env.CATALOG_IMPORT_SECRET ?? "";
   if (!process.env.DATABASE_PATH) throw new Error("DATABASE_PATH is required");
   if (!dryRun && secret.length < 32) throw new Error("CATALOG_IMPORT_SECRET must contain at least 32 characters");
@@ -135,7 +143,7 @@ async function main() {
   let selection;
   try {
     db.exec("PRAGMA busy_timeout=5000");
-    selection = selectCatalogue(records, siteEvents(db));
+    selection = selectCatalogue(records, siteEvents(db), Date.now(), keepUnlisted);
   } finally {
     db.close();
   }
@@ -152,7 +160,7 @@ async function main() {
   }
   // Staging poster collection is additive. Missing or removed source rows
   // must not cause this secondary job to unpublish existing staging events.
-  if (process.argv.includes("--keep-unlisted")) {
+  if (keepUnlisted) {
     console.log(JSON.stringify(totals));
     return;
   }

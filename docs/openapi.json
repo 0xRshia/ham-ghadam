@@ -14420,7 +14420,7 @@
               "type": "object",
               "additionalProperties": true
             },
-            "description": "رویدادهای منتخب پنل داده با external_id، source، page_url، image_url، عنوان، شهر، تاریخ‌ها و مکان."
+            "description": "رویدادهای منتخب پنل داده با external_id، source، page_url، image_url، عنوان، شهر، تاریخ‌ها و مکان. فهرست اختیاری image_alternatives حداکثر دو نشانی تصویر دیگر از همان رویداد را برای جایگزینی فایل نامعتبر می‌پذیرد."
           },
           "retain": {
             "type": "array",

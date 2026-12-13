@@ -1171,7 +1171,9 @@ body:has(.el-map-fullscreen) { overflow: hidden; }
 .el-map-drawer-handle > svg { position: absolute; inset-inline-end: 0; inline-size: 14px; }
 .el-map-drawer-content { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--el-border) transparent; overflow-anchor: none; }
 .el-map-drawer-content[hidden] { display: none; }
-.el-map-drawer-content .el-map-results { padding: 0 0 8px; gap: 10px; border: 0; }
+/* The drawer paints the surface. A second opaque scroll layer can occlude
+   the WebGL canvas above the drawer on Chromium. */
+.el-map-drawer-content .el-map-results { padding: 0 0 8px; gap: 10px; border: 0; background: transparent; }
 .el-map-places-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 0; text-align: center; }
 .el-map-places-empty .el-vuesax-icon { inline-size: 28px; block-size: 28px; color: var(--el-accent); }
 .el-map-places-empty p { font-size: var(--el-font-14); font-weight: var(--weight-medium); }

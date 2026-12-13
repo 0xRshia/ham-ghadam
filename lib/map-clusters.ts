@@ -8,8 +8,9 @@ type ClusterViewport<T> = {
   margin?: number;
 };
 
-// Group nearby screen positions, so the same locations separate naturally as users zoom.
-export function clusterMapEvents<T extends Point>(items: T[], project: (item: T) => Pixel, radius = 48, viewport?: ClusterViewport<T>): MapCluster<T>[] {
+// Use the same spatial index for individual points and the much smaller set
+// of screen-space groups. Only the first pass needs to cull off-screen items.
+function groupPoints<T extends Point>(items: T[], project: (point: Point) => Pixel, radius: number, viewport?: ClusterViewport<T>) {
   const groups: { anchor: Pixel; items: T[] }[] = [];
   const cells = new Map<string, number[]>();
   // Keep one cluster radius beyond the canvas so locations near its edge can still group.
@@ -25,7 +26,7 @@ export function clusterMapEvents<T extends Point>(items: T[], project: (item: T)
     for (let dx = -1; dx <= 1 && groupIndex === undefined; dx++) {
       for (let dy = -1; dy <= 1 && groupIndex === undefined; dy++) {
         groupIndex = cells.get(`${x + dx}:${y + dy}`)?.find(index =>
-          Math.hypot(groups[index].anchor.x - pixel.x, groups[index].anchor.y - pixel.y) < radius);
+          Math.abs(groups[index].anchor.x - pixel.x) < radius && Math.abs(groups[index].anchor.y - pixel.y) < radius);
       }
     }
     if (groupIndex === undefined) {
@@ -38,8 +39,25 @@ export function clusterMapEvents<T extends Point>(items: T[], project: (item: T)
     }
     groups[groupIndex].items.push(item);
   }
-  return groups.map(({ items }) => ({ items,
+  return groups.map(group => group.items);
+}
+
+function centered<T extends Point>(items: T[]): MapCluster<T> {
+  return { items,
     lat: items.reduce((sum, point) => sum + point.lat, 0) / items.length,
     lng: items.reduce((sum, point) => sum + point.lng, 0) / items.length,
-  }));
+  };
+}
+
+// Moving a pin from its first member to its centroid can place it on top
+// of another pin. Merge overlapping square footprints until stable. Each
+// merge reduces the count and retains the weight of every original point.
+export function clusterMapEvents<T extends Point>(items: T[], project: (point: Point) => Pixel, radius = 48, viewport?: ClusterViewport<T>): MapCluster<T>[] {
+  let clusters = groupPoints(items, project, radius, viewport).map(centered<T>);
+  while (clusters.length > 1) {
+    const groups = groupPoints(clusters, project, radius);
+    if (groups.length === clusters.length) break;
+    clusters = groups.map(group => group.length === 1 ? group[0] : centered(group.flatMap(cluster => cluster.items)));
+  }
+  return clusters;
 }
