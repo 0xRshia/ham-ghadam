@@ -467,6 +467,30 @@ export const walletTransactions = sqliteTable("wallet_transactions", {
   uniqueIndex("idx_wallet_game_reward_adjustment_user").on(t.user_id).where(sql`${t.kind}='game_reward_adjustment'`),
 ]);
 
+// Only approved transfers enter wallet_transactions. Migration 0039 makes the
+// review decision, balance credit and ledger insert one atomic statement.
+export const telegramTopUps = sqliteTable("telegram_top_ups", {
+  id: text("id").primaryKey(),
+  user_id: text("user_id").notNull().references(() => users.id),
+  amount: integer("amount").notNull(),
+  token_hash: text("token_hash").unique(),
+  status: text("status", { enum: ["created", "bound", "review", "approved", "rejected"] }).notNull(),
+  created_at: integer("created_at").notNull(),
+  expires_at: integer("expires_at").notNull(),
+  chat_id: integer("chat_id"),
+  prompt_id: integer("prompt_id"),
+  receipt_hash: text("receipt_hash").unique(),
+  receipt_update: integer("receipt_update").unique(),
+  operator_id: integer("operator_id"),
+  review_message_id: integer("review_message_id"),
+  bank_reference: text("bank_reference").unique(),
+  decided_at: integer("decided_at"),
+  decision_update: integer("decision_update").unique(),
+}, t => [
+  uniqueIndex("idx_telegram_prompt").on(t.chat_id, t.prompt_id),
+  uniqueIndex("idx_telegram_review").on(t.operator_id, t.review_message_id),
+]);
+
 export const manshaOrders = sqliteTable("mansha_orders", {
   sequence: integer("sequence").primaryKey({ autoIncrement: true }),
   id: text("id").notNull().unique(),

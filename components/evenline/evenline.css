@@ -961,7 +961,7 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-event-feature { display: flex; flex-direction: column; flex: 0 0 var(--el-feature-width); inline-size: var(--el-feature-width); scroll-snap-align: start; }
 .el-event-feature > .el-event-image { inline-size: 100%; block-size: var(--el-feature-height); border-radius: var(--el-radius-20); }
 .el-event-feature .el-event-copy { padding-inline: var(--el-space-4); }
-.el-skeleton-feature { inline-size: var(--el-feature-width); block-size: calc(var(--el-feature-height) + 100px); border-radius: var(--el-radius-20); }
+.el-skeleton-feature { inline-size: var(--el-feature-width); block-size: var(--el-feature-height); border-radius: var(--el-radius-20); }
 .el-skeleton-feature .el-skeleton-image { inset: 0; inline-size: 100%; block-size: var(--el-feature-height); border-radius: inherit; }
 .el-skeleton-feature .el-skeleton-title { position: absolute; inset-inline: var(--el-space-12); inset-block-end: 60px; }
 .el-skeleton-feature .el-skeleton-title i { block-size: var(--el-space-16); }

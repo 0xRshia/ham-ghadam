@@ -27,6 +27,7 @@ export type WalletOverview = {
   minAmount: number;
   maxBalance: number;
   topUpAvailable: boolean;
+  telegramAvailable?: boolean;
   transactions: WalletTransaction[];
   serverNow: number;
 };

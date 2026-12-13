@@ -8,10 +8,12 @@ import { CalendarDays, ImageIcon, MapPin } from "lucide-react";
 import { DISCOVERY_ONLY } from "@/lib/product-mode";
 import { eventSoldOut } from "@/lib/registration";
 import { TicketPrice } from "./ticket-price";
+import { Price } from "./price";
+import styles from "./event-feature.module.css";
 import { scheduleDateLabel, scheduleTimeLabel, tehranDay, type FlexibleSchedule } from "@/lib/event-schedule";
 import { framingStyle, type PhotoFraming } from "@/lib/event-framing";
 
-export { Price } from "./price";
+export { Price };
 // In discovery mode only an explicitly entered event price is announced. A stored
 // zero means "not specified" there, so it must never be presented as free.
 export function listedPrice(event: Pick<EventItem, "price" | "minimum_price">) {
@@ -66,9 +68,32 @@ export function EventCard({ event, variant = "card", priority = false }: {
   const scheduleId = useId();
   const timeLabel = scheduleTimeLabel(event);
   const soldOut = eventSoldOut(event);
+  if (variant === "feature") {
+    const price = listedPrice(event);
+    const titleId = `${scheduleId}-title`;
+    return <article className={`el-event-feature el-poster-card ${styles.feature}`}>
+      <AppLink className="el-event-image" href={href} aria-labelledby={titleId} aria-describedby={scheduleId}>
+        <EventPoster src={image} framing={event.card_framing} priority={priority} sizes="250px" />
+        <DateBadge value={event.starts_at} endsAt={event.ends_at} schedule={event.schedule} />
+        <div className="el-event-copy">
+          <h3 id={titleId}>{event.title}</h3>
+          <div className="el-event-bottom" id={scheduleId}>
+            <div className="el-event-time">
+              <span className={event.schedule || event.starts_at === null ? styles.schedule : "el-sr-only"}>{scheduleDateLabel(event)}</span>
+              <span className={styles.city}>{event.city}</span>
+              {timeLabel && <bdi dir="rtl">{timeLabel}</bdi>}
+            </div>
+            <span className={styles.badge} data-sold-out={soldOut}>
+              {soldOut ? copy.soldOut : price !== null ? <Price value={price} /> : copy.eventCardDetails}
+            </span>
+          </div>
+        </div>
+      </AppLink>
+    </article>;
+  }
   return <article className={`el-event-${variant} el-poster-card`}>
     <AppLink className="el-event-image" href={href} tabIndex={-1} aria-hidden="true">
-      <EventPoster src={image} framing={event.card_framing} priority={priority} sizes={variant === "list" ? "88px" : variant === "feature" ? "250px" : "240px"} />
+      <EventPoster src={image} framing={event.card_framing} priority={priority} sizes={variant === "list" ? "88px" : "240px"} />
     </AppLink>
     <div className="el-event-copy">
       <h3><AppLink href={href} aria-describedby={scheduleId}>{event.title}</AppLink></h3>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html dir="rtl" lang="fa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>پوسترهای رویدادها | داده‌های هم‌قدم</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header><div class="row wrap">
+    <a href="/events"><img src="/hamghadam-wordmark.svg" alt="هم‌قدم" width="102" height="42"></a>
+    <a href="/events">فهرست رویدادها</a>
+    <button id="tools" class="push">اتصال به Codex</button>
+  </div></header>
+  <main class="wrap">
+    <div class="row title"><h1>پوسترهای رویدادها</h1><small class="stage">استیج</small></div>
+    <p>پوستر اصلی را بگیرید و کاور را با همان شناسه برگردانید. کاور روی کارت رویداد منتشر می‌شود و اصل پوستر در «انجام‌شده» می‌ماند.</p>
+    <nav aria-label="پوشه‌ها">
+      <button data-tab="main" aria-pressed="true">اصلی <bdi>Main</bdi> <span>۰</span></button>
+      <button data-tab="resized" aria-pressed="false">کاورها <bdi>Resized</bdi> <span>۰</span></button>
+      <button data-tab="done" aria-pressed="false">انجام‌شده <bdi>Done</bdi> <span>۰</span></button>
+    </nav>
+    <div class="row controls">
+      <input type="search" placeholder="جست‌وجوی نام، شهر یا شناسه…" aria-label="جست‌وجو" id="search" maxlength="120">
+      <button id="reload">به‌روزرسانی</button>
+      <button id="upload" class="accent">بارگذاری کاورها</button>
+      <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    </div>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="grid" aria-label="پوسترها"></section>
+    <button id="more" hidden>نمایش بیشتر</button>
+  </main>
+  <dialog id="codex">
+    <button class="close">بستن</button>
+    <h2>اتصال به Codex</h2>
+    <p>ابزار را در پوشهٔ کار ذخیره کنید. با Node.js ۲۲ یا بالاتر و کلید موقت در متغیر محیطی <bdi>POSTER_TOKEN</bdi> دو فرمان زیر را اجرا کنید.</p>
+    <a class="button" href="client.mjs" download>دریافت client.mjs</a>
+    <code>node client.mjs pull</code>
+    <p>خروجی را با همان شناسه در <bdi>Resized</bdi> بگذارید. هر فایل JPG، PNG یا WebP تا ۵ مگابایت پذیرفته می‌شود.</p>
+    <code>node client.mjs push</code>
+    <p>این کلید فقط برای پوسترهاست. با خروج از حساب، ساخت کلید جدید یا پس از حداکثر چهار ساعت منقضی می‌شود.</p>
+    <button class="accent" id="token">ساخت کلید موقت</button>
+    <div id="keyarea" hidden>
+      <label>کلید موقت<input id="key" dir="ltr" readonly type="password" autocomplete="off"></label>
+      <button id="copy">کپی کلید</button>
+    </div>
+    <p id="copied" role="status"></p>
+  </dialog>
+  <dialog id="editor">
+    <button class="close">بستن</button>
+    <h2>ساخت کاور</h2>
+    <p id="subject"></p>
+    <canvas width="1000" height="1160"></canvas>
+    <label>بزرگ‌نمایی<input id="zoom" type="range" min="100" max="250" value="100"></label>
+    <label>افقی<input id="x" type="range" min="0" max="100" value="50"></label>
+    <label>عمودی<input id="y" type="range" min="0" max="100" value="50"></label>
+    <button id="publish" class="accent">انتشار کاور روی استیج</button>
+  </dialog>
+</body>
+</html>

@@ -109,3 +109,36 @@
 .form .actions > :global(.el-text-action):disabled {
   color: var(--el-muted);
 }
+
+.area {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  justify-self: start;
+  min-inline-size: 0;
+  color: var(--el-highlight-text);
+}
+
+.area select {
+  appearance: none;
+  field-sizing: content;
+  min-block-size: 42px;
+  padding-inline: 0 18px;
+  min-inline-size: 0;
+  max-inline-size: 126px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+
+.area option { background: var(--el-bg); color: var(--el-text); }
+.area svg:last-child { position: absolute; inset-inline-end: 0; pointer-events: none; }
+.form .option { min-block-size: 40px; padding-inline: 10px; font-size: var(--el-font-12); border-radius: var(--el-radius-1000); }
+.form .option[aria-pressed="true"], .form .option:has(input:checked) {
+  background: var(--el-highlight-bg);
+  color: var(--el-highlight-text);
+  border-color: var(--el-highlight-border);
+}
+.form .actions button { border-radius: var(--el-radius-1000); flex: 1 1 auto; }

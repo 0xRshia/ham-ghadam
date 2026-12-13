@@ -150,6 +150,12 @@ async function main() {
       if (result.status === "failed") console.log(JSON.stringify(result));
     }
   }
+  // Staging poster collection is additive. Missing or removed source rows
+  // must not cause this secondary job to unpublish existing staging events.
+  if (process.argv.includes("--keep-unlisted")) {
+    console.log(JSON.stringify(totals));
+    return;
+  }
   const retained = await post(url, secret, { retain: selection.records.map(record => record.external_id) });
   console.log(JSON.stringify({ ...totals, unpublished: retained.unpublished, imported_live: retained.active }));
 }

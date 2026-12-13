@@ -5,10 +5,14 @@ import ts from "typescript";
 const source = ts.transpileModule(readFileSync(new URL("../lib/map-layout.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { mapHeaderBottom, mapDrawerHeights, clampMapPadding, mapFitPadding } = await import(
+const { mapHeaderBottom, mapDrawerHeights, clampMapPadding, mapFitPadding, mapRadiusPixels } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
 );
 const epsilon = 1e-8;
+assert.equal(mapRadiusPixels(1, 35, 14, false), mapRadiusPixels(1, 35, 13, true),
+  "A raster zoom level and its vector equivalent have the same physical search radius");
+assert.ok(Math.abs(mapRadiusPixels(1, 60, 12, true) - mapRadiusPixels(2, 0, 12, true)) < epsilon);
+assert.ok(Number.isFinite(mapRadiusPixels(5, 90, 19, true)));
 const safeAreas = [{ top: 0, bottom: 0 }, { top: 44, bottom: 34 }, { top: 0, bottom: 21 }];
 const heights = [320, 375, 420, 421, 500, 501, 667, 812, 932];
 

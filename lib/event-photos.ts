@@ -44,7 +44,7 @@ function expectedPhotos(value: unknown, event: FastEvent) {
  * card cover do not change the event revision; replacing the poster does, so the
  * catalogue importer treats the event as admin-edited from then on.
  */
-export async function saveEventPhotos(id: string, data: Record<string, unknown>, uploads: ValidatedImage[]) {
+export async function saveEventPhotos(id: string, data: Record<string, unknown>, uploads: ValidatedImage[], catalogSource?: string) {
   const event = await fastEvent(id);
   const card = action(data.card, CARD_ACTIONS);
   const poster = action(data.poster, POSTER_ACTIONS);
@@ -87,7 +87,10 @@ export async function saveEventPhotos(id: string, data: Record<string, unknown>,
     guard("card_image IS ?", expected.card_image);
     guard("card_framing IS ?", expected.card_framing ? JSON.stringify(expected.card_framing) : null);
   }
-  if (editPoster || card === "remove" || (editCard && card === "keep" && !expected.card_image))
+  // A derivative must still belong to this published catalogue entry and poster
+  // at commit time, even if the importer ran during the file write.
+  if (catalogSource) guard("published=1 AND EXISTS(SELECT 1 FROM event_catalog_links WHERE event_id=e.id AND external_id=?)", catalogSource);
+  if (catalogSource || editPoster || card === "remove" || (editCard && card === "keep" && !expected.card_image))
     guard(`${eventThumbnail} IS ?`, expected.poster_image);
   if (editPoster) guard("poster_framing IS ?", expected.poster_framing ? JSON.stringify(expected.poster_framing) : null);
   if (revision !== null) guard("revision=? AND NOT EXISTS(SELECT 1 FROM event_sheet_links WHERE event_id=e.id)", revision);

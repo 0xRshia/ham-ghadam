@@ -1,3 +1,5 @@
+import { framingStyle, type PhotoFraming } from "@/lib/event-framing";
+import { IMAGE_VARIANT_VERSION, IMAGE_WIDTHS } from "@/lib/image-policy";
 import { distanceKm, fa } from "@/lib/types";
 import { categoryCopy, copy } from "@/locales/fa";
 
@@ -9,6 +11,10 @@ export type MapMarkerItem = {
   lat: number | null;
   lng: number | null;
   kind?: "venue";
+  image?: string | null;
+  thumbnail?: string | null;
+  card_image?: string | null;
+  card_framing?: PhotoFraming | null;
 };
 
 type Point = { lat: number; lng: number };
@@ -26,10 +32,39 @@ const venueMarkers = new Map([
   ["restaurant", { source: "/icons/restaurant.svg", color: "#ba5769", label: "رستوران" }],
 ]);
 
+function photoSource(item: MapMarkerItem) {
+  return item.card_image || item.thumbnail || item.image;
+}
+
+// The pin, its accessible name and its click target must all describe the same place.
+export function mapRepresentative<T extends MapMarkerItem>(items: readonly T[], selected: string | null): T {
+  return items.find(item => item.id === selected) ?? items.find(photoSource) ?? items[0];
+}
+
+function addPhoto(badge: HTMLElement, item: MapMarkerItem) {
+  const source = photoSource(item);
+  if (!source) return;
+  const photo = document.createElement("img");
+  photo.alt = "";
+  photo.width = 48;
+  photo.height = 48;
+  photo.draggable = false;
+  photo.decoding = "async";
+  photo.loading = "lazy";
+  photo.referrerPolicy = "no-referrer";
+  Object.assign(photo.style, framingStyle(item.card_framing));
+  const variant = process.env.NEXT_PUBLIC_MEDIA_VARIANTS === "true" && /^\/api\/media\/[a-f0-9-]+$/.test(source);
+  // Keep the local category artwork underneath until a real image has loaded.
+  photo.style.opacity = "0";
+  photo.onload = () => { photo.style.opacity = "1"; };
+  photo.onerror = () => { photo.remove(); };
+  photo.src = variant ? `${source}?poster=1&w=${IMAGE_WIDTHS[0]}&v=${IMAGE_VARIANT_VERSION}` : source;
+  badge.appendChild(photo);
+}
+
 // Both map providers use DOM nodes to keep external catalog titles as text.
 export function createMapPoster(items: readonly MapMarkerItem[], selected: string | null, point?: Point | null) {
-  const selectedItem = items.find(item => item.id === selected);
-  const representative = selectedItem ?? items[0];
+  const representative = mapRepresentative(items, selected);
   const venueCount = items.filter(item => item.kind === "venue").length;
   const eventCount = items.length - venueCount;
   const venueAppearance = representative.kind === "venue"
@@ -42,7 +77,7 @@ export function createMapPoster(items: readonly MapMarkerItem[], selected: strin
   if (eventCount) button.dataset.eventCount = String(eventCount);
   if (venueCount) button.dataset.venueCount = String(venueCount);
   if (venueAppearance) button.dataset.venueCategory = representative.category;
-  button.setAttribute("aria-pressed", String(Boolean(selectedItem)));
+  button.setAttribute("aria-pressed", String(representative.id === selected));
   const appearance = venueAppearance ?? categoryMarkers[representative.category] ?? defaultMarker;
   button.style.setProperty("--el-map-marker-color", appearance.color);
   const badge = document.createElement("span");
@@ -53,6 +88,7 @@ export function createMapPoster(items: readonly MapMarkerItem[], selected: strin
   icon.style.maskImage = `url("${appearance.source}")`;
   icon.style.webkitMaskImage = `url("${appearance.source}")`;
   badge.appendChild(icon);
+  addPhoto(badge, representative);
   button.appendChild(badge);
 
   const distance = point && Number.isFinite(point.lat) && Number.isFinite(point.lng)

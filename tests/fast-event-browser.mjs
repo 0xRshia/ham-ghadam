@@ -152,6 +152,20 @@ try {
   assert(venueData.venues.length > 1000 && quietVenueIds.size > 0, 'The generated public dataset is included in the standalone build');
   await allVenueCards.first().waitFor();
   assert.equal(await allVenueCards.count(),24,'The directory shows one page of results initially');
+  const favoritesToggle = page.getByRole('button',{name:venueFilterCopy.savedOnDevice,exact:true});
+  const firstVenue = venueData.venues[0];
+  await allVenueCards.first().getByRole('button',{name:`${copy.save}، ${firstVenue.name}`,exact:true}).click();
+  await favoritesToggle.click();
+  await page.waitForFunction(()=>document.querySelectorAll('.el-venue-results > li').length===1);
+  assert.equal(await allVenueCards.first().getAttribute('data-venue-id'),firstVenue.id,'Saved places show just the selected venue');
+  await favoritesToggle.click();
+  await page.waitForFunction(()=>document.querySelectorAll('.el-venue-results > li').length===24);
+  await allVenueCards.first().getByRole('button',{name:`${copy.saved}، ${firstVenue.name}`,exact:true}).click();
+  await page.getByLabel(venueFilterCopy.area,{exact:true}).selectOption('تجریش');
+  const areaHref = await page.getByRole('link',{name:copy.venueOpenMap,exact:true}).getAttribute('href');
+  assert.equal(new URL(areaHref,origin).searchParams.get('area'),'تجریش','Area filtering carries over to the map');
+  await page.getByLabel(venueFilterCopy.area,{exact:true}).selectOption('');
+  await allVenueCards.first().getByRole('button',{name:`${copy.save}، ${firstVenue.name}`,exact:true}).waitFor();
   await page.getByRole('button',{name:copy.venueShowMore,exact:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('.el-venue-results > li').length===48);
   const directorySearch = page.getByRole('searchbox',{name:venueFilterCopy.search,exact:true});
@@ -292,6 +306,11 @@ try {
   await marker.waitFor();
   assert((await marker.getAttribute('aria-label')).includes(result.event.title));
   assert.equal(await marker.getAttribute('data-event-count'),'1');
+  const markerPhoto = marker.locator('.el-map-category-badge img');
+  await markerPhoto.waitFor();
+  assert.equal(new URL(await markerPhoto.getAttribute('src'),origin).pathname,
+    new URL(publicEvent.card_image || publicEvent.thumbnail || publicEvent.image,origin).pathname,
+    'The event pin uses the cover or poster for its own event');
   await marker.click();
   await page.waitForFunction(()=>document.querySelector('.el-map-category-pin')?.getAttribute('aria-pressed')==='true');
   assert.equal(await marker.locator('.el-map-category-distance').innerText(),'۰ کیلومتر','Selecting the real event marker centers its saved coordinates');

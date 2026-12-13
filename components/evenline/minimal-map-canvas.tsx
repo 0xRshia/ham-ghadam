@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import type { MapConfiguration } from "@/lib/map-configuration";
-import { createMapPoster, type MapMarkerItem } from "./map-poster-marker";
+import { createMapPoster, mapRepresentative, type MapMarkerItem } from "./map-poster-marker";
 import { clusterMapEvents } from "@/lib/map-clusters";
 import { ensureMapRtl } from "@/lib/map-rtl";
 import { copy } from "@/locales/fa";
@@ -22,7 +22,7 @@ export function MinimalMapCanvas({ configuration, view, events: markers = emptyM
   events?: LocatedMapMarker[];
   selected?: string | null;
   onSelect?: (id: string) => void;
-  onMove?: (point: Point) => void;
+  onMove?: (point: Point, zoom: number) => void;
   interactive?: boolean;
   showPoint?: boolean;
   selectLocation?: boolean;
@@ -87,7 +87,7 @@ export function MinimalMapCanvas({ configuration, view, events: markers = emptyM
         } else map.getCanvas().tabIndex = -1;
         map.on("moveend", () => {
           const center = map.getCenter().wrap();
-          callbacks.current.onMove?.({ lat: center.lat, lng: center.lng });
+          callbacks.current.onMove?.({ lat: center.lat, lng: center.lng }, map.getZoom());
         });
         map.on("error", () => { if (active) setFailed(true); });
         map.on("idle", () => { if (active && map.areTilesLoaded()) setFailed(false); });
@@ -144,17 +144,17 @@ export function MinimalMapCanvas({ configuration, view, events: markers = emptyM
       const wrappedCenter = center.wrap();
       const renderWorldCopies = map.getRenderWorldCopies();
       const clusters = clusterMapEvents(markers, marker => {
-        const lng = marker.kind === "venue" && renderWorldCopies
+        const lng = renderWorldCopies
           ? marker.lng + Math.round((center.lng - marker.lng) / 360) * 360
           : marker.lng;
         return map.project([lng, marker.lat]);
-      }, 76, { width: clientWidth, height: clientHeight, shouldCull: marker => marker.kind === "venue" });
+      }, 76, { width: clientWidth, height: clientHeight, shouldCull: () => true });
       for (const cluster of clusters) {
         const { items } = cluster;
         const grouped = items.length > 1;
         const button = createMapPoster(items, selected, wrappedCenter);
         const select = () => {
-          const marker = items.find(item => item.id === selected) ?? items[0];
+          const marker = mapRepresentative(items, selected);
           const zoom = map.getZoom();
           map.getCanvas().focus({ preventScroll: true });
           if (grouped && zoom < 17) {

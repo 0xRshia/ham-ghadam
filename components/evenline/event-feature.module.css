@@ -1,0 +1,101 @@
+/* Let exceptionally long recurring schedules increase the frame instead of clipping a session. */
+.feature:global(.el-event-feature) > a:global(.el-event-image) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  isolation: isolate;
+  padding: 12px;
+  gap: 12px;
+  block-size: auto;
+  min-block-size: var(--el-feature-height);
+}
+
+.feature > a:focus-visible {
+  outline-offset: -4px;
+}
+
+.feature > a > :is(:global(.el-poster-art), :global(.el-event-placeholder)) {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.feature :global(.el-date-badge) {
+  border: 0;
+  background: var(--el-surface);
+  color: var(--el-text);
+  min-inline-size: 48px;
+  inline-size: max-content;
+  min-block-size: 48px;
+  padding: 4px 8px;
+}
+
+.feature :global(.el-date-badge) strong {
+  font-size: var(--el-font-16);
+}
+
+.feature :global(.el-date-badge) > span {
+  font-size: 11px;
+  color: var(--el-muted);
+}
+
+.feature :global(.el-event-image) > :global(.el-event-copy) {
+  position: relative;
+  flex: none;
+  margin-block-start: auto;
+  padding: 12px;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: var(--el-feature-panel-height);
+  border-radius: var(--el-radius-16);
+  background: var(--el-surface);
+  background: color-mix(in srgb, var(--el-surface) 89%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.feature :global(.el-event-copy) h3 {
+  font-size: var(--el-font-15, 15px);
+}
+
+.feature :global(.el-event-time) {
+  min-inline-size: 0;
+  column-gap: 6px;
+  font-size: 11px;
+  color: var(--el-greyscale-600);
+}
+
+:global(.dark) .feature :global(.el-event-time) {
+  color: var(--el-greyscale-300);
+}
+
+.feature .schedule {
+  flex-basis: 100%;
+}
+
+.feature .city {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feature .badge {
+  flex: none;
+  display: block;
+  min-inline-size: 54px;
+  padding: 7px 9px;
+  border-radius: var(--el-radius-8);
+  background: var(--el-accent);
+  color: var(--el-on-accent);
+  font-size: var(--el-font-12);
+  font-weight: var(--weight-semibold);
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.feature .badge[data-sold-out=true] {
+  background: var(--el-inset);
+  color: var(--el-text);
+}

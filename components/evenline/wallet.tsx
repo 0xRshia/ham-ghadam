@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { useResource } from "@/hooks/use-resource";
@@ -30,6 +30,16 @@ export function WalletPage() {
 function WalletContent() {
   const resource = useResource<WalletOverview>("/api/wallet");
   const outcome = useSearchParams().get("payment");
+  const { reload } = resource;
+  useEffect(() => {
+    if (!resource.data?.telegramAvailable) return;
+    window.addEventListener("focus", reload);
+    window.addEventListener("pageshow", reload);
+    return () => {
+      window.removeEventListener("focus", reload);
+      window.removeEventListener("pageshow", reload);
+    };
+  }, [resource.data?.telegramAvailable, reload]);
   if (resource.loading) return <LoadingState />;
   if (!resource.data) return <ErrorState message={resource.error} retry={resource.reload} />;
   const wallet = resource.data;
@@ -54,27 +64,30 @@ export function BalanceCard({ balance }: { balance: number }) {
 function TopUpForm({ wallet }: { wallet: WalletOverview }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<"gateway" | "telegram" | null>(null);
   const remaining = walletRemainingCapacity(wallet.balance);
-  const disabled = !wallet.topUpAvailable || remaining < WALLET_MIN_AMOUNT;
+  const disabled = !wallet.topUpAvailable && !wallet.telegramAvailable;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (method) return;
+    const telegram = !wallet.topUpAvailable || (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "telegram";
     const amount = parseCredits(value);
     const message = walletAmountMessage(amount, wallet.balance);
     setError(message);
     if (message) return;
-    setBusy(true);
+    setMethod(telegram ? "telegram" : "gateway");
     try {
-      const result = await api<{ url: string }>("/api/wallet/top-ups", { amount });
+      const result = await api<{ url: string }>(telegram ? "/api/wallet/telegram" : "/api/wallet/top-ups", { amount });
       window.location.assign(result.url);
     } catch (failure) {
       setError((failure as Error).message);
-      setBusy(false);
+    } finally {
+      setMethod(null);
     }
   }
   return <section className={styles.section} aria-labelledby="wallet-top-up">
     <h2 id="wallet-top-up">{t.topUp}</h2>
-    {!wallet.topUpAvailable ? <p className={styles.muted}>{t.topUpUnavailable}</p> : remaining < WALLET_MIN_AMOUNT ? <p className={styles.muted}>{t.full}</p> :
+    {disabled ? <p className={styles.muted}>{t.topUpUnavailable}</p> : remaining < WALLET_MIN_AMOUNT ? <p className={styles.muted}>{t.full}</p> :
       <form className={styles.form} onSubmit={submit} noValidate>
         <p className={styles.muted}>{t.topUpHint(fa(WALLET_MIN_AMOUNT), fa(Math.min(WALLET_MAX_BALANCE, remaining)))}</p>
         <div className={styles.presets} role="group" aria-label={t.presets}>
@@ -85,7 +98,11 @@ function TopUpForm({ wallet }: { wallet: WalletOverview }) {
             onChange={event => { setValue(event.target.value); setError(""); }} />
         </label>
         {error && <p id="wallet-amount-error" className={styles.error} role="alert">{error}</p>}
-        <Button disabled={busy || disabled} aria-busy={busy}>{busy ? t.redirecting : t.pay}</Button>
+        {wallet.topUpAvailable && <Button type="submit" value="gateway" disabled={!!method} aria-busy={method === "gateway"}>{method === "gateway" ? t.redirecting : t.pay}</Button>}
+        {wallet.telegramAvailable && <>
+          <Button type="submit" value="telegram" variant={wallet.topUpAvailable ? "secondary" : "primary"} disabled={!!method} aria-busy={method === "telegram"} aria-describedby="telegram-hint">{method === "telegram" ? t.telegramOpening : t.telegramPay}</Button>
+          <p id="telegram-hint" className={styles.muted}>{t.telegramHint}</p>
+        </>}
       </form>}
   </section>;
 }

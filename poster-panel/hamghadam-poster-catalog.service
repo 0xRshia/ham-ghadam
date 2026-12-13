@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect upcoming event posters for staging
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=CATALOG_PROJECT=ham-ghadam-stage
+ExecStart=/usr/local/sbin/hamghadam-event-catalog import --keep-unlisted
+TimeoutStartSec=50min
+Nice=10

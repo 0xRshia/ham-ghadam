@@ -1,13 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ImageIcon, CalendarDays, Clock, Download, Share2, Lightbulb, MoreVertical } from "lucide-react";
 import { AppLink, useAppNavigate } from "@/components/event/app-navigation";
 import { useResource } from "@/hooks/use-resource";
-import { useDeadlineClock } from "@/hooks/use-deadline-clock";
-import { groupReservations, type ReservationTab } from "@/lib/reservation-history";
+import { TicketList } from "./ticket-list";
 import { api } from "@/lib/client";
 import { date, clock, fa, type Reservation } from "@/lib/types";
-import { persianInput, parsePersianDate } from "@/lib/persian-date";
 import type { TicketDownloadResponse } from "@/lib/ticket-types";
 import { copy } from "@/locales/fa";
 import { Header, Button, ErrorState, LoadingState } from "./primitives";
@@ -16,31 +14,13 @@ import { FigmaIcon } from "./source-icon";
 import { TicketBarcode } from "./ticket-barcode";
 import { ConfirmSheet } from "./confirm-sheet";
 
-export function TicketsPage() { return <main className="el-tickets-page"><Header title={copy.tickets} /><AccountGate><TicketsContent /></AccountGate></main>; }
-function TicketsContent() {
-  const resource = useResource<{ reservations: Reservation[]; serverNow: number }>("/api/reservations");
-  const [tab,setTab]=useState<ReservationTab>("upcoming");const [day,setDay]=useState<number | null>(null);
-  const now=useDeadlineClock(undefined,60000,resource.data?.serverNow);
-  if(resource.loading||now===null)return <LoadingState />;
-  if(resource.error||!resource.data)return <ErrorState message={resource.error} retry={resource.reload} />;
-  const groups=groupReservations(resource.data.reservations,now);
-  const visible=groups[tab].filter(item=>day===null||persianInput(item.starts_at)===persianInput(day));
-  return <><TicketCalendar now={now} day={day} onChange={setDay}/>
-    <div className="el-segmented" role="group" aria-label={copy.tickets}>{([{id:"upcoming",label:copy.upcomingTickets},{id:"past",label:copy.past},{id:"cancelled",label:copy.cancelled}] as const).map(item=><button key={item.id} aria-pressed={tab===item.id} onClick={()=>{setTab(item.id);setDay(null);}}>{item.label} ({fa(groups[item.id].length)})</button>)}</div>
-    {!visible.length?<EmptyContent title={copy.noTickets}/>:<div className="el-list-stack el-booking-list">{visible.map(reservation=><BookingCard key={reservation.id} reservation={reservation} past={tab!=="upcoming"}/>)}</div>}
-  </>;
+export function TicketsPage() {
+  return <main className="el-tickets-page">
+    <Header title={copy.tickets} back="/account" />
+    <AccountGate next="/reservations"><TicketList /></AccountGate>
+  </main>;
 }
-function BookingCard({ reservation, past }: { reservation: Reservation; past: boolean }) {
-  const summary = reservation.ticket_items?.length ? reservation.ticket_items.map(item=>`${item.name} × ${fa(item.quantity)}`).join("، ") : `${copy.regular} × ${fa(reservation.quantity)}`;
-  return <article className={`el-booking-card${past ? " el-booking-past" : ""}`}><AppLink href={`/reservations/${reservation.id}`}><div className="el-booking-top"><h2>{reservation.title}</h2><span className="el-booking-category"><FigmaIcon screen={38} name="ticket"/></span></div><div className="el-booking-bottom"><dl><div><dt>{copy.time}</dt><dd>{clock(reservation.starts_at)}</dd></div><div><dt>{copy.dates}</dt><dd>{new Intl.DateTimeFormat("fa-IR-u-ca-persian",{timeZone:"Asia/Tehran",day:"numeric",month:"short"}).format(reservation.starts_at)}</dd></div></dl><span className="el-booking-tier" title={summary}>{summary}</span></div></AppLink></article>;
-}
-function TicketCalendar({ now, day, onChange }: { now: number; day: number | null; onChange: (day: number | null) => void }) {
-  const [start,setStart]=useState(now),[open,setOpen]=useState(false),[error,setError]=useState("");
-  const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{if(open)dialog.current?.showModal();else dialog.current?.close();},[open]);
-  const days=Array.from({length:5},(_,index)=>start+index*86400000);
-  return <><div className="el-ticket-calendar"><div><div className="el-calendar-month"><button className="el-icon-button" aria-label={copy.previousDates} onClick={()=>setStart(start-5*86400000)}><FigmaIcon screen={38} name="chevron-left" directional/></button><h2>{new Intl.DateTimeFormat("fa-IR-u-ca-persian",{timeZone:"Asia/Tehran",month:"long",year:"numeric"}).format(start)}</h2><button className="el-icon-button" aria-label={copy.nextDates} onClick={()=>setStart(start+5*86400000)}><FigmaIcon screen={38} name="chevron-left"/></button></div><button className="el-icon-button" aria-label={copy.selectDate} onClick={()=>setOpen(true)}><FigmaIcon screen={38} name="calendar"/></button></div><div className="el-calendar-dates">{days.map(time=><button key={time} aria-label={date(time,true)} aria-pressed={day!==null&&persianInput(time)===persianInput(day)} onClick={()=>onChange(day!==null&&persianInput(time)===persianInput(day)?null:time)}><strong>{new Intl.DateTimeFormat("fa-IR-u-ca-persian",{timeZone:"Asia/Tehran",day:"numeric"}).format(time)}</strong><span>{new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",weekday:"short"}).format(time)}</span></button>)}</div><span className="el-calendar-handle"/></div><dialog ref={dialog} className="el-sheet" aria-label={copy.selectDate} onCancel={()=>setOpen(false)} onClose={()=>setOpen(false)}><form className="el-date-selection" onSubmit={event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get("date"));const time=parsePersianDate(value,"12:00");if(!Number.isFinite(time)){setError(copy.dateInvalid);return;}setStart(time);onChange(time);setOpen(false);setError("");}}><label className="el-input-field"><span>{copy.dateInput}</span><input name="date" dir="ltr" autoFocus placeholder={copy.dateExample} required defaultValue={persianInput(day??now)}/></label>{error&&<ErrorState message={error}/>}<Button type="submit">{copy.apply}</Button><Button type="button" variant="secondary" onClick={()=>{onChange(null);setOpen(false);}}>{copy.allDays}</Button><button type="button" className="el-text-action" onClick={()=>setOpen(false)}>{copy.close}</button></form></dialog></>;
-}
+
 export function TicketPage({ id, qr = false }: { id: string; qr?: boolean }) {
   return <main className={`el-ticket-page${qr ? " el-ticket-qr-page" : ""}`}><Header title={qr?copy.entryCode:copy.ticketDetail} back={qr?`/reservations/${id}`:"/reservations"} actions={qr ? <details className="el-qr-menu"><summary aria-label={copy.ticketActions}><MoreVertical size={22} aria-hidden="true" /></summary><div><AppLink href={`/reservations/${encodeURIComponent(id)}`}>{copy.ticketDetail}</AppLink><TicketDownloadButton reservationId={id}/></div></details> : undefined}/><AccountGate><TicketContent id={id} qr={qr}/></AccountGate></main>;
 }

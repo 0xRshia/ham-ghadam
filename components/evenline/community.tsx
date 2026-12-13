@@ -174,9 +174,10 @@ export function NotificationsPage() {
   return <main className="el-notifications-page"><Header title={copy.notifications} /><AccountGate><NotificationsContent /></AccountGate></main>;
 }
 export function EntryTicketPage() {
+  const back = useSearchParams().get("from") === "reservations" ? "/reservations" : "/account";
   return (
     <main>
-      <Header title="بلیت ورود" back="/account" />
+      <Header title={copy.entryPass} back={back} />
       <AccountGate
         next="/account/ticket"
         title="بلیت ورود هم‌قدم"

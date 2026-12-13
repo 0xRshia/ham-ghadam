@@ -53,7 +53,8 @@ function prepareEvent(event) {
 function eventCard(event, compact) {
   const card = eventTemplate.content.firstElementChild.cloneNode(true);
   card.href = event.href;
-  card.setAttribute("aria-label", [event.title, event.city, event.venue, event.date, event.hours, "جزئیات رویداد"].filter(Boolean).join("، "));
+  const label = compact ? "جزئیات رویداد" : event.featuredLabel || "جزئیات";
+  card.setAttribute("aria-label", [event.title, event.city, event.venue, event.date, event.hours, label].filter(Boolean).join("، "));
   const image = card.querySelector(".poster");
   const url = event.poster && new URL(event.poster);
   const fallback = () => {
@@ -86,7 +87,15 @@ function eventCard(event, compact) {
     }, { once: true });
   } else fallback();
   card.querySelector("h3").textContent = event.title;
-  card.querySelector(".event-date").textContent = event.date;
+  const badge = card.querySelector(".event-badge");
+  if (!compact && event.badge) {
+    badge.querySelector("strong").textContent = event.badge.day;
+    badge.querySelector("span").textContent = event.badge.month;
+  } else badge.remove();
+  card.querySelector(".event-date").textContent = compact || !event.badge || event.showScheduleDate ? event.date : "";
+  card.querySelector(".event-city").textContent = event.city;
+  card.querySelector(".event-cta").textContent = label;
+  if (!compact && event.soldOut) card.classList.add("sold-out");
   card.querySelector(".hours").textContent = event.hours;
   return card;
 }
