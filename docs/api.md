@@ -218,7 +218,7 @@ curl --fail-with-body --cookie hg-cookies.txt https://web.hmghadam.app/api/profi
 | متد | مسیر | عملیات | دسترسی |
 | --- | --- | --- | --- |
 | `GET` | `/api/venues` | مکان‌های افزوده و میانگین امتیازها | عمومی |
-| `POST` | `/api/venues` | افزودن مکان و نظر اختیاری | نشست کاربر |
+| `POST` | `/api/venues` | افزودن مکان و نظر اختیاری | مدیر سایت |
 | `GET` | `/api/venues/{id}/reviews` | نظرهای مکان و امتیاز کاربر جاری | عمومی |
 | `PUT` | `/api/venues/{id}/reviews` | ثبت یا ویرایش امتیاز و نظر مکان | نشست کاربر |
 | `GET` | `/api/venue-lists` | فهرست‌های شخصی مکان‌ها | نشست کاربر |

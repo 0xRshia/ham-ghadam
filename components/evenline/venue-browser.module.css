@@ -53,10 +53,9 @@
   background: var(--el-accent);
 }
 .saved[aria-pressed="true"], .filter[aria-expanded="true"] { background: var(--el-highlight-bg); }
-.controls .prompt, .categories, .cuisines, .prompt a, .categories a { display: flex; align-items: center; gap: 6px; }
+.controls .prompt, .categories, .cuisines, .prompt a { display: flex; align-items: center; gap: 6px; }
 .controls .prompt { justify-content: space-between; }
-.prompt a, .categories a { color: var(--el-highlight-text); font-size: 13px; font-weight: var(--weight-semibold); min-block-size: 44px; }
-.categories a { margin-inline-start: auto; }
+.prompt a { color: var(--el-highlight-text); font-size: 13px; font-weight: var(--weight-semibold); min-block-size: 44px; }
 .categories button { padding: 0 12px; min-block-size: 44px; border-radius: 22px; background: var(--el-inset); color: var(--el-text); }
 .categories button[aria-pressed="true"] { background: var(--el-text); color: var(--el-bg); }
 .cuisines { gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 4px; margin: -4px; }
@@ -199,5 +198,5 @@
 }
 @container (max-width: 360px) {
   .categories button { font-size: 12px; padding-inline: 9px; }
-  .categories a { font-size: 12px; }
+  .prompt a { font-size: 12px; }
 }

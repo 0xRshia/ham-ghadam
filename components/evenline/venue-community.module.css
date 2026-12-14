@@ -1,6 +1,3 @@
-:global(.el-app):has(.newVenue) { --el-page-width: 580px; --el-gutter: clamp(16px,6vw,24px); }
-.newVenue { padding-block-end: 40px; }
-.newVenue > form { margin: 16px var(--el-gutter); }
 .fields, .fields fieldset { display: grid; gap: 16px; min-inline-size: 0; }
 .fields label, .fields legend { display: grid; gap: 6px; font-weight: var(--weight-semibold); }
 .fields :is(input,textarea,select) {
@@ -8,17 +5,14 @@
   font-weight: var(--weight-regular); background: var(--el-inset); color: var(--el-text); border: none; border-radius: 14px;
 }
 .fields textarea { resize: vertical; }
-.fields .pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
 .fields small, .review time { color: var(--el-greyscale-500); font-size: 12px; }
 :global(.dark) .fields small, :global(.dark) .review time { color: var(--el-greyscale-400); }
-.fields summary { cursor: pointer; min-block-size: 44px; color: var(--el-highlight-text); }
-.fields .stars { display: flex; gap: 2px; }
-.stars button { display: grid; place-items: center; width: 44px; height: 44px; }
-.stars button :global(.lucide) { color: var(--el-highlight-text); }
+.stars { display: flex; gap: 2px; }
+.stars button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer; }
+.stars button :global(.lucide) { color: var(--el-highlight-text, var(--primary-text)); }
 .review { padding-block: 14px; border-block-end: 1px solid var(--el-border); overflow-wrap: anywhere; }
 .review p { white-space: pre-wrap; margin-block-start: 6px; }
 .review header, .pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .review header span, .score { color: var(--el-highlight-text); font-weight: var(--weight-bold); }
 .review time { margin-inline-start: auto; }
 .pages button { min-block-size: 44px; color: var(--el-highlight-text); }
-.fields [role=alert] { color: var(--el-highlight-text); }

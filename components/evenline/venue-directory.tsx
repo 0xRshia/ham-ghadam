@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, Heart, LocateFixed, Map, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { BookMarked, ChevronDown, ChevronLeft, Heart, LocateFixed, Map, Search, SlidersHorizontal } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { AppLink } from "@/components/event/app-navigation";
 import { useVenueCatalog } from "@/hooks/use-venue-catalog";
@@ -55,7 +55,7 @@ export function VenueDirectory() {
           {locationError === "timeout" ? copy.venueLocationTimeout : copy.venueLocationUnavailable}
         </p>}
         <div className={styles.prompt}><h2>{savedOnly ? labels.saved : labels.discover}</h2>
-          <AppLink href="/cafes/new"><Plus size={17} />افزودن مکان</AppLink>
+          <AppLink href="/date-night/lists"><BookMarked size={17} />فهرست‌های من</AppLink>
         </div>
         <div className={styles.searchRow}>
           <div className="el-search el-venue-search" role="search" aria-label={labels.search}>
@@ -74,7 +74,6 @@ export function VenueDirectory() {
             onClick={() => setFilters({ ...filters, kind, cuisine: undefined })}>
             {kind === "all" ? "همه" : copy[kind]}
           </button>)}
-          <AppLink href="/date-night/lists">فهرست‌های من</AppLink>
         </div>
         <div className={styles.cuisines} role="group" aria-label="نوع غذا">
           {(Object.keys(cuisineLabels) as Cuisine[]).map(id => <button type="button" key={id}

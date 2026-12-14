@@ -1,7 +1,6 @@
 import { database } from "@/db";
-import { communityWrite } from "@/lib/community-input";
 import { readReview, readVenue, saveReview } from "@/lib/community-venues";
-import { boundary, json } from "@/lib/server";
+import { body, boundary, json, rateLimit, requireAdmin, sameOrigin } from "@/lib/server";
 import type { VenueScore, VenueUpdates } from "@/lib/venue-catalog";
 
 export const GET = () => boundary(async () => {
@@ -18,14 +17,17 @@ export const GET = () => boundary(async () => {
 });
 
 export const POST = (req: Request) => boundary(async () => {
-  const { data, user } = await communityWrite(req, "add-venue", 10);
+  sameOrigin(req);
+  const admin = await requireAdmin(req);
+  await rateLimit(`add-venue:${admin.id}`, 10);
+  const data = await body(req);
   const venue = readVenue(data);
   const review = readReview(data);
   const db = database();
   const create = db.prepare("INSERT INTO community_venues(id,creator_id,details,created_at) VALUES(?,?,?,?)")
-    .bind(venue.id, user.id, JSON.stringify(venue), Date.now());
+    .bind(venue.id, admin.id, JSON.stringify(venue), Date.now());
   const statements = [create];
-  if (review.rating || review.comment) statements.push(saveReview(venue.id, user.id, review));
+  if (review.rating || review.comment) statements.push(saveReview(venue.id, admin.id, review));
   await db.batch(statements);
   return json({ id: venue.id }, 201);
 });

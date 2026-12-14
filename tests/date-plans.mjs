@@ -13,13 +13,16 @@ const origin = "http://127.0.0.1:5196";
 process.env.DATABASE_PATH = join(directory, "events.sqlite");
 process.env.APP_ORIGIN = origin;
 process.env.SEED_SAMPLE_EVENTS = "false";
+process.env.HOST_PHONES = "09990000000";
+process.env.OPS_ADMIN_PHONES = "09990000002";
+process.env.ADMIN_PHONES = "09990000003";
 const load = nodeSourceModules(directory);
 const now = Date.now(), day = 86400000;
 try {
   for (let i = 0; i < 2; i++) execFileSync(process.execPath, ["scripts/migrate-node.mjs"]);
   const db = new DatabaseSync(process.env.DATABASE_PATH);
   const sessions = {};
-  for (const [i, id] of ["host", "guest", "other"].entries()) {
+  for (const [i, id] of ["host", "guest", "other", "admin"].entries()) {
     const token = randomBytes(32).toString("hex");
     db.prepare("INSERT INTO users(id,name,phone,created_at) VALUES(?,?,?,?)").run(id, id, `0999000000${i}`, now);
     db.prepare("INSERT INTO sessions(hash,user_id,expires_at) VALUES(?,?,?)").run(createHash("sha256").update(token).digest("hex"), id, now + day);
@@ -44,10 +47,13 @@ try {
   const place = { kind: "restaurant", name: "باغ", address: "تهران", cuisine: "iranian", averagePrice: 120000, tags: ["سنتی"],
     menuUrl: "https://example.org/menu", rating: 5, comment: "آرام" };
   await call(venues, "POST", null, place, 401);
-  await call(venues, "POST", "host", place, 403, "", "", "https://other.invalid");
+  for (const user of ["guest", "host", "other"]) await call(venues, "POST", user, { ...place, isAdmin: true }, 403);
+  await call(venues, "POST", "admin", place, 403, "", "", "https://other.invalid");
+  assert.deepEqual((await call(venues, "GET")).additions, []);
   for (const invalid of [{ lat: 1 }, { rating: 5.5 }, { averagePrice: -1 }, { menuUrl: "javascript:alert(0)" }, { name: "" }])
-    await call(venues, "POST", "host", { ...place, ...invalid }, 400);
-  const venueId = (await call(venues, "POST", "host", place, 201)).id;
+    await call(venues, "POST", "admin", { ...place, ...invalid }, 400);
+  const venueId = (await call(venues, "POST", "admin", place, 201)).id;
+  assert.equal(db.prepare("SELECT creator_id FROM community_venues WHERE id=?").get(venueId).creator_id, "admin");
   await call(reviews, "PUT", "guest", { rating: 1 }, 200, venueId);
   await call(reviews, "PUT", "guest", { rating: 3, comment: "دنج" }, 200, venueId);
   await call(reviews, "PUT", "other", { comment: "خوب" }, 200, venueId);
