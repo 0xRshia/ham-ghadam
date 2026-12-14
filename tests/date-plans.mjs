@@ -54,6 +54,9 @@ try {
     await call(venues, "POST", "admin", { ...place, ...invalid }, 400);
   const venueId = (await call(venues, "POST", "admin", place, 201)).id;
   assert.equal(db.prepare("SELECT creator_id FROM community_venues WHERE id=?").get(venueId).creator_id, "admin");
+  await call(reviews, "PUT", null, { rating: 5, comment: "خوب" }, 401, venueId);
+  for (const invalid of [{ rating: 0 }, { rating: 6 }, { rating: 2.5 }, { comment: "  " }])
+    await call(reviews, "PUT", "guest", invalid, 400, venueId);
   await call(reviews, "PUT", "guest", { rating: 1 }, 200, venueId);
   await call(reviews, "PUT", "guest", { rating: 3, comment: "دنج" }, 200, venueId);
   await call(reviews, "PUT", "other", { comment: "خوب" }, 200, venueId);
@@ -66,7 +69,10 @@ try {
   assert.equal(updates.additions[0].averagePrice, place.averagePrice);
   const read = await call(reviews, "GET", "guest", undefined, 200, venueId);
   assert.equal(read.reviews.length, 3);
-  assert.equal(read.mine.rating, 3);
+  assert.deepEqual(read.mine, { rating: 3, comment: "دنج" });
+  const publicReviews = await call(reviews, "GET", null, undefined, 200, venueId);
+  assert.equal(publicReviews.mine, null);
+  assert.ok(publicReviews.reviews.some(review => review.rating === 3 && review.comment === "دنج"));
   assert(!JSON.stringify(read).includes("0999"));
   const list = await call(lists, "POST", "host", { name: "عصر", venueId }, 201);
   await call(lists, "POST", "host", { name: "عصر" }, 409);

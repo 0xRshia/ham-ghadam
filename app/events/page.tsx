@@ -1,5 +1,7 @@
-import { Explorer } from "@/components/evenline/explorer";
+import { redirect } from "next/navigation";
+import { Catalog } from "@/components/evenline/catalog";
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const showResults = (await searchParams).view === "all";
-  return <Explorer key={showResults ? "results" : "categories"} showResults={showResults}/>;
+  if ((await searchParams).view !== "all") redirect("/");
+  return <Catalog listing />;
 }

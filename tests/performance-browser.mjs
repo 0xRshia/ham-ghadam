@@ -45,7 +45,7 @@ try {
   const page = await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
   const requests=[];page.on("request",request=>requests.push(new URL(request.url()).pathname));
   await page.goto(origin);await page.locator(".el-event-feature").first().waitFor();
-  await page.locator('.el-navigation a[href="/events"]').click();await page.locator(".el-category-list").waitFor();
+  await page.locator('.el-category-browser a[href="/events?view=all"]').click();await page.locator(".el-event-list").first().waitFor();
   if (!process.env.PERFORMANCE_BASELINE) assert.equal(requests.filter(p=>p==="/api/events").length,1,"Navigation reuses the catalog");
   if (!process.env.PERFORMANCE_BASELINE) {
     const document = await (await fetch(origin)).text();

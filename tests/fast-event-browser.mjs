@@ -137,7 +137,7 @@ try {
   assert.equal(await pricedCard.locator('.el-discount-badge').count(),0);
   for (const width of [320,390,1280]) {
     await page.setViewportSize({width,height:844});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false,'Event cards and six navigation links fit the viewport');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false,'Event cards and navigation links fit the viewport');
     const city = pricedCard.locator('.el-location span');
     assert.ok(await city.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1),'City is visible alongside the details link');
     assert.equal(await pricedCard.locator('.el-event-image > img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
@@ -185,7 +185,8 @@ try {
   assert.equal(await manshaCard.getByRole('link',{name:copy.venueMenu,exact:true}).getAttribute('href'),'/menu/mansha');
   await directorySearch.fill('');
 
-  assert.equal(await page.locator('.el-navigation a').count(),6);
+  assert.equal(await page.locator('.el-navigation a').count(),4);
+  assert.equal(await page.locator('header a[aria-label="پروفایل"]').getAttribute('href'),'/account');
   assert.equal(await page.getByRole('link',{name:'دیت نایت',exact:true}).getAttribute('href'),'/date-night');
   assert.equal(await page.getByRole('link',{name:'کافه‌گردی',exact:true}).getAttribute('aria-current'),'page');
   assert.equal(await page.getByRole('link',{name:'نقشهٔ کافه‌ها و رستوران‌ها',exact:true}).getAttribute('href'),'/map?layer=places');

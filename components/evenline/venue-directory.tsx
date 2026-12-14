@@ -10,7 +10,7 @@ import { cuisineLabels, type Cuisine, type Venue } from "@/lib/venue-catalog";
 import { countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS, popularVenues, venueMapHref, type VenueFilterState } from "@/lib/venue-filters";
 import { fa } from "@/lib/types";
 import { copy, venueFilterCopy as labels } from "@/locales/fa";
-import { ErrorState, Header, LoadingState } from "./primitives";
+import { ErrorState, Header, LoadingState, ProfileLink } from "./primitives";
 import { VenueAreaSelect, VenueFilters } from "./venue-filters";
 import { VenueHighlights, VenueResults } from "./venue-results";
 import styles from "./venue-browser.module.css";
@@ -36,12 +36,12 @@ export function VenueDirectory() {
   };
 
   return <>
-    <Header title="کافه و رستوران" actions={<button className={styles.saved} type="button"
+    <Header title="کافه و رستوران" actions={<><button className={styles.saved} type="button"
       aria-pressed={savedOnly} aria-label={labels.savedOnDevice} title={labels.savedOnDevice}
       onClick={() => setFilters({ ...filters, savedOnly: !savedOnly })}>
       <Heart size={21} fill={savedOnly ? "currentColor" : "none"} aria-hidden="true" />
       {savedIds.size > 0 && <span>{fa(savedIds.size)}</span>}
-    </button>} />
+    </button><ProfileLink /></>} />
     <section className={`el-venue-directory ${styles.directory}`} aria-labelledby="venue-results-heading">
       {data && <div className={`el-venue-directory-controls ${styles.controls}`}>
         <div className={styles.location}>

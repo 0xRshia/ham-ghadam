@@ -32,7 +32,7 @@ Use Persian/Jalali dates in Asia/Tehran, Persian displayed digits and toman pric
 
 ## Layout and geometry
 
-The reference frame is 375×812 with 24px content gutters and a 327px content width. The browser omits the drawn 44px status bar and 34px gesture area; real `safe-area-inset-*` values are honored. The app stays at 375px maximum width and adapts its content at smaller widths instead of scaling the whole UI. Carousels preserve fixed card sizes and native RTL scrolling, including source gutter-aware scroll snapping.
+The reference frame is 375×812 with 24px content gutters and a 327px content width. The browser omits the drawn 44px status bar and 34px gesture area; real `safe-area-inset-*` values are honored. Most screens keep a 375px maximum width. Discovery, the venue directory and Date Night use up to 1080px. Carousels preserve fixed card sizes and native RTL scrolling, including source gutter-aware scroll snapping.
 
 List-card footers keep the details action on the left in the same row as the city and time. Metadata can shrink and truncate; the action stays intact. Bottom-navigation controls have 16px additional clearance above the device's bottom safe area, and the page reserves the same increased dock height so its final content can scroll clear.
 
@@ -44,7 +44,7 @@ List-card footers keep the details action on the left in the same row as the cit
 | Event card V1 | 272×270; image 248×140 |
 | Event card V2 | 250×290; radius 20; inset 226×106 |
 | Event list | 327×120; image 88×96 |
-| Category card | 327×160; radius 16 |
+| Home categories | 4:3 mascot crops, four then three centered on mobile, one row of seven from 720px |
 | Date badge / edition choice | 48×48 / 56×56 |
 | Agenda card | 156×201; avatar 64px |
 | Notification setting | 327×80; inset icon tile 40px; switch 44×24 |

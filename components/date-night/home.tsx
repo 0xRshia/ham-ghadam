@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { BookMarked, CalendarHeart, ChevronLeft, Plus } from "lucide-react";
 import { AppLink } from "@/components/event/app-navigation";
 import { useAuth } from "@/components/event/auth-context";
-import { ErrorState, Header, LoadingState, SectionHeading } from "@/components/evenline/primitives";
+import { ErrorState, Header, LoadingState, ProfileLink, SectionHeading } from "@/components/evenline/primitives";
 import { EventCard } from "@/components/evenline/event-card";
 import { VenueHighlights } from "@/components/evenline/venue-results";
 import venueStyles from "@/components/evenline/venue-browser.module.css";
@@ -41,7 +41,7 @@ export function DateNight() {
     events.catalog?.serverNow ?? 0), [venues.data, events.catalog]);
   const suggestions = useMemo(() => popularVenues(venues.data?.venues ?? []), [venues.data]);
   return <main className={styles.home}>
-    <Header title="دیت نایت" />
+    <Header title="دیت نایت" actions={<ProfileLink />} />
     <div className={styles.toolbar}>
       <AppLink href="/date-night/new" className="el-button el-button-primary"><Plus size={19} />ساخت قرار</AppLink>
       <AppLink href="/date-night/lists"><BookMarked size={19} />فهرست‌های من</AppLink>

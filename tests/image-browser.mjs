@@ -122,11 +122,53 @@ try {
     await checkViewer(page, landscape, width < 768);
     await page.evaluate(() => localStorage.setItem("hg_theme", "light"));
   }
+  await page.evaluate(() => localStorage.setItem("hg_map_introduction_completed", "1"));
   await page.goto(`${origin}/events`);
-  await page.locator(".el-category-3d img").first().waitFor();
-  await page.waitForFunction(() => document.querySelector(".el-category-3d img")?.naturalWidth > 0);
-  assert.match(await page.locator(".el-category-3d img").first().evaluate(image => image.currentSrc), /\/optimized\/.+\.webp$/);
-  assert.equal(await page.locator('.el-category-3d img[loading="lazy"]').count() > 0, true);
+  await page.waitForURL(origin + "/");
+  await page.locator(".el-event-feature").first().waitFor();
+  const tiles = page.locator(".el-category-list button");
+  assert.equal(await tiles.count(), 7);
+  const profile = page.getByRole("link", { name: "پروفایل", exact: true });
+  assert.equal(await profile.getAttribute("href"), "/account");
+  assert.deepEqual(await page.locator(".el-navigation a").evaluateAll(links => links.map(link => link.getAttribute("href"))),
+    ["/", "/cafes", "/date-night", "/map"]);
+  for (const width of [1280, 720, 375, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await tiles.evaluateAll(buttons => ({
+      rows: new Set(buttons.map(button => button.offsetTop)).size,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      aligned: buttons.every(button => button.querySelector("strong").offsetHeight === buttons[0].querySelector("strong").offsetHeight),
+    }));
+    assert.deepEqual(layout, { rows: width >= 720 ? 1 : 2, overflow: false, aligned: true }, `Grid at ${width}px`);
+    assert.ok(await profile.evaluate(link => {
+      const actions = link.parentElement.getBoundingClientRect();
+      return Math.abs(link.getBoundingClientRect().left - actions.left) < 1;
+    }), "Profile is the leftmost header action");
+  }
+  const images = tiles.locator("img");
+  assert.equal(await images.count(), 7);
+  assert.ok(await images.evaluateAll(async items => {
+    await Promise.all(items.map(img => img.decode()));
+    return items.every(img => /\/optimized\/banners-squirrel-.+\.webp$/.test(img.currentSrc)
+      && getComputedStyle(img).objectFit === "cover" && img.width / img.height < 1.4);
+  }), "Only the mascot end of each optimized category banner is visible");
+  assert.ok(await tiles.locator('img[loading="lazy"]').count() > 0);
+  const books = tiles.filter({ hasText: "کتاب و گفتگو" });
+  await books.click();
+  assert.equal(await books.getAttribute("aria-pressed"), "true");
+  await page.locator(".el-event-list").first().waitFor();
+  assert.equal(await page.locator(".el-event-list").count(), 2);
+  await tiles.filter({ hasText: "موسیقی" }).click();
+  await page.getByText("نتیجه‌ای پیدا نشد", { exact: true }).waitFor();
+  await tiles.filter({ hasText: "موسیقی" }).click();
+  await page.locator(".el-event-feature").first().waitFor();
+  await page.getByRole("textbox", { name: "جستجوی رویداد" }).fill("آزمون تصویر");
+  await page.locator(".el-event-list").first().waitFor();
+  await page.getByRole("button", { name: "پاک کردن جستجو" }).click();
+  await books.waitFor();
+  await profile.click();
+  await page.waitForURL(origin + "/account");
+  console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");
 } catch (error) { console.error(output.slice(-4000)); throw error; }

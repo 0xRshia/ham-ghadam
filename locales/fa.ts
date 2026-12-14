@@ -104,7 +104,7 @@ export const copy = {
   seriesInvalid: "دورهٔ انتخاب‌شده معتبر نیست.", seriesLimit: "حداکثر ۱۰۰ دوره برای هر برگزارکننده مجاز است.", series: "دورهٔ رویداد", noSeries: "رویداد مستقل", newSeries: "عنوان دورهٔ تازه", createSeries: "ساخت دوره", seriesHint: "دوره، چند رویداد مستقل را به هم مرتبط می‌کند. تکرار هفتگی یک رویداد را در بخش تاریخ و ساعت فرم رویداد تنظیم کنید.",
   agendaTitle: "عنوان بخش", speaker: "اجراکننده", speakerImage: "پیوند تصویر اجراکننده", addAgenda: "افزودن بخش", removeAgenda: "حذف بخش", startsAt: "آغاز", endsAt: "پایان", videoUrl: "پیوند مستقیم ویدیو", videoHint: "پیوند فایل قابل پخش در مرورگر (مانند MP4)، نه صفحهٔ سرویس ویدیو.", playVideo: "پخش ویدیو", pauseVideo: "توقف ویدیو", videoUnavailable: "ویدیو قابل پخش نیست. دوباره تلاش کن.", videoProgress: "زمان پخش", fullscreen: "تمام‌صفحه", fullscreenUnavailable: "نمای تمام‌صفحه در این مرورگر در دسترس نیست.", muteVideo: "قطع صدا", unmuteVideo: "پخش صدا",
 
-  myFeed: "برای تو",
+  topicCount: (count: string) => `${count} رویداد`,
   fullName: "نام و نام خانوادگی",
   avatarSizeInvalid: "حجم تصویر باید بیشتر از صفر و حداکثر ۵ مگابایت باشد.",
   changeAvatar: "تغییر تصویر پروفایل", removeAvatar: "حذف تصویر", avatarRequired: "یک تصویر JPEG، PNG یا WebP انتخاب کن.", avatarNotFound: "تصویر پروفایل پیدا نشد.", avatarPublicHint: "تصویر پروفایلت در صفحهٔ برگزارکننده و فهرست دنبال‌کننده‌ها دیده می‌شود.", avatarUploading: "در حال بارگذاری تصویر…", profileDetails: "شهر و معرفی", noVerifiedEmail: "ایمیل تأیید نشده است", 
@@ -160,8 +160,13 @@ export const categoryCopy = [
   { id: "uncategorized", label: "بدون دسته‌بندی" },
 ] as const;
 
+// Keep the two topics that share the general squirrel illustration apart.
+const homeTopicOrder: Exclude<typeof categoryCopy[number]["id"], "all">[] = [
+  "music", "art", "books", "games", "sports", "coffee", "uncategorized",
+];
+export const homeTopics = homeTopicOrder.map(id => categoryCopy.find(category => category.id === id)!);
+
 export const faqTopicPatterns = { tickets: /بلیت|رزرو|پرداخت/, hosting: /میزبان|منتشر/, location: /موقعیت|شهر/ };
-export function categoryLines(label: string) { return label.replace(" و ", "\nو "); }
 
 export const venueFilterCopy = {
   area: "محدودهٔ نشانی",

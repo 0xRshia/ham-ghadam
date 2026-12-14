@@ -69,8 +69,8 @@ All routes inherit the same Light/Dark theme; numbered source frames often repre
 | 14 Follow organizers | `/onboarding`, second step | `OrganizerCard` |
 | 15 Interests | `/onboarding`, third step | interest choices |
 | 16 Home loading | `/` while loading | `HomeLoading`, `CatalogSkeleton` |
-| 17 Home V1 | `/` | `Catalog`, card/list variants |
-| 18 Home V2 | `/?layout=v2` | `Catalog`, feature/price-list variants |
+| 17 Home V1 | `/?layout=v1` | `Catalog`, card/list variants |
+| 18 Home V2 | `/` or `/?layout=v2` | `Catalog`, feature/price-list variants |
 | 19 Home scroll | `/`, lower sections | organizer carousel and suggestions |
 | 20 Event detail | `/events/[id]` | `EventDetail` |
 | 21 Detail scroll | same route, lower content | `EventAgenda`, venue preview |
@@ -84,8 +84,8 @@ All routes inherit the same Light/Dark theme; numbered source frames often repre
 | 29 Organizer events | `/organizers/[id]` | `OrganizerPage` event tab |
 | 30 Organizer collections | same route, collections tab | `CollectionCard` |
 | 31 Organizer about | same route, about tab | stored organizer bio |
-| 32 Categories | `/events` | `Explorer`, `CategoryCard` styles |
-| 33 Autocomplete/results | `/events`, search/focus state | result-kind tabs and actual matches |
+| 32 Categories | `/` | `CategoryGrid`, seven mascot crops |
+| 33 Autocomplete/results | `/` and `/events?view=all` | `DiscoverySearch`, `SearchResults` |
 | 34 Filters | `/filters` | `Filters` |
 | 35 Map | `/map` | `EventMap` |
 | 36 Empty favorites | `/favorites`, no saved events | source empty illustration |
