@@ -68,6 +68,7 @@ jobs:
           node tests/map-layout.mjs
           node tests/map-markers.mjs
           node tests/venue-filters.mjs
+          node tests/date-plans.mjs
           node tests/map-clusters.mjs
           node tests/map-configuration.mjs
           node tests/map-introduction.mjs
@@ -83,6 +84,7 @@ jobs:
           npx playwright install --only-shell chromium
           npm run test:photos:browser
           node tests/ticket-cards-browser.mjs
+          node tests/date-plans-browser.mjs
           node --no-warnings tests/event-posters.mjs --browser
       - name: Verify isolated Docker deployment and persistent data
         run: npm run test:docker

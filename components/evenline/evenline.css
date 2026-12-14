@@ -2,6 +2,7 @@
 /* The consumer shell owns its safe areas; legacy management navigation has separate spacing. */
 body:has(.el-app) { padding-block-end: 0; }
 html:has(.el-app) { scroll-padding-block-end: 0; }
+html:has(.el-with-navigation) { scroll-padding-block-end: calc(var(--el-nav-height) + 24px + env(safe-area-inset-bottom)); }
 .el-app { position: relative; inline-size: 100%; max-inline-size: var(--el-page-width); min-block-size: 100dvh; margin-inline: auto; padding-block-start: env(safe-area-inset-top); background: var(--el-bg); color: var(--el-text); font: var(--weight-regular) var(--el-font-14)/var(--el-line-height) var(--font-app); isolation: isolate; }
 .el-app *, .el-app *::before, .el-app *::after { box-sizing: border-box; }
 .el-app :where(h1,h2,h3,p,fieldset,legend) { margin: 0; padding: 0; }
@@ -32,6 +33,7 @@ html:has(.el-app) { scroll-padding-block-end: 0; }
 .el-navigation { position: fixed; z-index: 20; inset-block-end: 0; inline-size: 100%; max-inline-size: var(--el-page-width); display: flex; gap: var(--el-space-8); padding: var(--el-space-4) var(--el-space-12) calc(var(--el-space-16) + env(safe-area-inset-bottom)); min-block-size: calc(var(--el-nav-height) + var(--el-space-16) + env(safe-area-inset-bottom)); background: var(--el-bg); box-shadow: var(--el-navigation-shadow); }
 .el-navigation a { min-block-size: 48px; white-space: nowrap; display: flex; flex: 1 1 0; min-inline-size: 0; align-items: center; justify-content: center; flex-direction: column; gap: var(--el-space-4); color: var(--el-nav-muted); font-size: var(--el-font-10); line-height: 1.5; }
 .el-navigation a[aria-current] { color: var(--el-accent); font-weight: var(--weight-bold); }
+.el-navigation a[aria-current] > span:last-child { color: var(--el-highlight-text); }
 .el-navigation-icon { inline-size: 24px; block-size: 24px; background-color: currentColor; mask-size: contain; mask-position: center; mask-repeat: no-repeat; -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; }
 .el-app .el-navigation a:focus-visible { outline: none; background: var(--el-inset); border-radius: var(--el-radius-12); box-shadow: inset 0 0 0 1px var(--el-nav-muted); }
 .el-home-header { min-block-size: var(--el-space-72); padding: 11px var(--el-gutter) 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: var(--el-space-12); }

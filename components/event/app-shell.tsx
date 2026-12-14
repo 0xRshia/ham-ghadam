@@ -23,6 +23,7 @@ import { ThemeMenu } from "@/components/event/theme-menu";
 import { WalletLink } from "@/components/event/wallet-link";
 import { AppLink, useAppNavigate } from "./app-navigation";
 import { useSelectionIndicator } from "@/hooks/use-selection-indicator";
+import { PlanReminder } from "@/components/date-night/plan-reminder";
 import { EvenlineFrame } from "@/components/evenline/primitives";
 import { SiteFooter } from "@/components/content/site-footer";
 import { AuthContext, type Auth } from "./auth-context";
@@ -37,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     skipPayDevEnabled: false,
   });
   const path = usePathname().replace(/\/$/, "") || "/";
+  const planDetail = /^\/date-night\/[a-f0-9-]{36}$/.test(path);
   const eventDetail = /^\/events\/[^/]+$/.test(path) && path !== "/events/free";
   const discovering = path === "/" || path === "/events" || path === "/events/free";
   const navigate = useAppNavigate();
@@ -75,8 +77,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
   if (standaloneFrame) return <EvenlineFrame>{children}</EvenlineFrame>;
   if (standaloneRoute) return <div data-route-content className="route-content">{children}</div>;
-  if (/^\/host\/events\/[^/]+\/(tiers|program)$/.test(path) || ["/", "/events", "/events/free", "/cafes", "/map", "/favorites", "/filters", "/settings", "/email/unsubscribe", "/reservations", "/account", "/account/edit", "/account/details", "/account/ticket", "/following", "/wallet", "/notifications", "/login", "/signup", "/forgot-password", "/welcome", "/onboarding", "/faq", "/about", "/privacy"].includes(path) || path.startsWith("/cafes/") || path.startsWith("/settings/") || path.startsWith("/reservations/") || path.startsWith("/organizers/") || path.startsWith("/collections/") || eventDetail || /^\/events\/[^/]+\/tickets$/.test(path)) {
-    return <AuthContext.Provider value={{ ...state, refresh, logout, loggingOut }}><EvenlineFrame>{children}</EvenlineFrame></AuthContext.Provider>;
+  if (path === "/date-night" || path.startsWith("/date-night/") || /^\/host\/events\/[^/]+\/(tiers|program)$/.test(path) || ["/", "/events", "/events/free", "/cafes", "/map", "/favorites", "/filters", "/settings", "/email/unsubscribe", "/reservations", "/account", "/account/edit", "/account/details", "/account/ticket", "/following", "/wallet", "/notifications", "/login", "/signup", "/forgot-password", "/welcome", "/onboarding", "/faq", "/about", "/privacy"].includes(path) || path.startsWith("/cafes/") || path.startsWith("/settings/") || path.startsWith("/reservations/") || path.startsWith("/organizers/") || path.startsWith("/collections/") || eventDetail || /^\/events\/[^/]+\/tickets$/.test(path)) {
+    return <AuthContext.Provider value={{ ...state, refresh, logout, loggingOut }}><EvenlineFrame>
+      {state.user && !state.loading && !loggingOut && !planDetail && !["/map", "/login", "/signup", "/onboarding", "/date-night/invite"].includes(path)
+        && <PlanReminder key={state.user.id} />}
+      {children}
+    </EvenlineFrame></AuthContext.Provider>;
   }
   return (
     <AuthContext.Provider value={{ ...state, refresh, logout, loggingOut }}>

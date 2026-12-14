@@ -7,15 +7,19 @@ import { AppShell } from "@/components/event/app-shell";
 import { ThemeProvider } from "@/components/event/theme-provider";
 import { AppNavigation } from "@/components/event/app-navigation";
 import { EventBrowseProvider } from "@/components/event/event-browse-provider";
+import { invitationStorageKey } from "@/lib/date-plans";
 import { squirrelRewardReceivePath, squirrelRewardStorageKey } from "@/lib/squirrel-reward-receive";
 
-// Keep the external SDK out of documents that can have a pending reward token.
+// Keep the external SDK out of documents that can have a pending reward or invitation token.
 const notificationSdk = `
   if (window.location.hostname !== "game.hmghadam.app" &&
       window.location.pathname.replace(/\\/$/, "") !== ${JSON.stringify(squirrelRewardReceivePath)}) {
-    let rewardPending = false;
-    try { rewardPending = !!window.sessionStorage.getItem(${JSON.stringify(squirrelRewardStorageKey)}); } catch {}
-    if (!rewardPending) {
+    let privateLink = window.location.pathname.startsWith("/date-night");
+    try {
+      privateLink ||= !!window.sessionStorage.getItem(${JSON.stringify(invitationStorageKey)}) ||
+        !!window.sessionStorage.getItem(${JSON.stringify(squirrelRewardStorageKey)});
+    } catch {}
+    if (!privateLink) {
       const sdk = document.createElement("script");
       sdk.src = "https://cdn.kavenegar.com/sdk/page.js?appId=3fd309c7-5f34-4ca8-9252-e57fcb71f5cc";
       sdk.charset = "utf-8";

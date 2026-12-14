@@ -65,6 +65,22 @@ assert.equal(venueMapHref(INITIAL_VENUE_FILTERS), "/map?layer=places");
 assert.deepEqual(venueFiltersFromParams(Object.fromEntries(new URL(venueMapHref(active), "https://test.invalid").searchParams)), active);
 assert.deepEqual(venueFiltersFromParams({ q: ["x"], area: "__proto__", features: "unknown", kind: "x", price: "9", sort: "x", likes: "101" }), INITIAL_VENUE_FILTERS);
 
+const community = [
+  { ...venues[1], id: "pizza", name: "پیتزا", averagePrice: 300000, tags: ["گیاهی"], score: 4.5 },
+  { ...venues[1], id: "burger", cuisine: "burger", averagePrice: 200000, score: 3 },
+  venues[0], venues[2], venues[3],
+];
+const order = options => filterVenues(community, { ...INITIAL_VENUE_FILTERS, ...options }).map(venue => venue.id);
+assert.deepEqual(order({ sort: "price" }), ["burger", "pizza", "both", "cafe", "unknown"]);
+assert.deepEqual(order({ sort: "expensive" }), ["pizza", "burger", "cafe", "both", "unknown"]);
+assert.deepEqual(order({ maxPrice: 200000 }), ["burger"]);
+assert.deepEqual(order({ sort: "score", minScore: 4 }), ["pizza"]);
+assert.deepEqual(order({ cuisine: "burger" }), ["burger"]);
+assert.deepEqual(order({ query: "گياهي" }), ["pizza"]);
+assert.deepEqual(order({ cuisine: "pizza" }), ["pizza"]);
+const foodFilter = { ...INITIAL_VENUE_FILTERS, minScore: 4, cuisine: "iranian", sort: "expensive", maxPrice: 500000 };
+assert.deepEqual(venueFiltersFromParams(Object.fromEntries(new URL(venueMapHref(foodFilter), "https://test.invalid").searchParams)), foodFilter);
+
 // The public export contains qualitative reactions. A venue with only neutral
 // and negative reactions has a measured zero. An unrated venue has no rating.
 const importDirectory = mkdtempSync(join(tmpdir(), "hamghadam-venue-import-"));

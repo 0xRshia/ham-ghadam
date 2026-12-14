@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, Coffee, MapPin, ThumbsUp, Utensils } from "lucide-react";
+import { ChevronLeft, Coffee, MapPin, Star, ThumbsUp, Utensils } from "lucide-react";
 import { AppLink } from "@/components/event/app-navigation";
 import { isManshaVenue, manshaMenuPath } from "@/lib/mansha-navigation";
 import { formatVenueDistance, getVenueDistanceKm, hasVenueCoordinates, type Venue, type VenuePosition } from "@/lib/venue-catalog";
@@ -27,6 +27,9 @@ function VenueThumbnail({ venue }: { venue: Venue }) {
 type ShowVenueOnMap = (venue: Venue & VenuePosition) => void;
 
 function VenueRating({ venue }: { venue: Venue }) {
+  if (venue.score && venue.votes) return <span className="el-venue-rating" aria-label={`امتیاز ${fa(venue.score)} از ۵`}>
+    <Star size={14} fill="currentColor" /><strong>{fa(venue.score)}</strong><small>({fa(venue.votes)})</small>
+  </span>;
   const rating = venue.reviewRating;
   if (!rating) return null;
   const percent = `${fa(rating.likedPercent)}٪`;
@@ -76,6 +79,7 @@ function VenueCard({ venue, selected, distance, onShowOnMap, featured = false }:
         <h3><AppLink href={href}><bdi>{venue.name}</bdi></AppLink></h3>
         <div className="el-venue-meta">
           <span>{venue.kinds.map(kind => kind === "cafe" ? copy.cafe : copy.restaurant).join("، ")}</span>
+          {venue.averagePrice && <span>{fa(venue.averagePrice)} تومان برای هر نفر</span>}
           {venue.priceLevel && <span>{venueFilterCopy.priceLevels[venue.priceLevel - 1]}</span>}
           {distance !== null && <span className="el-venue-distance">{formatVenueDistance(distance)}</span>}
           {isManshaVenue(venue.name)
@@ -96,13 +100,13 @@ function VenueCard({ venue, selected, distance, onShowOnMap, featured = false }:
   </li>;
 }
 
-export function VenueHighlights({ venues }: { venues: Venue[] }) {
+export function VenueHighlights({ venues, title = venueFilterCopy.highlights, href }: { venues: Venue[]; title?: string; href?: string }) {
   return <section aria-labelledby="popular-venues">
     <div className={styles.heading}>
-      <h2 id="popular-venues">{venueFilterCopy.highlights}</h2>
-      <a href="#venue-results">{copy.all}<ChevronLeft size={15} aria-hidden="true" /></a>
+      <h2 id="popular-venues">{title}</h2>
+      {href ? <AppLink href={href}>{copy.all}<ChevronLeft size={15} /></AppLink> : <a href="#venue-results">{copy.all}<ChevronLeft size={15} aria-hidden="true" /></a>}
     </div>
-    <ul className={styles.rail}>
+    <ul className={`el-carousel ${styles.rail}`}>
       {venues.map(venue => <VenueCard key={venue.id} venue={venue} selected={false} distance={null} featured />)}
     </ul>
   </section>;

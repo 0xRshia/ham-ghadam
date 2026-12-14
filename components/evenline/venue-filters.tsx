@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronDown, MapPin } from "lucide-react";
-import { fa } from "@/lib/types";
+import { cuisineLabels, type Cuisine } from "@/lib/venue-catalog";
+import { digits, fa } from "@/lib/types";
 import { countVenueFilters, INITIAL_VENUE_FILTERS, VENUE_AMENITIES, VENUE_AREAS, type VenueFilterState } from "@/lib/venue-filters";
 import { copy, venueFilterCopy as labels } from "@/locales/fa";
 import { Button } from "./primitives";
@@ -68,7 +69,7 @@ export function VenueFilters({ id, filters, onChange, facetsOnly = false, canSor
       <label className={`el-field ${styles.field}`}>
         {labels.kind}
         <span className="el-filter-select">
-          <select value={filters.kind} onChange={event => onChange({ ...filters, kind: event.target.value as VenueFilterState["kind"] })}>
+          <select value={filters.kind} onChange={event => onChange({ ...filters, cuisine: undefined, kind: event.target.value as VenueFilterState["kind"] })}>
             <option value="all">{labels.allKinds}</option>
             <option value="cafe">{copy.cafe}</option>
             <option value="restaurant">{copy.restaurant}</option>
@@ -89,8 +90,31 @@ export function VenueFilters({ id, filters, onChange, facetsOnly = false, canSor
           <VuesaxIcon name="arrow-down" />
         </span>
       </label>
+      <label className={`el-field ${styles.field}`}>نوع غذا
+        <select value={filters.cuisine ?? ""} onChange={event => onChange({ ...filters,
+          kind: event.target.value ? "restaurant" : filters.kind, cuisine: (event.target.value || undefined) as Cuisine | undefined })}>
+          <option value="">همه</option>
+          {Object.entries(cuisineLabels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <label className={`el-field ${styles.field}`}>سقف هر نفر (تومان)
+        <input inputMode="numeric" placeholder="بدون محدودیت" value={filters.maxPrice ? fa(filters.maxPrice) : ""}
+          onChange={event => {
+            const amount = digits(event.target.value).replace(/[,٬]/g, "");
+            if (/^\d{0,10}$/.test(amount)) onChange({ ...filters, maxPrice: Number(amount) || undefined });
+          }} />
+      </label>
     </div>
 
+    <fieldset className={styles.amenities}>
+      <legend>حداقل امتیاز هم‌قدم</legend>
+      <div className={styles.options}>
+        {[0, 3, 4, 5].map(value => <button type="button" key={value} aria-pressed={(filters.minScore ?? 0) === value}
+          className={styles.option} onClick={() => onChange({ ...filters, minScore: value || undefined })}>
+          {value ? `${fa(value)} ستاره` : labels.allRatings}
+        </button>)}
+      </div>
+    </fieldset>
     <fieldset className={styles.amenities}>
       <legend>{labels.likedAtLeast}</legend>
       <div className={styles.options}>
@@ -140,7 +164,9 @@ export function VenueFilters({ id, filters, onChange, facetsOnly = false, canSor
           <option value="name">{labels.sort.name}</option>
           {(canSortByDistance || filters.sort === "distance") &&
             <option value="distance" disabled={!canSortByDistance}>{labels.sort.distance}</option>}
+          <option value="score">{labels.sort.score}</option>
           <option value="price">{labels.sort.price}</option>
+          <option value="expensive">{labels.sort.expensive}</option>
         </select>
         <VuesaxIcon name="arrow-down" />
       </span>

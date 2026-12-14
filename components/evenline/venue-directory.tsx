@@ -1,12 +1,12 @@
 "use client";
 
-import { BookOpen, ChevronDown, ChevronLeft, Coffee, Heart, LayoutGrid, LocateFixed, Map, Search, SlidersHorizontal, Trees, Utensils } from "lucide-react";
+import { ChevronDown, ChevronLeft, Heart, LocateFixed, Map, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { AppLink } from "@/components/event/app-navigation";
-import { useResource } from "@/hooks/use-resource";
+import { useVenueCatalog } from "@/hooks/use-venue-catalog";
 import { useVenueFavorites } from "@/hooks/use-venue-favorites";
 import { useVenueLocation } from "@/hooks/use-venue-location";
-import { VENUE_CATALOG_URL, type Venue, type VenueCatalog } from "@/lib/venue-catalog";
+import { cuisineLabels, type Cuisine, type Venue } from "@/lib/venue-catalog";
 import { countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS, popularVenues, venueMapHref, type VenueFilterState } from "@/lib/venue-filters";
 import { fa } from "@/lib/types";
 import { copy, venueFilterCopy as labels } from "@/locales/fa";
@@ -18,7 +18,7 @@ import styles from "./venue-browser.module.css";
 const noVenues: Venue[] = [];
 
 export function VenueDirectory() {
-  const { data, error, loading, reload } = useResource<VenueCatalog>(VENUE_CATALOG_URL);
+  const { data, error, loading, reload } = useVenueCatalog();
   const [filters, setFilters] = useState(INITIAL_VENUE_FILTERS);
   const deferred = useDeferredValue(filters);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -30,23 +30,13 @@ export function VenueDirectory() {
   const searching = !!deferred.query.trim() || savedOnly;
   const highlights = useMemo(() => searching || deferred.sort !== "recommended" ? [] : popularVenues(results), [results, searching, deferred.sort]);
   const activeCount = countVenueFilters({ ...filters, query: "", sort: "recommended" });
-  const outdoor = filters.amenities.includes("outdoor_space_available");
-  const categories = [
-    { label: copy.allResults, Icon: LayoutGrid, active: filters.kind === "all" && !filters.withMenu && !outdoor,
-      onClick: () => setFilters({ ...filters, kind: "all", withMenu: false, amenities: filters.amenities.filter(value => value !== "outdoor_space_available") }) },
-    { label: copy.cafe, Icon: Coffee, active: filters.kind === "cafe",
-      onClick: () => setFilters({ ...filters, kind: filters.kind === "cafe" ? "all" : "cafe" }) },
-    { label: copy.restaurant, Icon: Utensils, active: filters.kind === "restaurant",
-      onClick: () => setFilters({ ...filters, kind: filters.kind === "restaurant" ? "all" : "restaurant" }) },
-    { label: labels.withMenu, Icon: BookOpen, active: filters.withMenu,
-      onClick: () => setFilters({ ...filters, withMenu: !filters.withMenu }) },
-    { label: labels.amenities.outdoor_space_available, Icon: Trees, active: outdoor,
-      onClick: () => setFilters({ ...filters, amenities: outdoor
-        ? filters.amenities.filter(value => value !== "outdoor_space_available") : [...filters.amenities, "outdoor_space_available"] }) },
-  ];
+  const selectSort = async (sort: VenueFilterState["sort"]) => {
+    if (sort === "distance" && !origin && !(await requestLocation())) return;
+    setFilters(current => ({ ...current, sort }));
+  };
 
   return <>
-    <Header title={copy.cafeHopping} actions={<button className={styles.saved} type="button"
+    <Header title="کافه و رستوران" actions={<button className={styles.saved} type="button"
       aria-pressed={savedOnly} aria-label={labels.savedOnDevice} title={labels.savedOnDevice}
       onClick={() => setFilters({ ...filters, savedOnly: !savedOnly })}>
       <Heart size={21} fill={savedOnly ? "currentColor" : "none"} aria-hidden="true" />
@@ -64,7 +54,9 @@ export function VenueDirectory() {
         {locationError && <p className="el-venue-location-status" role="status">
           {locationError === "timeout" ? copy.venueLocationTimeout : copy.venueLocationUnavailable}
         </p>}
-        <h2 className={styles.prompt}>{savedOnly ? labels.saved : labels.discover}</h2>
+        <div className={styles.prompt}><h2>{savedOnly ? labels.saved : labels.discover}</h2>
+          <AppLink href="/cafes/new"><Plus size={17} />افزودن مکان</AppLink>
+        </div>
         <div className={styles.searchRow}>
           <div className="el-search el-venue-search" role="search" aria-label={labels.search}>
             <Search size={19} aria-hidden="true" />
@@ -77,8 +69,19 @@ export function VenueDirectory() {
           </button>
         </div>
         <div className={styles.categories} role="group" aria-label={copy.categories}>
-          {categories.map(({ label, Icon, active, onClick }) => <button type="button" key={label}
-            aria-pressed={active} onClick={onClick}><span><Icon size={21} aria-hidden="true" /></span>{label}</button>)}
+          {(["all", "restaurant", "cafe"] as const).map(kind => <button key={kind} type="button"
+            aria-pressed={filters.kind === kind && !filters.cuisine}
+            onClick={() => setFilters({ ...filters, kind, cuisine: undefined })}>
+            {kind === "all" ? "همه" : copy[kind]}
+          </button>)}
+          <AppLink href="/date-night/lists">فهرست‌های من</AppLink>
+        </div>
+        <div className={styles.cuisines} role="group" aria-label="نوع غذا">
+          {(Object.keys(cuisineLabels) as Cuisine[]).map(id => <button type="button" key={id}
+            aria-pressed={filters.cuisine === id} style={{ backgroundImage: `url(/banners/squirrel/${id}.webp)` }}
+            onClick={() => setFilters({ ...filters, kind: "restaurant", cuisine: filters.cuisine === id ? undefined : id })}>
+            <span>{cuisineLabels[id]}</span>
+          </button>)}
         </div>
         <div id="directory-venue-filters" hidden={!filtersOpen}>
           <VenueFilters filters={filters} onChange={setFilters} facetsOnly onApply={() => setFiltersOpen(false)} />
@@ -91,11 +94,13 @@ export function VenueDirectory() {
         </h2>
         {data && <label className="el-venue-tool el-venue-sort" data-active={filters.sort !== "recommended"}>
           <select aria-label={labels.sortLabel} value={filters.sort}
-            onChange={event => setFilters({ ...filters, sort: event.target.value as VenueFilterState["sort"] })}>
+            disabled={locating} onChange={event => void selectSort(event.target.value as VenueFilterState["sort"])}>
             <option value="recommended">{labels.sortLabel}</option>
             <option value="name">{labels.sort.name}</option>
-            {origin && <option value="distance">{labels.sort.distance}</option>}
+            <option value="distance">{labels.sort.distance}</option>
+            <option value="score">{labels.sort.score}</option>
             <option value="price">{labels.sort.price}</option>
+            <option value="expensive">{labels.sort.expensive}</option>
           </select>
           <ChevronDown size={14} aria-hidden="true" />
         </label>}

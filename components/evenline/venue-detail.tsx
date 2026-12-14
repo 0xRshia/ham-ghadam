@@ -7,12 +7,14 @@ import { googleMapsUrl } from "@/lib/google-maps";
 import { isManshaVenue, manshaMenuPath } from "@/lib/mansha-navigation";
 import type { MapConfiguration } from "@/lib/map-configuration";
 import { fa } from "@/lib/types";
-import { hasVenueCoordinates } from "@/lib/venue-catalog";
-import { VENUE_AMENITIES } from "@/lib/venue-filters";
+import { cuisineLabels, hasVenueCoordinates } from "@/lib/venue-catalog";
+import { venueCuisine, VENUE_AMENITIES } from "@/lib/venue-filters";
 import type { VenueProfile } from "@/lib/venue-profile";
 import { copy, venueFilterCopy as labels } from "@/locales/fa";
 import { MapAttribution, MapPreview } from "./map-preview";
 import { PhotoViewer } from "./photo-viewer";
+import { PlaceReviews } from "./venue-community";
+import { SavePlace } from "@/components/date-night/venue-lists";
 import { VenueFavorite } from "./venue-favorite";
 import styles from "./venue-detail.module.css";
 
@@ -24,6 +26,8 @@ export function VenueDetail({ venue, fromMap, configuration }: {
   const mapHref = `/map?layer=places&venue=${encodeURIComponent(venue.id)}`;
   const located = hasVenueCoordinates(venue);
   const amenities = VENUE_AMENITIES.filter(amenity => venue.tags?.includes(amenity));
+  const cuisine = venueCuisine(venue);
+  const tags = venue.tags?.filter(tag => !amenities.some(key => key === tag)) ?? [];
   const price = venue.priceLevel ? labels.priceLevels[venue.priceLevel - 1] : undefined;
   const rating = venue.reviewRating;
   const internalMenu = isManshaVenue(venue.name);
@@ -52,12 +56,14 @@ export function VenueDetail({ venue, fromMap, configuration }: {
       <header className={styles.identity}>
         <h1 id="venue-title"><bdi>{venue.name}</bdi></h1>
         {venue.address && <p className={styles.location}><bdi>{venue.address}</bdi></p>}
-        <div className={styles.kinds}>{venue.kinds.map(kind => <span key={kind}>{kind === "cafe" ? copy.cafe : copy.restaurant}</span>)}</div>
+        <div className={styles.kinds}>{venue.kinds.map(kind => <span key={kind}>{kind === "cafe" ? copy.cafe : copy.restaurant}</span>)}{cuisine && <span>{cuisineLabels[cuisine]}</span>}</div>
+        {venue.averagePrice && <strong>میانگین هر نفر {fa(venue.averagePrice)} تومان</strong>}
         {(rating || price) && <div className={styles.summary}>
           {rating && <span><ThumbsUp size={16} aria-hidden="true"/>{copy.venueRatingSummary(`${fa(rating.likedPercent)}٪`, fa(rating.reviewCount))}</span>}
           {price && <span>{labels.priceLevel} · {price}</span>}
         </div>}
       </header>
+      <SavePlace id={venue.id} />
       {(internalMenu || venue.menuUrl) && <div className={styles.menu}>
         {internalMenu
           ? <AppLink href={manshaMenuPath} className="el-button el-button-primary"><BookOpen size={18} />{labels.menuOrder}</AppLink>
@@ -74,10 +80,11 @@ export function VenueDetail({ venue, fromMap, configuration }: {
         </div>
       </section>}
       {selected && <PhotoViewer src={selected} alt={title(selected)} onClose={() => select(undefined)} />}
-      {amenities.length > 0 && <section className="el-detail-section">
+      {(amenities.length > 0 || tags.length > 0) && <section className="el-detail-section">
         <h2>{labels.features}</h2>
         <ul className="el-venue-features">
           {amenities.map(amenity => <li key={amenity}>{labels.amenities[amenity]}</li>)}
+          {tags.map(tag => <li key={tag}>{tag}</li>)}
         </ul>
       </section>}
       {(venue.metro || located) && <section className="el-detail-section el-detail-location">
@@ -95,6 +102,7 @@ export function VenueDetail({ venue, fromMap, configuration }: {
           </div>
         </>}
       </section>}
+      <PlaceReviews id={venue.id} />
     </article>
   </main>;
 }
