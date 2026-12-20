@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -104,9 +105,19 @@ try {
   assert.match(results[3].error, /event id/);
   assert.equal(posterRequests, 2);
 
-  const listed = (await (await publicEvents.GET(new Request("https://catalog.example.test/api/events"))).json()).events;
+  // Listing and selection must evaluate the same fixed-date fixtures at the same instant.
+  const clock = mock.method(Date, "now", () => NOW);
+  let listed;
+  try {
+    const response = await publicEvents.GET(new Request("https://catalog.example.test/api/events"));
+    assert.equal(response.status, 200);
+    listed = (await response.json()).events;
+  } finally {
+    clock.mock.restore();
+  }
   const theater = listed.find(event => event.id === results[0].event_id);
   const concert = listed.find(event => event.id === results[1].event_id);
+  assert.ok(theater && concert, "Both upcoming imports should appear in the public catalog");
   assert.equal(theater.external_booking_url, "https://www.tiwall.com/p/ivanilyich");
   assert.equal(theater.price, 500000);
   assert.equal(theater.category, "art");
