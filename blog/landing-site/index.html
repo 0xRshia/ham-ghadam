@@ -5,26 +5,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff" id="theme-meta">
   <title>هم‌قدم | این آخر هفته کجا بریم؟</title>
-  <meta name="description" content="رویدادهای تهران را با هم‌قدم بر اساس موضوع، نام و محل برگزاری پیدا کن. جزئیات رویدادها، نقشه و مجله هم‌قدم یک‌جا.">
+  <meta name="description" content="رویدادها، کافه‌ها و دورهمی‌های تهران رو روی نقشهٔ هم‌قدم پیدا کن.">
   <link rel="canonical" href="https://hmghadam.app/">
   <meta property="og:url" content="https://hmghadam.app/">
   <meta property="og:locale" content="fa_IR">
   <meta property="og:type" content="website">
   <meta property="og:title" content="هم‌قدم | این آخر هفته کجا بریم؟">
-  <meta property="og:description" content="از گالری‌گردی تا بازی و دورهمی، قرار بعدی‌ات را در تهران پیدا کن.">
-  <meta property="og:image" content="https://hmghadam.app/hamghadam-landing/assets/topic-art.webp">
-  <link rel="icon" id="favicon-light" type="image/png" sizes="128x128" href="hamghadam-landing/assets/favicon.png" media="(prefers-color-scheme: light)">
-  <link rel="icon" id="favicon-dark" type="image/png" sizes="128x128" href="hamghadam-landing/assets/favicon-dark.png" media="(prefers-color-scheme: dark)">
-  <link rel="preload" href="/fonts/darbareh/darbareh-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <script>
-    (() => {
-      let preference;
-      try { preference = localStorage.getItem("hmghadam.landing.theme"); } catch {}
-      const mode = ["light", "dark"].includes(preference) ? preference : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      document.documentElement.dataset.theme = mode;
-      document.getElementById("theme-meta").content = mode === "dark" ? "#111827" : "#ffffff";
-    })();
-  </script>
+  <meta property="og:description" content="رویدادها، کافه‌ها و دورهمی‌های تهران، یک‌جا روی نقشه.">
+  <meta property="og:image" content="https://hmghadam.app/hamghadam-landing/v13/assets/date3.webp">
+  <link rel="icon" id="favicon-light" type="image/png" sizes="128x128" href="/hamghadam-landing/v13/assets/favicon.png" media="(prefers-color-scheme: light)">
+  <link rel="icon" id="favicon-dark" type="image/png" sizes="128x128" href="/hamghadam-landing/v13/assets/favicon-dark.png" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/hamghadam-landing/v13/assets/darbareh.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/hamghadam-landing/v13/theme.js"></script>
+  <link rel="stylesheet" href="/hamghadam-landing/v13/landing.css">
+  <link rel="stylesheet" href="/hamghadam-landing/v13/phone-nav.css">
+  <link rel="stylesheet" href="/hamghadam-landing/v13/journal-covers.css">
+  <script src="/hamghadam-landing/v13/phone-nav.js" defer></script>
+  <script src="/hamghadam-landing/v13/site-ui.js" defer></script>
+  <script src="/hamghadam-landing/v13/app.js" type="module"></script>
   <script>
     (() => {
       const endpoints = new Map([
@@ -40,10 +38,6 @@
       document.head.append(script);
     })();
   </script>
-  <link rel="stylesheet" href="hamghadam-landing/style.css">
-  <link rel="stylesheet" href="hamghadam-landing/event-cards.css">
-  <link rel="stylesheet" href="hamghadam-landing/phone-posters.css" media="(max-width: 650px)">
-  <script src="hamghadam-landing/app.js" type="module"></script>
 </head>
 <body id="top">
 <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -61,208 +55,206 @@
   <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.9" r="1" fill="currentColor" stroke="none"/></symbol>
 </svg>
 <a class="skip" href="#main">رفتن به محتوای اصلی</a>
-<header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="#top" aria-label="هم‌قدم، ابتدای صفحه"><span class="theme-mark" aria-hidden="true"><img class="ink-day" src="hamghadam-landing/assets/fondogh-mark.png" width="833" height="500" alt=""><img class="ink-night" src="hamghadam-landing/assets/fondogh-mark-dark.png" width="856" height="520" alt=""></span></a>
-    <nav class="desktop-nav" aria-label="منوی اصلی">
-      <a href="#experiences">رویدادهای تهران</a><a href="#places">تهران روی نقشه</a><a href="#hosts">برای میزبان‌ها</a><a href="#journal">مجلهٔ هم‌قدم</a>
+<header class="topbar">
+  <div class="wrap head">
+    <div class="brand-area">
+      <button class="bare hamburger" aria-label="باز کردن منو" data-action="menu"><i data-icon="menu"></i></button>
+      <a class="logo" href="#top" aria-label="صفحهٔ اصلی هم‌قدم"><img src="/hamghadam-landing/v13/assets/logo.svg" alt="هم‌قدم" width="100" height="40"></a>
+      <button class="city" data-action="area"><i data-icon="pin"></i><span id="current-area">تهران</span><i data-icon="down"></i></button>
+    </div>
+    <nav class="links" aria-label="منوی اصلی">
+      <a href="#experiences">رویدادها</a>
+      <a href="#dates">دیت نایت</a>
+      <a href="#cafes">کافه‌گردی</a>
+      <a href="#places">نقشه</a>
+      <a href="#clubs">دورهمی‌ها</a>
+      <a href="/magazine/">مجله</a>
     </nav>
-    <div class="header-tools">
-      <button class="icon-button" id="theme-toggle" type="button" aria-label="تغییر به حالت تیره" title="تغییر به حالت تیره" hidden><svg class="ico" aria-hidden="true"><use href="#i-moon"></use></svg></button>
-      <a class="button header-app" href="https://web.hmghadam.app/">ورود به وب‌اپ <svg class="ico" aria-hidden="true"><use href="#i-diag"></use></svg></a>
+    <div class="tools">
+      <button class="bare" id="theme-toggle" aria-label="تغییر به حالت تیره" hidden><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <button class="bare saved" data-action="saved" aria-label="ذخیره‌شده‌ها" title="ذخیره‌شده‌ها"><i data-icon="bookmark"></i></button>
+      <a class="button app-link" href="https://web.hmghadam.app/" target="_blank" rel="noopener"><i data-icon="enter"></i>ورود به وب‌اپ</a>
     </div>
   </div>
 </header>
 <main id="main">
-  <section class="weekend-hero" aria-labelledby="hero-title">
-    <div class="wrap weekend-mast">
-      <div class="weekend-title">
-        <a class="weekend-location" href="#places"><svg class="ico" aria-hidden="true"><use href="#i-pin"></use></svg> تهران با فندق</a>
-        <h1 id="hero-title">این آخر هفته، <span>کجا بریم؟</span></h1>
-      </div>
-      <div class="weekend-aside">
-        <p>پوسترها رو ورق بزن و برای وقت آزادت توی تهران یه برنامه پیدا کن.</p>
-        <a class="map-jump" href="#places"><span class="app-icon icon-map" aria-hidden="true"></span> تهران روی نقشه <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
-      </div>
+  <section class="hero" aria-labelledby="headline">
+    <div class="ornaments" aria-hidden="true">
+      <svg class="flight" viewBox="0 0 310 143" fill="none">
+        <path d="M-19 121C39 137 145 113 140 70C137 38 86 55 107 83C136 119 207 65 235 34" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="6 8"/>
+        <g transform="translate(214 2) rotate(-8 44 31)">
+          <path d="M4 17L81 3L45 64L33 38L17 43L20 30Z" fill="#ff7735"/>
+          <path d="M20 30L81 3L32 37L24 48Z" fill="#c64b18"/><path d="M32 37L81 3L22 32L24 48Z" fill="#fff2cf"/>
+          <path d="M24 48L32 37L35 42Z" fill="#ef5915"/>
+        </g>
+      </svg>
+      <svg class="loop" viewBox="0 0 300 145" fill="none">
+        <path d="M323 118C221 151 184 20 119 34C89 41 94 82 128 70C159 59 144 3 66 44" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 8"/>
+        <g transform="translate(6 17) rotate(-12 33 32)"><path d="M28 66C18 51-9 22 5 9C19-2 29 15 31 25C46-9 75 4 61 24C53 36 33 49 28 66Z" fill="var(--blue)"/></g>
+      </svg>
+      <svg class="bursts" viewBox="0 0 1120 175" fill="none">
+        <path d="M167 123q2 13 13 15-10 1-13 15-2-13-13-15 11-2 13-15ZM944 115q2 12 11 14-9 1-11 14-2-12-11-14 9-2 11-14Z" fill="#ff944b"/>
+      </svg>
     </div>
-    <section class="poster-wall" aria-labelledby="wall-title">
-      <h2 id="wall-title" class="sr-only">کشف با فندق</h2>
-      <div class="poster-stage" id="poster-stage">
-        <div class="fan-track" id="fan-track" aria-label="موضوع پوسترها">
-          <a class="topic-poster" id="poster-art" data-topic-key="art" data-action="دیدن رویدادهای هنری" data-slot="0" href="https://web.hmghadam.app/events">
-            <span class="poster-paper"><span class="print-art"><img src="hamghadam-landing/assets/topic-art.webp" width="960" height="384" alt="" draggable="false" fetchpriority="high"></span><span class="print-title">هنر و تجربه</span></span>
-          </a>
-          <a class="topic-poster" id="poster-music" data-topic-key="music" data-action="دیدن برنامه‌های موسیقی" data-slot="-1" href="https://web.hmghadam.app/events">
-            <span class="poster-paper"><span class="print-art"><img src="hamghadam-landing/assets/topic-music.webp" width="960" height="384" alt="" draggable="false" fetchpriority="auto"></span><span class="print-title">موسیقی</span></span>
-          </a>
-          <a class="topic-poster" id="poster-books" data-topic-key="books" data-action="دیدن دورهمی‌های کتاب" data-slot="-2" href="https://web.hmghadam.app/events">
-            <span class="poster-paper"><span class="print-art"><img src="hamghadam-landing/assets/topic-books.webp" width="960" height="384" alt="" draggable="false" fetchpriority="auto"></span><span class="print-title">کتاب و گفت‌وگو</span></span>
-          </a>
-          <a class="topic-poster" id="poster-games" data-topic-key="games" data-action="دیدن دورهمی‌های بازی" data-slot="2" href="https://web.hmghadam.app/events">
-            <span class="poster-paper"><span class="print-art"><img src="hamghadam-landing/assets/topic-games.webp" width="960" height="384" alt="" draggable="false" fetchpriority="auto"></span><span class="print-title">بازی و دورهمی</span></span>
-          </a>
-          <a class="topic-poster" id="poster-coffee" data-topic-key="coffee" data-action="دیدن قرارهای کافه" data-slot="1" href="https://web.hmghadam.app/events">
-            <span class="poster-paper"><span class="print-art"><img src="hamghadam-landing/assets/topic-coffee.webp" width="960" height="384" alt="" draggable="false" fetchpriority="auto"></span><span class="print-title">قهوه و کافه</span></span>
-          </a>
-        </div>
+    <h1 id="headline"><svg class="rays" viewBox="0 0 46 65" fill="none" aria-hidden="true"><path d="M6 22 17 4M14 34 39 24M15 47 33 53" stroke="#ff7836" stroke-width="5.6" stroke-linecap="round"/></svg><svg class="sparks" viewBox="0 0 65 67" aria-hidden="true"><path d="M42 20q4 19 19 21-16 0-19 21-3-18-18-21 16-2 18-21Z" fill="#ff803b"/><path d="M13 5q2 11 11 12-10 2-11 13-2-10-10-13 9-2 10-12Z" fill="var(--hero-blue)"/></svg>این آخر هفته، <span>کجا بریم؟<svg viewBox="0 0 245 18" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M4 16Q81-11 243 10Q116 3 4 17Z" fill="#ff7735"/><path d="M16 12Q96-6 233 9" stroke="#ff7735" stroke-width="4" stroke-linecap="round"/></svg></span></h1>
+    <p class="intro">جاهای تازه، آدم‌های تازه</p>
+    <div class="gallery" aria-label="پیشنهادهای فندق" role="region" aria-roledescription="پوسترهای ورق‌زدنی">
+      <div id="fan">
+        <button class="polaroid fly" data-slide="0" data-at="0" aria-pressed="true" data-go="دیدن کارگاه‌ها"><span><img src="/hamghadam-landing/v13/assets/paper_flight.webp" fetchpriority="high" alt="فندق روی هواپیمای کاغذی بر فراز تهران" draggable="false"></span><b>یه تجربه تازه</b></button>
+        <button class="polaroid duo" data-slide="1" data-at="-1" aria-pressed="false" data-go="دیدن قرارها"><span><img src="/hamghadam-landing/v13/assets/date3.webp" alt="فندق و همراهش در حال خوردن یک رشته اسپاگتی" draggable="false"></span><b>دونفره</b></button>
+        <button class="polaroid game" data-slide="2" data-at="-2" aria-pressed="false" data-go="بازی و دورهمی"><span><img src="/hamghadam-landing/v13/assets/paper_games.webp" alt="فندق پشت مهرهٔ اسب شطرنج" draggable="false"></span><b>با رفقا</b></button>
+        <button class="polaroid coffee" data-slide="3" data-at="2" aria-pressed="false" data-go="دیدن کافه‌ها"><span><img src="/hamghadam-landing/v13/assets/screen_cafe.webp" alt="فندق و یک فنجان قهوهٔ بزرگ" draggable="false"></span><b>کافه‌گردی</b></button>
+        <button class="polaroid books" data-slide="4" data-at="1" aria-pressed="false" data-go="دیدن دورهمی‌ها"><span><img src="/hamghadam-landing/v13/assets/screen_book.webp" alt="فندق لای یک کتاب باز" draggable="false"></span><b>جمع‌های تازه</b></button>
       </div>
-      <div class="poster-controls wrap">
-        <button type="button" class="flip flip-prev" aria-label="پوستر قبلی" hidden><svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
-        <div class="selected-topic" id="poster-selection">
-          <a class="button primary poster-go" id="poster-go" href="https://web.hmghadam.app/events"><span>دیدن رویدادهای هنری</span> <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
-        </div>
-        <button type="button" class="flip flip-next" aria-label="پوستر بعدی" hidden><svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
-      </div>
-      <p id="poster-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-    </section>
-  </section>
-
-  <section class="wrap catalog" id="experiences" aria-labelledby="catalog-title">
-    <div class="section-head">
-      <h2 id="catalog-title">رویدادهای پیش رو</h2>
-      <a class="inline-link" href="https://web.hmghadam.app/events?view=all">مشاهدهٔ همه <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
+      <button class="round turn prev" data-action="prev" aria-label="پوستر قبلی"><i data-icon="right"></i></button>
+      <button class="round turn next" data-action="next" aria-label="پوستر بعدی"><i data-icon="left"></i></button>
     </div>
-    <div class="catalog-toolbar">
-      <form class="search-box" role="search" id="event-search" hidden>
-        <span class="app-icon icon-search" aria-hidden="true"></span>
-        <label class="sr-only" for="search-input">جست‌وجو در رویدادهای تهران بر اساس نام، موضوع یا محل</label>
-        <input id="search-input" autocomplete="off" type="search" placeholder="جست‌وجو در رویدادهای تهران…" enterkeyhint="search">
-        <button type="button" id="clear-search" class="search-clear" aria-label="پاک کردن جست‌وجو" hidden><svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg></button>
-      </form>
-      <nav id="topics" class="chips" aria-label="دسته‌بندی رویدادها">
-        <a class="chip active" id="tab-all" data-topic="all" href="https://web.hmghadam.app/events?view=all"><svg class="ico" aria-hidden="true"><use href="#i-bolt"></use></svg>برای تو</a>
-        <a class="chip" id="tab-music" data-topic="music" href="https://web.hmghadam.app/events">موسیقی</a>
-        <a class="chip" id="tab-art" data-topic="art" href="https://web.hmghadam.app/events">هنر و تجربه</a>
-        <a class="chip" id="tab-books" data-topic="books" href="https://web.hmghadam.app/events">کتاب و گفت‌وگو</a>
-        <a class="chip" id="tab-games" data-topic="games" href="https://web.hmghadam.app/events">بازی و دورهمی</a>
-        <a class="chip" id="tab-coffee" data-topic="coffee" href="https://web.hmghadam.app/events">قهوه و کافه</a>
-      </nav>
-    </div>
-    <div id="results" class="results" tabindex="-1">
-      <div id="result-content"></div>
-      <noscript><a class="button quiet" href="https://web.hmghadam.app/events?view=all">دیدن تقویم کامل رویدادها</a></noscript>
-    </div>
-    <p id="result-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-  </section>
-
-  <section id="places" class="wrap places-section" aria-labelledby="places-title">
-    <div class="section-head">
-      <h2 id="places-title">تهران روی نقشه</h2>
-      <a class="inline-link" href="https://web.hmghadam.app/map">نقشهٔ همهٔ رویدادها <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
-    </div>
-    <div class="places-panel">
-      <div class="place-maps">
-        <a class="city-summary" href="https://web.hmghadam.app/map" aria-label="تهران، ایران؛ باز کردن نقشهٔ رویدادهای تهران">
-          <span class="city-copy"><strong>تهران</strong><span>تهران، ایران</span></span>
-          <span class="city-thumb" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5a8.5 8.5 0 0 0-8.5 8.5c0 5.4 7.3 12.3 8 12.8a.8.8 0 0 0 1 0c.7-.5 8-7.4 8-12.8A8.5 8.5 0 0 0 12 1.5Z"/><circle cx="12" cy="10" r="3" fill="white"/></svg></span>
-        </a>
-        <div class="street-map" data-place="place-delgosha" role="group" aria-label="نقشهٔ محلهٔ گالری دلگشا">
-          <a class="map-pin" href="#place-delgosha" aria-controls="place-delgosha" aria-expanded="true" aria-label="نمایش نشانی گالری دلگشا"><span aria-hidden="true"></span></a>
-          <a class="map-route" href="https://nshn.ir/f9_bvhZh0xOjyL" aria-label="مسیریابی به گالری دلگشا در نشان">
-            <span class="route-icon"><svg class="ico" aria-hidden="true"><use href="#i-directions"></use></svg></span>
-            <span class="route-copy"><strong>گالری دلگشا</strong><span>تهران، انقلاب</span></span>
-          </a>
-          <a class="map-credit" dir="ltr" lang="en" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
-        </div>
-      </div>
-      <div class="places-directory">
-        <div class="map-guide">
-          <span class="map-guide-art"><img src="hamghadam-landing/assets/fondogh-map.webp" alt="" width="960" height="384" loading="lazy"></span>
-          <p class="places-intro"><strong>کدوم محله بهت نزدیک‌تره؟</strong>یکی از این سه جا رو انتخاب کن تا نشونی و مسیرش رو ببینی.</p>
-        </div>
-        <details class="venue" name="tehran-venue" id="place-delgosha" open>
-          <summary><span class="venue-key" aria-hidden="true">۱</span><span class="venue-name">گالری دلگشا</span><span class="district">انقلاب</span><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
-          <div class="venue-address"><p>خیابان دوازدهم فروردین، کوچهٔ نوروز، پلاک ۱۷</p><a href="https://nshn.ir/f9_bvhZh0xOjyL">مسیریابی در نشان <svg class="ico" aria-hidden="true"><use href="#i-diag"></use></svg></a></div>
-        </details>
-        <details class="venue" name="tehran-venue" id="place-degareh">
-          <summary><span class="venue-key" aria-hidden="true">۲</span><span class="venue-name">خونه‌کار دگره</span><span class="district">ایرانشهر</span><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
-          <div class="venue-address"><p>خیابان قرنی، حسینعلی البرز، کوچهٔ گل</p><a href="https://nshn.ir/_b_bvPemVxiGYb">مسیریابی در نشان <svg class="ico" aria-hidden="true"><use href="#i-diag"></use></svg></a></div>
-        </details>
-        <details class="venue" name="tehran-venue" id="place-ghaf">
-          <summary><span class="venue-key" aria-hidden="true">۳</span><span class="venue-name">نگارخانه قاف</span><span class="district">پاسداران</span><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
-          <div class="venue-address"><p>نگارستان هفتم (بهرام جعفر)، پلاک ۵۵</p><a href="https://nshn.ir/_bv2Z_Qxu0y9">مسیریابی در نشان <svg class="ico" aria-hidden="true"><use href="#i-diag"></use></svg></a></div>
-        </details>
-      </div>
+    <div class="hero-tools">
+      <button class="button hero-btn" data-action="explore" id="poster-go"><i data-icon="star"></i><span aria-live="polite">دیدن کارگاه‌ها</span></button>
+      <a class="button outline" href="#places"><i data-icon="map"></i>روی نقشه</a>
     </div>
   </section>
-
-  <section id="hosts" class="wrap host-section" aria-labelledby="host-title">
-    <div class="host-panel">
-      <div class="host-copy"><span class="overline">برای میزبان‌ها</span>
-        <h2 id="host-title">رویدادت رو به هم‌قدم بیار.</h2>
-        <p>میزبان کارگاه یا دورهمی هستی؟ نام برنامه، زمان و محلش رو برای تیم هم‌قدم بفرست تا دربارهٔ معرفی رویدادت صحبت کنیم.</p>
-        <a class="button host-button" href="https://www.instagram.com/hmghadam.app/"><svg class="ico" aria-hidden="true"><use href="#i-instagram"></use></svg> ارتباط با تیم هم‌قدم <svg class="ico" aria-hidden="true"><use href="#i-diag"></use></svg></a>
+  <section class="wrap block listing" id="experiences" aria-labelledby="event-heading">
+    <div class="shelf-head">
+      <h2 id="event-heading"><i data-icon="ticket"></i>رویدادهای پیش رو</h2>
+      <div class="quick" id="quick" aria-label="زمان و هزینه">
+        <button data-when="all" aria-pressed="true">همه</button>
+        <button data-when="today" aria-pressed="false">امروز</button>
+        <button data-when="tomorrow" aria-pressed="false">فردا</button>
+        <button data-when="weekend" aria-pressed="false">آخر هفته</button>
+        <button data-when="free" aria-pressed="false">رایگان</button>
       </div>
-      <img class="host-photo" loading="lazy" src="hamghadam-landing/assets/workshop.webp" width="920" height="613" alt="دو نفر در کارگاه سفال لبهٔ یک کاسه را شکل می‌دهند">
+      <div class="actions">
+        <button class="bare" aria-label="جست‌وجوی رویداد" title="جست‌وجو" data-action="search"><i data-icon="search"></i></button>
+        <button class="tool filters-btn" data-filter="events" aria-label="فیلتر رویدادها"><i data-icon="filter"></i><span>فیلترها</span></button>
+        <button class="text-btn" data-action="all-events">مشاهده همه</button>
+      </div>
+    </div>
+    <div class="search-row" id="searchbar" hidden>
+      <label class="input"><i data-icon="search"></i><input id="query" type="search" placeholder="نام رویداد، محله یا مکان" aria-label="نام رویداد، محله یا مکان" autocomplete="off"></label>
+      <button data-action="end-search" class="bare" aria-label="بستن جست‌وجو"><i data-icon="x"></i></button>
+    </div>
+    <div id="applied" class="applied"></div>
+    <p class="sr" id="num-events" aria-live="polite"></p>
+    <div id="events" class="event-grid"><p role="status">در حال دریافت رویدادها…</p></div>
+    <div id="more-events" class="more"></div>
+    <noscript><a href="https://web.hmghadam.app/events">دیدن برنامه‌ها در هم‌قدم</a></noscript>
+  </section>
+  <section id="dates" class="wrap block" aria-labelledby="date-heading">
+    <div class="shelf-head">
+      <h2 id="date-heading"><i data-icon="heart"></i>قرارهای دونفره</h2>
+      <button class="text-btn" aria-label="قرار تصادفی" title="قرار تصادفی" data-action="surprise"><i data-icon="dice"></i>قرار تصادفی</button>
+    </div>
+    <div id="date-grid" class="dates-grid"></div>
+  </section>
+  <section id="cafes" class="wrap block" aria-labelledby="cafe-heading">
+    <div class="shelf-head">
+      <h2 id="cafe-heading"><i data-icon="cafe"></i>کافه‌گردی</h2>
+      <div class="actions"><button class="tool filters-btn" data-filter="places" aria-label="فیلتر کافه و رستوران"><i data-icon="filter"></i><span>فیلترها</span></button><button class="text-btn" data-action="all-cafes">مشاهده همه</button></div>
+    </div>
+    <div class="applied" id="cafe-applied"></div>
+    <div id="cafelist" class="cafelist"></div>
+  </section>
+  <section id="places" class="wrap block" aria-labelledby="map-heading">
+    <div class="shelf-head">
+      <h2 id="map-heading"><i data-icon="map"></i>دور و برت چه خبره؟</h2>
+      <button class="text-btn" data-action="expand-map"><i data-icon="enlarge"></i>نقشهٔ کامل</button>
+    </div>
+    <div id="map">
+      <div class="map-top">
+        <div class="quick" aria-label="نمایش روی نقشه">
+          <button data-layer="events" aria-pressed="true">رویدادها</button><button data-layer="places" aria-pressed="false">کافه و رستوران</button>
+        </div>
+        <div class="map-action">
+          <label class="input"><i data-icon="search"></i><input id="mapquery" type="search" placeholder="نام رویداد یا محله" aria-label="جست‌وجو در نقشه"></label>
+          <button class="tool filters-btn" id="map-filter" data-filter="events" aria-label="فیلتر نقشه"><i data-icon="filter"></i><span>فیلترها</span></button>
+        </div>
+      </div>
+      <div class="map-layout">
+        <div class="viewport" id="viewport" tabindex="0" aria-label="نقشهٔ محدودهٔ مرکزی تهران، برای جابه‌جایی از کلیدهای جهت استفاده کن">
+          <div id="paper"><div id="pins"></div></div>
+          <div class="zoom"><button data-zoom="1" aria-label="بزرگ‌نمایی"><i data-icon="plus"></i></button><button data-zoom="-1" aria-label="کوچک‌نمایی"><i data-icon="minus"></i></button></div>
+          <button class="round reset-view" data-action="reset-view" aria-label="بازگشت به مرکز نقشه" title="بازگشت به مرکز نقشه"><i data-icon="target"></i></button>
+          <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" dir="ltr">© OpenStreetMap</a>
+          <div id="map-hint" hidden></div>
+        </div>
+        <aside class="map-sheet" aria-label="نتایج روی نقشه">
+          <button id="grip" aria-label="باز و بسته کردن نتایج" aria-expanded="true" data-action="grip"><span></span></button>
+          <div class="map-count"><strong id="map-count" aria-live="polite"></strong><button class="text-btn" data-action="map-reset">حذف فیلترها</button></div>
+          <div id="maplist" tabindex="0"></div>
+        </aside>
+      </div>
+    </div>
+    <p class="map-note">جای نشان‌ها تقریبیه. برای مسیر دقیق، «مسیریابی» رو بزن.</p>
+  </section>
+  <section class="wrap block club" id="clubs" aria-labelledby="club-heading">
+    <div class="club-hero">
+      <h2 id="club-heading">تنها میای؟ چه بهتر!</h2>
+      <p>با یه بازی سرِ صحبت رو باز کن.</p>
+      <button class="button" data-action="all-clubs">دیدن دورهمی‌ها</button>
+      <img src="/hamghadam-landing/v13/assets/leap.webp" alt="فندق در حال پریدن" loading="lazy">
+    </div>
+    <div class="club-cards" id="clublist"></div>
+  </section>
+  <section class="wrap block" id="magazine" aria-labelledby="journal-heading">
+    <div class="shelf-head"><h2 id="journal-heading"><i data-icon="book"></i>مجلهٔ هم‌قدم</h2><a href="/magazine/" class="text-btn">همهٔ نوشته‌ها</a></div>
+    <div class="press-grid home-issues">
+<article class="issue" data-post="first-meetup" data-category="راهنمای تجربه">
+  <a href="/magazine/first-meetup/" aria-labelledby="story-first-meetup">
+    <span class="issue-cover"><span class="artwork letter"><img src="/hamghadam-landing/v13/assets/journal-letter.webp" alt="فندق با دعوت‌نامه‌ای در پاکت آبی" loading="lazy" decoding="async"><span class="letter-text" aria-hidden="true">تو هم<br>بیا!<svg viewBox="0 0 140 65"><path d="M8 9Q55 1 126 14Q68 9 14 14Z" fill="#ff752d"/><path d="M72 56C30 38 61 15 71 34C83 15 107 35 72 56Z" fill="#f66022"/></svg></span></span></span>
+    <span class="issue-info"><span>راهنمای تجربه</span><i></i><span>۲ دقیقه</span></span>
+    <h3 id="story-first-meetup">تنهایی برم دورهمی؟</h3>
+  </a>
+
+</article>
+<article class="issue" data-post="first-event-origin-of-ghosts" data-category="ایونت">
+  <a href="/magazine/first-event-origin-of-ghosts/" aria-labelledby="story-first-event-origin-of-ghosts">
+    <span class="issue-cover"><span class="artwork stage"><img src="/hamghadam-landing/v13/assets/journal-stage.webp" alt="فندق کنار پوستر منشأ ارواح در تماشاخانه" loading="lazy" decoding="async"><img class="hung" src="/hamghadam-landing/v13/assets/journal-mansha-poster.webp" alt="" loading="lazy"></span></span>
+    <span class="issue-info"><span>گزارش رویداد</span><i></i><span>۵ دقیقه</span></span>
+    <h3 id="story-first-event-origin-of-ghosts">شب «منشأ ارواح» در عمارت منشا</h3>
+  </a>
+
+</article>
+<article class="issue" data-post="event-etiquette-art-workshops" data-category="راهنمای تجربه">
+  <a href="/magazine/event-etiquette-art-workshops/" aria-labelledby="story-event-etiquette-art-workshops">
+    <span class="issue-cover"><span class="artwork clay"><img src="/hamghadam-landing/v13/assets/guide-workshop.webp" alt="فندق با قلم‌مو در کارگاه نقاشی روی سفال" loading="lazy" decoding="async"></span></span>
+    <span class="issue-info"><span>راهنمای تجربه</span><i></i><span>۳ دقیقه</span></span>
+    <h3 id="story-event-etiquette-art-workshops">راهنمای اولین کارگاه هنری</h3>
+  </a>
+
+</article>
     </div>
   </section>
-
-  <section id="journal" class="wrap journal-section" aria-labelledby="journal-title">
-    <div class="section-head"><h2 id="journal-title">مجلهٔ هم‌قدم</h2><a class="inline-link" href="/blog">همهٔ نوشته‌ها <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></a></div>
-    <div class="stories">
-      <a class="story" href="/blog/event-etiquette-art-workshops" aria-labelledby="story-workshop-title" aria-describedby="story-workshop-meta story-workshop-topic">
-        <span class="story-cover"><img loading="lazy" decoding="async" src="hamghadam-landing/assets/journal-workshop.webp" width="1280" height="720" alt=""></span>
-        <div class="story-meta" id="story-workshop-meta"><time datetime="2026-11-03T18:21:22.037Z">۱۲ آبان ۱۴۰۵</time> <i aria-hidden="true"></i> <span>۸ دقیقه مطالعه</span></div>
-        <h3 id="story-workshop-title">قبل از اولین ورکشاپ هنری چه چیزهایی باید بدونیم؟</h3>
-        <div class="story-footer">
-          <span class="story-topic" id="story-workshop-topic"><svg class="ico" aria-hidden="true"><use href="#i-book"></use></svg><span>راهنمای تجربه</span></span>
-          <span class="story-link">خواندن مطلب</span>
-        </div>
-      </a>
-      <a class="story" href="/blog/hmghadam" aria-labelledby="story-about-title" aria-describedby="story-about-meta story-about-topic">
-        <span class="story-cover"><img loading="lazy" decoding="async" src="hamghadam-landing/assets/journal-about.webp" width="1800" height="1013" alt=""></span>
-        <div class="story-meta" id="story-about-meta"><time datetime="2026-10-28T20:35:41.075Z">۷ آبان ۱۴۰۵</time> <i aria-hidden="true"></i> <span>۹ دقیقه مطالعه</span></div>
-        <h3 id="story-about-title">هم‌قدم از کجا شروع شد؟</h3>
-        <div class="story-footer">
-          <span class="story-topic" id="story-about-topic"><svg class="ico" aria-hidden="true"><use href="#i-book"></use></svg><span>دربارهٔ هم‌قدم</span></span>
-          <span class="story-link">خواندن مطلب</span>
-        </div>
-      </a>
-    </div>
+  <section class="wrap block host" id="hosts">
+    <img alt="" src="/hamghadam-landing/v13/assets/hello.webp" loading="lazy">
+    <div><h2>رویداد برگزار می‌کنی؟</h2><p>اسم، زمان و مکان رویداد رو بفرست.</p></div>
+    <a class="button" href="https://www.instagram.com/hmghadam.app/" target="_blank" rel="noopener"><i data-icon="instagram"></i>پیام در اینستاگرام</a>
   </section>
-
-  <section class="wrap faq-section" aria-labelledby="faq-title"><h2 id="faq-title">پیش از رفتن</h2>
-    <div class="questions">
-      <details><summary>برای دیدن رویدادها باید برنامه نصب کنم؟<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>هم‌قدم توی مرورگر گوشی و کامپیوتر باز می‌شه. از <a href="https://web.hmghadam.app/events?view=all">فهرست رویدادها</a> شروع کن.</p></details>
-      <details><summary>رویدادهای نزدیکم رو چطور پیدا کنم؟<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p><a href="https://web.hmghadam.app/map">نقشهٔ رویدادها</a> رو باز کن، شهر رو انتخاب کن و برنامه‌های محدوده‌ای رو که دوست داری ببین.</p></details>
-      <details><summary>ساعت، آدرس و شرایط شرکت رو کجا ببینم؟<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>روی کارت رویداد بزن. توی صفحهٔ برنامه، زمان، محل برگزاری و جزئیاتی که میزبان منتشر کرده رو می‌بینی.</p></details>
+  <section class="wrap block faq" id="faq">
+    <h2>قبل از رفتن</h2>
+    <div>
+      <details><summary>باید اپ نصب کنم؟</summary><p>نه، <a href="#experiences">رویدادها</a> رو همین‌جا توی مرورگر ببین.</p></details>
+      <details><summary>نزدیکم چی هست؟</summary><p>اسم محله‌ت رو روی <a href="#places">نقشه</a> جست‌وجو کن و روی نشان‌ها بزن.</p></details>
+      <details><summary>چطور شرکت کنم؟</summary><p>پوستر رو باز کن و «شرکت در رویداد» رو بزن. ساعت، هزینه و ظرفیت رو در وب‌اپ چک کن.</p></details>
+      <details><summary>ذخیره‌هام کجان؟</summary><p>روی نشانک بالای صفحه بزن. برنامه‌ها فقط در همین مرورگر ذخیره می‌شن.</p></details>
     </div>
   </section>
 </main>
-<footer class="footer"><div class="wrap footer-inner">
-  <div class="footer-brand"><a class="brand" href="#top" aria-label="هم‌قدم، ابتدای صفحه"><span class="theme-mark" aria-hidden="true"><img class="ink-day" src="hamghadam-landing/assets/fondogh-mark.png" width="833" height="500" alt="" loading="lazy"><img class="ink-night" src="hamghadam-landing/assets/fondogh-mark-dark.png" width="856" height="520" alt="" loading="lazy"></span></a><p>همراه تو، قدم به قدم.</p></div>
-  <nav aria-label="پیوندهای پایانی"><a href="#hosts">برای میزبان‌ها</a><a href="/blog">مجله</a><a href="https://www.instagram.com/hmghadam.app/"><svg class="ico" aria-hidden="true"><use href="#i-instagram"></use></svg>اینستاگرام</a></nav>
-  <a class="trust-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=8963809&amp;Code=iggBADUj24BdCGf5a3O1qylKzzE2ZWRi">
-    <img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=8963809&amp;Code=iggBADUj24BdCGf5a3O1qylKzzE2ZWRi" alt="نماد اعتماد الکترونیکی" width="125" height="136" loading="lazy" code="iggBADUj24BdCGf5a3O1qylKzzE2ZWRi">
-  </a>
-</div></footer>
-<nav class="mobile-nav" aria-label="منوی اصلی موبایل">
-  <a href="#top" aria-current="page"><span class="app-icon icon-home" aria-hidden="true"></span>خانه</a>
-  <a href="https://web.hmghadam.app/events"><span class="app-icon icon-discover" aria-hidden="true"></span>کشف</a>
-  <a href="https://web.hmghadam.app/map"><span class="app-icon icon-map" aria-hidden="true"></span>نقشه</a>
-  <a href="https://web.hmghadam.app/account"><span class="app-icon icon-profile" aria-hidden="true"></span>پروفایل</a>
+<footer>
+  <div class="wrap foot">
+    <a href="#top" class="logo"><img src="/hamghadam-landing/v13/assets/logo.svg" width="98" height="40" alt="هم‌قدم"></a>
+    <a href="#hosts">برای میزبان‌ها</a><a href="/magazine/">مجله</a><a href="/blog">آرشیو وبلاگ</a><a href="#faq">سؤالات متداول</a>
+    <a href="https://www.instagram.com/hmghadam.app/" target="_blank" rel="noopener"><i data-icon="instagram"></i>اینستاگرام</a>
+  </div>
+  <p class="wrap preview-note">ساعت و قیمت نهایی رو در وب‌اپ چک کن.</p>
+</footer>
+<nav class="mobile" id="nav" aria-label="میان‌برها" style="--active:0">
+  <span class="lens" aria-hidden="true"></span>
+  <a aria-label="خانه" href="#top" data-do="go:home" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/></svg><span>خانه</span></a>
+  <a aria-label="کافه‌گردی" href="#cafes" data-do="go:cafe"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h14v5q0 6-7 6t-7-6zm14 1h1a3 3 0 1 1 0 6h-1M2 21h18M6 2q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2"/></svg><span>کافه‌گردی</span></a>
+  <a aria-label="دیت نایت" href="#dates" data-do="go:date"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="5"/><path d="M7.5 2v5m9-5v5M12 12c-2-3-6-.3-3.7 2.4L12 18l3.7-3.6C18 11.7 14 9 12 12Z"/></svg><span>دیت نایت</span></a>
+  <a aria-label="نقشه" href="#places" data-do="go:map"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/></svg><span>نقشه</span></a>
 </nav>
-<template id="event-template">
-  <a class="event-card">
-    <span class="event-print">
-      <img class="poster" width="384" height="683" loading="lazy" alt="">
-    </span>
-    <span class="event-badge" aria-hidden="true"><strong></strong><span></span></span>
-    <div class="event-details">
-      <h3></h3>
-      <div class="event-schedule"><span class="event-date"></span><span class="event-city"></span><bdi class="hours" dir="rtl"></bdi></div>
-      <div class="event-bottom">
-        <span class="event-meta"><svg class="ico" aria-hidden="true"><use href="#i-pin"></use></svg><span>تهران</span></span>
-        <span class="event-cta">جزئیات رویداد</span>
-      </div>
-    </div>
-  </a>
-</template>
-<template id="other-events-template">
-  <section class="other-events" aria-labelledby="other-events-title">
-    <div class="section-head"><h3 id="other-events-title">پیشنهادهای دیگر تهران</h3><a class="inline-link" href="https://web.hmghadam.app/events?view=all">مشاهدهٔ همه <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></a></div>
-  </section>
-</template>
-<template id="empty-template"><div class="empty-state"><div class="empty-guide"><span class="theme-mark" aria-hidden="true"><img class="ink-day" src="hamghadam-landing/assets/fondogh-mark.png" width="833" height="500" alt=""><img class="ink-night" src="hamghadam-landing/assets/fondogh-mark-dark.png" width="856" height="520" alt=""></span><div><h3></h3><p></p></div></div><div class="empty-actions"><button type="button" class="button quiet reset-filter" hidden>پاک کردن فیلترها</button><a class="button primary" href="https://web.hmghadam.app/events">کشف در وب‌اپ <svg class="ico" aria-hidden="true"><use href="#i-diag"></use></svg></a></div></div></template>
-</body>
-</html>
+<dialog id="modal" aria-labelledby="modal-title"><div class="sheet"></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

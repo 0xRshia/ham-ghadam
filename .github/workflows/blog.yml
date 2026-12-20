@@ -107,5 +107,11 @@ jobs:
         env:
           BLOG_ORIGIN: ${{ github.ref_name == 'main' && 'https://hmghadam.app' || 'https://blog-stage.hmghadam.app' }}
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 15 "$BLOG_ORIGIN/api/health" |
+          # During a DNS interruption connect through the alternate host while
+          # still validating the original TLS certificate, vhost and revision.
+          route=()
+          if [[ "$GITHUB_REF_NAME" == stage ]] && ! getent ahosts blog-stage.hmghadam.app >/dev/null; then
+            route=(--connect-to blog-stage.hmghadam.app:443:stage.hmghadam.com:443)
+          fi
+          curl "${route[@]}" --fail --silent --show-error --retry 3 --max-time 15 "$BLOG_ORIGIN/api/health" |
             jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .service == "hamghadam-blog" and .revision == $sha'
