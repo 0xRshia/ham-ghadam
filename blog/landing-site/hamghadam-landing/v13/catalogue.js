@@ -1,11 +1,7 @@
 export const HG_ORIGIN =
-  location.hostname === "blog-stage.hmghadam.app"
+  ["blog-stage.hmghadam.app", "stage.hmghadam.app"].includes(location.hostname)
     ? "https://stage.hmghadam.app"
-    : location.hostname === "hmghadam.app"
-      ? "https://web.hmghadam.app"
-      : location.hostname === "stage.hmghadam.com"
-        ? location.origin
-        : "https://app.hmghadam.com";
+    : "https://web.hmghadam.app";
 export const venues = {
   c4: {
     id: "c4",
