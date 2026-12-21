@@ -126,18 +126,29 @@ window.Poster = (()=>{
   ctx.drawImage(img,x,y,sw,sh,dx,dy,dw,dh);
   return {box,adjusted:sw!==w||sh!==h,extra:1-dw*dh/(cw*ch),variant,w,h,protect}
  }
+ // The admin's photo editor saves a focal point (percent) and zoom per event.
+ // Map pins cannot clip, so they use the focal point without the zoom.
+ function cropCss(e,zoom=true){
+  const f=e.framing;
+  if(!f)return '';
+  const at=f.x+'% '+f.y+'%';
+  return 'object-fit:cover;object-position:'+at+(zoom&&f.zoom>1?';transform:scale('+f.zoom+');transform-origin:'+at:'')
+ }
+ const crop=(e,zoom)=>e.framing?' style="'+cropCss(e,zoom)+'"':'';
  function frame(e,variant=selected,badge=""){
   const src=(badge?e.cardSrc:e.thumbSrc)||e.src;
-  const label=modes.includes(variant)?variant:'expand';
+  // A prepared cover or a saved crop fills the frame. Other posters extend their edges.
+  const label=e.cardSrc||e.framing?'cover':modes.includes(variant)?variant:'expand';
   const isRemote=/^https?:/i.test(src||'');
-  const rect=src!==e.src?' data-box="false"':e.posterBounds?' data-box="'+esc(JSON.stringify(e.posterBounds))+'"':'';
+  const rect=label==='cover'||(src!==e.src&&!e.thumbIsOriginal)?' data-box="false"':e.posterBounds?' data-box="'+esc(JSON.stringify(e.posterBounds))+'"':'';
   return '<span class="printFrame uniform" data-mode="'+label+'"'+rect+'>'+
-    (src?'<img decoding="async" loading="lazy" alt="" '+(isRemote?'crossorigin="anonymous" ':'')+'src="'+esc(src)+'">':'')+
+    (src?'<img decoding="async" loading="lazy" alt="" '+(isRemote?'crossorigin="anonymous" ':'')+'src="'+esc(src)+'"'+crop(e)+'>':'')+
     badge+'<span class="missingPoster">'+ico('calendar',23)+'</span></span>'
  }
  function ready(img){
   const tile=img.parentElement;
   if(!tile?.classList.contains('uniform')||!img.isConnected)return;
+  if(tile.dataset.mode==='cover'){tile.dataset.rendered='cover';return}
   if(tile.dataset.box==='false'){tile.dataset.rendered='fit';return}
   if(tile.dataset.mode!=='expand'||img.dataset.plain){tile.dataset.rendered=tile.dataset.mode==='stretch'?'stretch':'fit';return}
   try{
@@ -162,5 +173,5 @@ window.Poster = (()=>{
   }
   img.hidden=true;img.parentElement.dataset.rendered='missing'
  },true);
- return {ratio,draw,frame,selected}
+ return {ratio,draw,frame,crop,cropCss,selected}
 })();

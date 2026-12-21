@@ -1102,7 +1102,9 @@ async function start() {
         y = Math.min(h - 20, Math.max(174, v * h));
       const overlaps = (a, b) => points.find((p) => Math.abs(p.x - a) < 73 && Math.abs(p.y - b) < (e.venue ? 80 : 88));
       let p = overlaps(x, y);
-      if (p && !e.venue && edge === p.edge) {
+      if (p && !e.venue) {
+        // A mixed group no longer lies in a single direction outside the map.
+        if (p.edge !== edge) p.edge = "";
         p.items.push(e);
         continue;
       }
@@ -1173,7 +1175,7 @@ async function start() {
       p.dx || p.dy
         ? `<i style="width:${Math.hypot(p.dx, p.dy)}px;transform:rotate(${Math.atan2(-p.dy, -p.dx)}rad)"></i>`
         : "";
-    return `<button class="pin ${e.venue ? "loc" : "posterPin"}" style="left:${p.x}px;top:${p.y}px" data-do="pin:${p.items[0].id}" aria-label="${esc(label)}" aria-pressed="${active}" title="${esc(label)}">${leader}<img src="${esc(e.thumbSrc || e.src)}" alt="" draggable="false">${badge ? `<b>${badge}</b>` : ""}${p.edge ? `<em>${{ غرب: "←", شمال: "↑", جنوب: "↓", شرق: "→" }[p.edge]} ${p.edge}</em>` : ""}</button>`;
+    return `<button class="pin ${e.venue ? "loc" : "posterPin"}" style="left:${p.x}px;top:${p.y}px" data-do="pin:${p.items[0].id}" aria-label="${esc(label)}" aria-pressed="${active}" title="${esc(label)}">${leader}<img src="${esc(e.thumbSrc || e.src)}" alt="" draggable="false"${Poster.crop(e, false)}>${badge ? `<b>${badge}</b>` : ""}${p.edge ? `<em>${{ غرب: "←", شمال: "↑", جنوب: "↓", شرق: "→" }[p.edge]} ${p.edge}</em>` : ""}</button>`;
   }
   function venueMapCard(e, p) {
     const count = mapRows.length,
@@ -1198,7 +1200,7 @@ async function start() {
     const label = esc([e.full || e.name, e.date, e.time, place].filter(Boolean).join("، "));
     return `<li class="mapEventRow">
   <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}" aria-label="${label}">
-   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}">${dateBadge(e.date)}</span>
+   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}>${dateBadge(e.date)}</span>
    <strong title="${name}">${esc(e.name)}</strong>
    <span class="mapEventPlace" title="${esc(e.addr || place)}">${ico("pinSolid", 16)}<span>${esc(place)}</span></span>
   </a>
@@ -1291,6 +1293,7 @@ async function start() {
         const photo = b.querySelector("img"),
           src = cover.thumbSrc || cover.src;
         if (photo.getAttribute("src") !== src) photo.src = src;
+        photo.style.cssText = Poster.cropCss(cover, false);
         b.title =
           cover.name + "، " + fa(group.items.length) + " رویداد" + (group.edge ? "، " + group.edge + " محدوده" : "");
         b.setAttribute("aria-label", b.title);

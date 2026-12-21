@@ -257,6 +257,12 @@ function toLiveEvent(row, calendar) {
   const mediaPath = (s) => typeof s === "string" && /^\/api\/media\/[\w-]+$/.test(s);
   const file = [row.image, row.thumbnail, row.card_image].find(mediaPath);
   const cover = mediaPath(row.card_image) ? row.card_image : null;
+  const crop = row.card_framing;
+  const inRange = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+  const framing =
+    crop && inRange(crop.x, 0, 100) && inRange(crop.y, 0, 100) && inRange(crop.zoom, 1, 4)
+      ? { x: crop.x, y: crop.y, zoom: crop.zoom }
+      : null;
   const price = row.minimum_price || row.price;
   const { lat, lng } = row;
   const validCoordinates =
@@ -283,6 +289,9 @@ function toLiveEvent(row, calendar) {
     src: file ? file + "?poster=1&w=640&v=1" : "assets/fandogh-face.webp",
     cardSrc: cover ? cover + "?poster=1&w=640&v=1" : null,
     thumbSrc: file ? (cover || file) + "?poster=1&w=384&v=1" : null,
+    // A smaller rendition of the same poster, not separately prepared 3:4 art.
+    thumbIsOriginal: !cover,
+    framing,
     rating: row.rating_average,
     reviewCount: row.rating_count,
     priceToman: price > 0 ? price : null,

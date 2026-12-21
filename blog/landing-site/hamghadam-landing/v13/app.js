@@ -1050,6 +1050,7 @@ let mapItems = [],
   groups = [],
   frame = 0,
   follow = true,
+  overview = false,
   listTimer,
   basemap;
 
@@ -1119,10 +1120,19 @@ async function loadBasemap() {
           map.setLayoutProperty(layer.id, "visibility", "none");
       }
     });
-    map.once("error", fallback);
+    // A missing tile leaves one patch empty. Keep the live map unless its style
+    // fails to start, or none of the first tiles arrive.
+    let started = false, tiles = 0, lostTiles = 0;
+    map.on("sourcedata", ({ tile }) => { if (tile?.state === "loaded") tiles++; });
+    map.on("error", ({ tile }) => {
+      if (tile) lostTiles++;
+      else if (!started) fallback();
+    });
     map.once("webglcontextlost", fallback);
     map.once("load", () => {
       if (!container.isConnected) return;
+      if (lostTiles && !tiles) return fallback();
+      started = true;
       basemap = map;
       viewport.classList.add("live-map");
       credit.prepend(providers);
@@ -1200,7 +1210,7 @@ function posterMarkup(g, i) {
     ? ' data-pin="' + i + '" aria-controls="maplist"'
     : ' href="' + esc(HG_ORIGIN + e.link) + '" draggable="false"';
   return (
-    "<" + tag + action + ' class="pin ' +
+    "<" + tag + action + ' data-key="' + esc(g.items[0].id) + '" class="pin ' +
     (e.venue ? "loc" : "posterPin") + (active ? " active" : "") +
     '" aria-label="' + label + '" title="' + label +
     '" style="left:' + g.x + "px;top:" + g.y + 'px">' +
@@ -1208,15 +1218,55 @@ function posterMarkup(g, i) {
     (badge ? "<b>" + badge + "</b>" : "") + side + "</" + tag + ">"
   );
 }
+// Open on every café at once, with space above for the photo pins.
+function fitMap(w, h) {
+  const at = mapItems.map((e) => point(e.geo)), tall = mapWidth * spanY / spanX;
+  const [left, right] = [Math.min, Math.max].map((f) => f(...at.map((c) => c[0])));
+  const [top, bottom] = [Math.min, Math.max].map((f) => f(...at.map((c) => c[1])));
+  zoom = clamp(Math.min((w - 90) / (mapWidth * (right - left || 0.01)), (h - 105) / (tall * (bottom - top || 0.01))), minScale(), 1);
+  center = [(left + right) / 2, (top + bottom) / 2 - 32 / (tall * zoom)];
+}
+// Reuse each pin while panning and selecting. Rebuilding them reloads every
+// poster and cuts off the scale and colour transition.
+function syncPins(html) {
+  const layer = $("#pins"), next = document.createElement("template");
+  next.innerHTML = html;
+  const kept = new Map([...layer.children].map((el) => [el.dataset.key, el]));
+  let at = layer.firstElementChild;
+  for (const fresh of [...next.content.children]) {
+    let el = kept.get(fresh.dataset.key);
+    if (el?.tagName !== fresh.tagName) el = fresh;
+    else {
+      kept.delete(fresh.dataset.key);
+      for (const { name } of [...el.attributes]) if (!fresh.hasAttribute(name)) el.removeAttribute(name);
+      for (const { name, value } of fresh.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+      const photo = el.querySelector("img"), freshPhoto = fresh.querySelector("img");
+      if (photo && freshPhoto) {
+        if (photo.getAttribute("src") !== freshPhoto.getAttribute("src")) photo.src = freshPhoto.getAttribute("src");
+        for (const child of [...el.children]) if (child !== photo) child.remove();
+        let before = true;
+        for (const child of [...fresh.children]) {
+          if (child === freshPhoto) before = false;
+          else if (before) photo.before(child);
+          else el.append(child);
+        }
+      }
+    }
+    if (el === at) at = at.nextElementSibling;
+    else layer.insertBefore(el, at);
+  }
+  for (const el of kept.values()) el.remove();
+}
 function paintPins() {
   const w = viewport.clientWidth,
     h = viewport.clientHeight;
   if (!w || !h) return;
   zoom = clamp(zoom, minScale(), maxScale());
+  if (overview && basemap) fitMap(w, h);
   const W = mapWidth * zoom;
   const H = W * spanY / spanX;
   const selected = record(focusId);
-  if (follow && selected?.geo) {
+  if (follow && selected?.geo && !(overview && basemap)) {
     center = point(selected.geo);
     center[1] -= Math.min(38, h * 0.16) / H;
   }
@@ -1236,13 +1286,13 @@ function paintPins() {
   groups = mapGroups(w, h, W, H, x, y);
   const chosen = groups.find((g) => g.items.includes(selected));
   const ring = chosen
-    ? '<div class="mapRing" aria-hidden="true" style="left:' +
+    ? '<div class="mapRing" data-key="ring" aria-hidden="true" style="left:' +
       chosen.cx + "px;top:" + chosen.cy + "px;width:" +
       clamp(w * 0.83, 243, 375) * Math.min(1.5, zoom) + 'px"></div>'
     : "";
   const restore = document.activeElement?.matches("#pins .pin:focus-visible");
-  $("#pins").innerHTML = ring + groups.map(posterMarkup).join("");
-  if (restore) ($("#pins .active") || viewport).focus({ preventScroll: true });
+  syncPins(ring + groups.map(posterMarkup).join(""));
+  if (restore && !document.activeElement?.closest("#pins")) ($("#pins .active") || viewport).focus({ preventScroll: true });
   const hint = $("#map-hint");
   hint.hidden = !mapItems.length || groups.length > 0;
   if (!hint.hidden)
@@ -1335,7 +1385,8 @@ function renderMap(scroll = true) {
     chosen = mapItems[0];
     focusId = chosen?.id || "";
     // The hand-picked cafés are much farther apart than the downtown events.
-    zoom = ev || mapItems.length < 2 ? 1 : 0.22;
+    overview = !ev && mapItems.length > 1;
+    zoom = overview ? 0.22 : 1;
     follow = true;
     if (ev ? ef.q : cf.q) grip(false);
     center = [0.47, 0.56];
@@ -1385,6 +1436,7 @@ function chooseMapItem(e) {
   if (!e) return;
   focusId = e.id;
   follow = true;
+  overview = false;
   grip(false);
   listMap([e]);
   paintPins();
@@ -1412,6 +1464,8 @@ function resetMap() {
   renderMap();
 }
 function scaleMap(delta) {
+  if (overview && basemap) follow = false;
+  overview = false;
   zoom = clamp(zoom * 1.5 ** delta, minScale(), maxScale());
   paintPins();
 }
@@ -1425,7 +1479,7 @@ viewport.addEventListener("keydown", (e) => {
   }
   if (!Object.hasOwn(moves, e.key)) return;
   e.preventDefault();
-  follow = false;
+  follow = overview = false;
   const [x, y] = moves[e.key];
   center[0] += x / transform.W;
   center[1] += y / transform.H;
@@ -1469,7 +1523,7 @@ viewport.addEventListener("pointermove", (e) => {
     for (const id of pointers.keys()) viewport.setPointerCapture(id);
     gesture.dragging = true;
   }
-  follow = false;
+  follow = overview = false;
   if (gesture.distance) zoom = clamp(gesture.zoom * state.distance / gesture.distance, minScale(), maxScale());
   const ratio = gesture.zoom / zoom;
   center = [gesture.u - state.x * ratio / gesture.W, gesture.v - state.y * ratio / gesture.H];
@@ -1515,7 +1569,7 @@ function pick(n) {
   });
   const next = $("#poster-go span");
   next.textContent = nodes[slide].dataset.go;
-  if (!prefersReduced.matches) next.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 280 });
+  if (!prefersReduced.matches) next.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 280 });
 }
 function explore() {
   const destinations = ["group=hands", "page=date", "group=games", "page=cafe", "group=club"];

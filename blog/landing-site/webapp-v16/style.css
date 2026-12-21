@@ -638,6 +638,8 @@ dialog::backdrop{background:#050d2073;backdrop-filter:blur(5px);-webkit-backdrop
 .uniform>img{max-height:none}
 .uniform[data-rendered=expand]>img{visibility:hidden}
 .uniform[data-rendered=stretch]>img{object-fit:fill}
+.uniform[data-mode=cover]{overflow:hidden}
+.uniform[data-mode=cover]>img{object-fit:cover}
 
 .uniform .missingPoster{display:none}
 .uniform:not(:has(img)) .missingPoster,.uniform[data-rendered=missing] .missingPoster{position:absolute;inset:0;display:grid;place-content:center;color:var(--muted)}
