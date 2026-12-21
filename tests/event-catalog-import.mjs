@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -104,9 +105,19 @@ try {
   assert.match(results[3].error, /event id/);
   assert.equal(posterRequests, 2);
 
-  const listed = (await (await publicEvents.GET(new Request("https://catalog.example.test/api/events"))).json()).events;
+  // Listing and selection must evaluate the same fixed-date fixtures at the same instant.
+  const clock = mock.method(Date, "now", () => NOW);
+  let listed;
+  try {
+    const response = await publicEvents.GET(new Request("https://catalog.example.test/api/events"));
+    assert.equal(response.status, 200);
+    listed = (await response.json()).events;
+  } finally {
+    clock.mock.restore();
+  }
   const theater = listed.find(event => event.id === results[0].event_id);
   const concert = listed.find(event => event.id === results[1].event_id);
+  assert.ok(theater && concert, "Both upcoming imports should appear in the public catalog");
   assert.equal(theater.external_booking_url, "https://www.tiwall.com/p/ivanilyich");
   assert.equal(theater.price, 500000);
   assert.equal(theater.category, "art");
@@ -158,6 +169,41 @@ try {
     source_url: "https://jabama.events/events/theater/64327", title: "تئاتر دوبخشی آزمایشی" }] })).json());
   assert.deepEqual(results.map(result => result.status), ["created"]);
   console.log("PASS catalogue import publishes with posters and source pages, respects admin edits and partial crawls");
+  const photo = name => "https://cdn.jabama.events/images/" + name;
+  const raw = source("fallback", {
+    title: "نمایشگاه پوستر آزمایشی",
+    photos: [
+      { role: "cover", url: photo("invalid.jpg") },
+      { role: "organizer", url: photo("avatar.jpg") },
+      { role: "event", url: "https://evil.example/wrong.webp" },
+      { role: "event", url: photo("backup.webp") },
+      { role: "event", url: photo("backup.webp") },
+      { role: "event", url: photo("next.webp") },
+    ],
+  });
+  assert.equal(selectCatalogue([raw], [], NOW).records[0].image_alternatives, undefined);
+  const [fallback] = selectCatalogue([raw], [], NOW, true).records;
+  assert.deepEqual(fallback.image_alternatives, [photo("backup.webp"), photo("next.webp")]);
+  const fetched = [];
+  globalThis.fetch = async input => {
+    const url = String(input);
+    fetched.push(url);
+    if (url === photo("offline.jpg")) return new Response(null, { status: 503 });
+    return new Response(url === photo("invalid.jpg") ? Buffer.concat([poster, Buffer.from("tail")]) : poster);
+  };
+  const save = async record => (await (await call({ records: [record] })).json()).results[0];
+  const added = await save(fallback);
+  assert.equal(added.status, "created", added.error);
+  const linked = () => db.prepare("SELECT image_url FROM event_catalog_links WHERE event_id=?").get(added.event_id).image_url;
+  assert.equal(linked(), photo("backup.webp"));
+  assert.equal((await save(fallback)).status, "unchanged");
+  assert.equal((await save({ ...fallback, image_alternatives: ["https://evil.example/image"] })).status, "failed");
+  assert.deepEqual(fetched, [photo("invalid.jpg"), photo("backup.webp")]);
+  assert.equal((await save({ ...fallback, image_url: photo("offline.jpg") })).status, "failed");
+  assert.equal(linked(), photo("backup.webp"), "A temporary outage must not replace any image");
+  assert.equal((await save({ ...fallback, image_alternatives: [photo("next.webp")] })).status, "updated");
+  assert.equal(linked(), photo("next.webp"));
+  console.log("PASS invalid poster recovery stays with the selected event, validates alternate files and keeps a stable image on refresh");
 } finally {
   globalThis.fetch = originalFetch;
   db.close();

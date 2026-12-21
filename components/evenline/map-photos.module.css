@@ -1,0 +1,112 @@
+/* Both map SDKs center their marker on the same 76px clustering cell. */
+.photos button:global(.el-map-category-pin) {
+  flex-direction: column;
+  inline-size: 76px;
+  min-inline-size: 0;
+  block-size: 76px;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--el-text);
+}
+
+.photos :global(.el-map-category-badge) {
+  position: relative;
+  overflow: hidden;
+  inline-size: 54px;
+  block-size: 54px;
+  border: 3px solid var(--el-bg);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 24%);
+}
+
+.photos :global(.el-map-category-badge) img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.photos :global(.el-map-category-badge .el-vuesax-icon) { inline-size: 23px; block-size: 23px; }
+
+.photos :global(.el-map-category-distance) {
+  position: relative;
+  padding: 3px 6px;
+  margin-block-start: -5px;
+  border-radius: 12px;
+  background: var(--el-bg);
+  font-weight: var(--weight-bold);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
+}
+
+.photos :global(.el-map-category-count) {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding-inline: 5px;
+  background: var(--el-text);
+  color: var(--el-bg);
+  font-size: 11px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+.photos button[aria-pressed="true"]:global(.el-map-category-pin) { z-index: 2; }
+.photos [aria-pressed="true"] :global(.el-map-category-badge) {
+  border-color: var(--el-accent);
+  box-shadow: 0 0 0 3px var(--el-bg), 0 4px 12px rgb(0 0 0 / 28%);
+}
+
+.photos [aria-pressed="true"] :global(.el-map-category-distance) {
+  background: var(--el-accent);
+  color: var(--el-greyscale-900);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 46px;
+  margin-block-start: 8px;
+  padding-inline: 14px;
+  border-radius: 16px;
+  background: var(--el-bg);
+  color: var(--el-text);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 8%);
+  pointer-events: auto;
+}
+.search input {
+  flex: 1;
+  min-inline-size: 0;
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  font-size: 14px;
+}
+.search button {
+  flex: none;
+  border: none;
+  background: var(--el-highlight-bg);
+  color: var(--el-highlight-text);
+  border-radius: 16px;
+  font-size: 12px;
+  min-block-size: 34px;
+  padding-inline: 9px;
+}
+.photos .radius {
+  position: absolute;
+  inset-block-start: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 129 66 / 8%);
+  border: 1.5px solid var(--el-accent);
+  pointer-events: none;
+}
+@media (max-height: 420px) { .search { display: none; } }

@@ -104,7 +104,7 @@ export const copy = {
   seriesInvalid: "دورهٔ انتخاب‌شده معتبر نیست.", seriesLimit: "حداکثر ۱۰۰ دوره برای هر برگزارکننده مجاز است.", series: "دورهٔ رویداد", noSeries: "رویداد مستقل", newSeries: "عنوان دورهٔ تازه", createSeries: "ساخت دوره", seriesHint: "دوره، چند رویداد مستقل را به هم مرتبط می‌کند. تکرار هفتگی یک رویداد را در بخش تاریخ و ساعت فرم رویداد تنظیم کنید.",
   agendaTitle: "عنوان بخش", speaker: "اجراکننده", speakerImage: "پیوند تصویر اجراکننده", addAgenda: "افزودن بخش", removeAgenda: "حذف بخش", startsAt: "آغاز", endsAt: "پایان", videoUrl: "پیوند مستقیم ویدیو", videoHint: "پیوند فایل قابل پخش در مرورگر (مانند MP4)، نه صفحهٔ سرویس ویدیو.", playVideo: "پخش ویدیو", pauseVideo: "توقف ویدیو", videoUnavailable: "ویدیو قابل پخش نیست. دوباره تلاش کن.", videoProgress: "زمان پخش", fullscreen: "تمام‌صفحه", fullscreenUnavailable: "نمای تمام‌صفحه در این مرورگر در دسترس نیست.", muteVideo: "قطع صدا", unmuteVideo: "پخش صدا",
 
-  myFeed: "برای تو",
+  topicCount: (count: string) => `${count} رویداد`,
   fullName: "نام و نام خانوادگی",
   avatarSizeInvalid: "حجم تصویر باید بیشتر از صفر و حداکثر ۵ مگابایت باشد.",
   changeAvatar: "تغییر تصویر پروفایل", removeAvatar: "حذف تصویر", avatarRequired: "یک تصویر JPEG، PNG یا WebP انتخاب کن.", avatarNotFound: "تصویر پروفایل پیدا نشد.", avatarPublicHint: "تصویر پروفایلت در صفحهٔ برگزارکننده و فهرست دنبال‌کننده‌ها دیده می‌شود.", avatarUploading: "در حال بارگذاری تصویر…", profileDetails: "شهر و معرفی", noVerifiedEmail: "ایمیل تأیید نشده است", 
@@ -123,6 +123,13 @@ export const copy = {
   browseCategories: "بر اساس موضوع", allResults: "همه", searchResults: "نتایج جستجو", popularSearches: "رویدادهای محبوب", suggestions: "پیشنهاد برای تو", whoToFollow: "چه کسانی را دنبال کنی؟", clearSearch: "پاک کردن جستجو", browseAllEvents: "همهٔ رویدادها", noSearchResults: "نتیجه‌ای پیدا نشد", searchEverything: "رویداد، مجموعه یا برگزارکننده…",
   skip: "فعلاً رد می‌کنم", getStarted: "شروع کنیم", welcomeTitle: "قرارهای خوب را\nهمین‌جا پیدا کن", welcomeDescription: "از موسیقی و هنر تا کتاب و دورهمی؛ رویدادهایی را پیدا کن که با علاقه و حال‌وهوایت جورند.", followWelcomeTitle: "از قرارهای تازهٔ\nدلخواهت باخبر شو", followWelcomeDescription: "برگزارکننده‌های مورد علاقه‌ات را دنبال کن و تجربه‌های تازه را با آدم‌های هم‌سلیقه پیدا کن.", startTitle: "به هم‌قدم خوش آمدی", startDescription: "وارد شو یا حساب بساز؛ قرار بعدی تو همین نزدیکی است.", chooseLocation: "شهرت را انتخاب کن", locationHint: "رویدادهای نزدیکت را پیدا کن. برای شروع، یکی از شهرها را انتخاب کن.", searchCities: "جستجوی شهر…", currentLocation: "استفاده از موقعیت فعلی", availableCities: "شهرهای رویدادها", nearby: "نزدیک من", locationDenied: "دسترسی موقعیت در دسترس نیست. می‌توانی شهر را دستی انتخاب کنی.", followOrganizerTitle: "برگزارکننده‌ها را دنبال کن", followOrganizerHint: "برگزارکننده‌های دلخواهت را انتخاب کن تا پیدا کردن برنامه‌هایشان راحت‌تر شود.", recommendedOrganizers: "برگزارکننده‌های رویدادها", searchOrganizers: "جستجوی برگزارکننده…", chooseInterests: "به چه چیزهایی علاقه داری؟", interestsHint: "موضوع‌های دلخواهت را انتخاب کن تا آن‌ها را در پروفایلت داشته باشی.", searchInterests: "جستجوی علاقه‌مندی…",
   searchHelp: "جستجو در راهنما…", browseTopics: "موضوع‌های راهنما", questionsAbout: "پرسش‌های مربوط به", ticketHelp: "بلیت و رزرو", hostingHelp: "میزبانی", locationHelp: "شهر و موقعیت", featuredQuestions: "پرسش‌های پرتکرار", contactHelp: "پاسخت را پیدا نکردی؟", contactUs: "تماس با ما", whatYouCanDo: "با هم‌قدم چه می‌کنی؟", languageDescription: "زبان فعلی هم‌قدم فارسی است. تاریخ‌ها به تقویم شمسی و قیمت‌ها به تومان نمایش داده می‌شوند.", searchPolicy: "جستجو در حریم خصوصی…",
+  eventCardDetails: "جزئیات",
+  entryPass: "بلیت ورود",
+  issuedOn: "تاریخ صدور",
+  ticketDate: "تاریخ",
+  ticketPending: "در انتظار پرداخت",
+  paymentNeedsReview: "نیاز به پیگیری",
+  noTicketsOnDate: "در این روز بلیتی نداری.",
   previousDates: "روزهای قبل", nextDates: "روزهای بعد", selectDate: "انتخاب تاریخ", dateInput: "تاریخ شمسی", dateExample: "۱۴۰۵/۰۷/۰۸", dateInvalid: "تاریخ شمسی معتبر وارد کن.",
   collectionUnavailable: "این مجموعه برای دنبال کردن در دسترس نیست.", collectionTitle: "نام مجموعه", collectionDescription: "معرفی مجموعه", collectionPublished: "نمایش عمومی مجموعه", collectionDraft: "پیش‌نویس", editCollection: "ویرایش مجموعه", collectionEvents: "رویدادهای مجموعه", collectionSelectHint: "رویدادهای مجموعه را انتخاب کن؛ ترتیب نمایش را با دکمه‌های جابه‌جایی تغییر بده.", moveEarlier: "بالاتر", moveLater: "پایین‌تر", removeEvent: "حذف از مجموعه", deleteCollection: "حذف مجموعه", deleteCollectionConfirm: "این مجموعه و فهرست رویدادهایش حذف شود؟", by: "از", upcomingCount: "رویداد پیش رو", collectionSaved: "مجموعه ذخیره شد.", cancel: "انصراف", delete: "حذف", selected: "انتخاب‌شده", noCollectionEvents: "رویدادی به این مجموعه اضافه نشده است.", cancelBookingConfirm: "رزرو رایگان لغو شود؟ با لغو، کدهای ورود آن دیگر معتبر نخواهند بود.",
   entryCode: "کد ورود", time: "ساعت", showCode: "نمایش کد ورود", viewReceipt: "مشاهده و چاپ رسید", cancelBooking: "لغو رزرو رایگان", checkedIn: "ورود با این بلیت ثبت شده است.", ticketNumber: "بلیت شمارهٔ", scanInstruction: "هنگام ورود، این کد را برای اسکن به میزبان نشان بده.", downloadCode: "دریافت تصویر کد", retryPayment: "ادامهٔ پرداخت", checkPayment: "بررسی وضعیت پرداخت", paymentFollowup: "پرداخت ثبت شده و تأیید رزرو نیاز به پیگیری دارد.",
@@ -153,12 +160,36 @@ export const categoryCopy = [
   { id: "uncategorized", label: "بدون دسته‌بندی" },
 ] as const;
 
+// Keep the two topics that share the general squirrel illustration apart.
+const homeTopicOrder: Exclude<typeof categoryCopy[number]["id"], "all">[] = [
+  "music", "art", "books", "games", "sports", "coffee", "uncategorized",
+];
+export const homeTopics = homeTopicOrder.map(id => categoryCopy.find(category => category.id === id)!);
+
 export const faqTopicPatterns = { tickets: /بلیت|رزرو|پرداخت/, hosting: /میزبان|منتشر/, location: /موقعیت|شهر/ };
-export function categoryLines(label: string) { return label.replace(" و ", "\nو "); }
 
 export const venueFilterCopy = {
+  area: "محدودهٔ نشانی",
+  allAreas: "همهٔ محله‌ها",
+  withMenu: "دارای منو",
+  discover: "کجا بریم؟",
+  highlights: "پیشنهاد ما",
+  saved: "ذخیره‌شده‌ها",
+  savedOnDevice: "مکان‌های ذخیره‌شده در این مرورگر",
+  emptySaved: "هنوز مکانی ذخیره نکردی. روی قلب کنار هر مکان بزن تا اینجا ببینیش.",
+  likedAtLeast: "حداقل درصد پسند",
+  allRatings: "همهٔ نظرها",
+  radius: "محدوده از مرکز نقشه",
+  noRadius: "بدون محدودیت",
+  found: "مکان پیدا شد",
+  photos: "عکس‌های مکان",
+  menuOrder: "منو و سفارش",
+  menuView: "مشاهدهٔ منو",
+  access: "نشانی و دسترسی",
+  nearestStation: "نزدیک‌ترین ایستگاه مترو",
+  directions: "نقشهٔ گوگل",
   search: "جستجوی کافه‌ها و رستوران‌ها",
-  searchPlaceholder: "نام مکان، محله یا نشانی",
+  searchPlaceholder: "نام، محله، نوع غذا یا برچسب",
   kind: "نوع مکان",
   allKinds: "کافه و رستوران",
   sortLabel: "مرتب‌سازی",
@@ -166,7 +197,9 @@ export const venueFilterCopy = {
     recommended: "ترتیب پیش‌فرض",
     name: "نام مکان",
     distance: "نزدیک‌ترین",
-    price: "سطح قیمت از کم به زیاد",
+    price: "ارزان‌ترین",
+    expensive: "گران‌ترین",
+    score: "بالاترین امتیاز",
   },
   priceLevel: "سطح قیمت",
   priceLevels: ["اقتصادی", "متوسط", "گران", "بسیار گران"],

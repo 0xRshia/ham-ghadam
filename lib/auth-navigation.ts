@@ -21,6 +21,7 @@ export function authBackHref(mode: AuthMode, next: string | null, layout: string
   if (!next || loginDestination(next) !== next) return authHomeHref(layout);
   if (isGameLoginDestination(next)) return "/game";
   if (isManshaSellerOrderPath(next)) return manshaMenuPath;
+  if (next.startsWith("/date-night")) return "/date-night";
   if (next === "/account/ticket") return authHomeHref(layout);
   return next.replace(/\/tickets$/, "");
 }

@@ -24,6 +24,13 @@ declare namespace Cloudflare {
     IDEKAVAN_SENDER?: string;
     OTP_SECRET?: string;
     ZARINPAL_MERCHANT_ID?: string;
+    TELEGRAM_BOT_TOKEN?: string;
+    TELEGRAM_BOT_USERNAME?: string;
+    TELEGRAM_WEBHOOK_SECRET?: string;
+    TELEGRAM_OPERATOR_ID?: string;
+    TELEGRAM_OPERATOR_PHONE?: string;
+    TELEGRAM_PAYMENT_CARD?: string;
+    TELEGRAM_PAYMENT_HOLDER?: string;
     MANSHA_ZARINPAL_MERCHANT_ID?: string;
     MANSHA_SELLER_PHONE?: string;
     SQUIRREL_REWARD_LIMIT?: string;

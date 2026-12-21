@@ -1,0 +1,166 @@
+.embedded:global(.el-tickets-page) {
+  min-block-size: 0;
+}
+
+.heading,
+.heading > span {
+  display: flex;
+  align-items: center;
+  gap: var(--el-space-4);
+}
+
+.heading {
+  justify-content: space-between;
+  padding: 12px var(--el-gutter);
+  background: var(--el-bg);
+}
+
+.heading h2 {
+  font-size: var(--el-font-16);
+  font-weight: var(--weight-bold);
+}
+
+.heading > span {
+  font-size: var(--el-font-12);
+  color: var(--el-text);
+}
+
+.list,
+.embedded {
+  --ticket-muted: var(--el-greyscale-500);
+  --ticket-success: #15803d;
+}
+
+:global(.dark) :is(.list, .embedded) {
+  --ticket-muted: var(--el-greyscale-400);
+  --ticket-success: var(--el-alerts-success-light);
+}
+
+:is(.list, .embedded) :global(.el-segmented) button:not([aria-pressed=true]),
+.calendar :global(.el-calendar-dates) button:not([aria-pressed=true]) span,
+.card :global(.el-booking-bottom) dt {
+  color: var(--ticket-muted);
+}
+
+.calendar :global(.el-calendar-dates) button {
+  position: relative;
+}
+
+.calendar button[aria-current=date]:not([aria-pressed=true]) {
+  box-shadow: inset 0 0 0 1px var(--el-accent);
+}
+
+.calendar button[data-ticket=true]::after,
+.booked::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-start: calc(50% - 2px);
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--el-accent);
+}
+
+.calendar :global(.el-icon-button) {
+  position: relative;
+}
+
+.calendar :global(.el-icon-button)::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.picker {
+  display: grid;
+  justify-content: center;
+  margin-block: 16px;
+}
+
+.picker > div {
+  --rdp-day-width: min(44px, 12vw);
+  --rdp-day_button-width: min(42px, 11.5vw);
+  --rdp-accent-color: var(--el-text);
+  --rdp-today-color: var(--el-accent);
+  --rdp-selected-border: 2px solid var(--el-accent);
+}
+
+.booked {
+  position: relative;
+}
+
+:is(.list, .embedded) dialog > :global(.el-button) {
+  inline-size: 100%;
+}
+
+.card:global(.el-booking-card) {
+  padding: 0;
+  block-size: auto;
+  min-inline-size: 0;
+}
+
+.card > a {
+  display: block;
+  padding: 18px 20px 20px;
+  min-block-size: var(--el-booking-height);
+  border-radius: inherit;
+}
+
+.card :global(.el-booking-top) {
+  gap: 16px;
+  align-items: center;
+}
+
+.card h2 {
+  overflow-wrap: anywhere;
+}
+
+.card [data-category="games"] { background: var(--el-others-portage); }
+.card [data-category="coffee"] { background: #a16242; }
+.card [data-category="sports"] { background: var(--el-others-blue); }
+.card [data-category="books"] { background: #177d77; }
+.card [data-category] :global(.lucide) { color: var(--el-others-white); }
+
+.card :global(.el-booking-bottom) {
+  border-color: color-mix(in srgb, var(--el-text) 12%, transparent);
+}
+
+.card :global(.el-booking-bottom) dd {
+  white-space: normal;
+}
+
+.card [data-tone] {
+  flex: none;
+  max-inline-size: 46%;
+  font-size: var(--el-font-12);
+  line-height: 16px;
+}
+
+.card [data-tone="success"] {
+  background: transparent;
+  color: var(--ticket-success);
+  border: 1px solid currentColor;
+  min-inline-size: 72px;
+  text-align: center;
+}
+
+.card [data-tone="status"] {
+  color: var(--el-text);
+}
+
+.empty {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+  padding-block: 20px;
+}
+
+@media (max-width: 350px) {
+  .card > a { padding-inline: 14px; }
+  .card [data-tone] { font-size: var(--el-font-10); padding-inline: 8px; }
+  .card :global(.el-booking-bottom),
+  .card :global(.el-booking-bottom) dl { gap: 10px; }
+  .card :global(.el-booking-bottom) dd { font-size: var(--el-font-12); }
+  .calendar :global(.el-calendar-dates) { gap: 6px; }
+}

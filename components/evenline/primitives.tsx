@@ -37,30 +37,34 @@ export function LoadingState() {
   return <p className="el-status" role="status">{copy.loading}</p>;
 }
 
+export function ProfileLink() {
+  const icon = sourceIcons["17"]["profile-circle"][0];
+  return <AppLink href="/account" className="el-profile-link" aria-label={copy.profile} title={copy.profile}>
+    <SourceIcon asset={icon.light} dark={icon.dark} />
+  </AppLink>;
+}
+
 const navigation = [
   { href: "/", label: copy.home, icon: "home-2" },
-  { href: "/events", label: copy.explore, icon: "Search" },
   { href: "/cafes", label: copy.cafeHopping, icon: "coffee" },
+  { href: "/date-night", label: "دیت نایت", icon: "date" },
   { href: "/map", label: copy.mapTab, icon: "map" },
-  { href: "/account", label: copy.profile, icon: "profile-circle" },
 ];
 
 const navigationIcons: Record<string, { active: string; inactive: string }> = {
   "home-2": { active: sourceIcons["17"]["home-2"][0].light.src, inactive: sourceIcons["32"]["home-2"][0].light.src },
-  Search: { active: sourceIcons["32"].Search[1].light.src, inactive: sourceIcons["37"].Search[0].light.src },
-  ticket: { active: sourceIcons["38"].ticket[0].light.src, inactive: sourceIcons["17"].ticket[0].light.src },
-  "profile-circle": { active: sourceIcons["44"]["profile-circle"][0].light.src, inactive: sourceIcons["17"]["profile-circle"][0].light.src },
   map: { active: "/icons/map-navigation.svg", inactive: "/icons/map-navigation.svg" },
+  date: { active: "/icons/date-navigation.svg", inactive: "/icons/date-navigation.svg" },
   coffee: { active: "/icons/coffee-navigation.svg", inactive: "/icons/coffee-navigation.svg" },
 };
 
 export function EvenlineFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/$/, "") || "/";
-  const showNavigation = ["/", "/events", "/events/free", "/cafes", "/favorites", "/reservations", "/account"].includes(path);
+  const showNavigation = ["/", "/events", "/events/free", "/cafes", "/date-night", "/favorites", "/reservations", "/account"].includes(path);
   return <div className={`el-app${showNavigation ? " el-with-navigation" : ""}`}>
     <div id="main-content" data-route-content className="el-route" tabIndex={-1}>{children}</div>
     {showNavigation && <nav className="el-navigation" aria-label={copy.navigation}>{navigation.map(item => {
-      const selected = item.href === path || (item.href === "/events" && path === "/events/free");
+      const selected = item.href === path || (item.href === "/" && path === "/events");
       const iconSrc = navigationIcons[item.icon][selected ? "active" : "inactive"];
       return <AppLink key={item.href} href={item.href} aria-current={selected ? "page" : undefined}>
         <span className="el-icon el-navigation-icon" aria-hidden="true" style={{ maskImage: `url("${iconSrc}")`, WebkitMaskImage: `url("${iconSrc}")` }} />

@@ -9,6 +9,7 @@ export function isGameLoginDestination(next: string | null): next is "/game" | "
 export function loginDestination(next: string | null, host = false, admin = false, canAccessOps = admin) {
   if (isGameLoginDestination(next)) return next;
   if (next && isManshaSellerOrderPath(next)) return next;
+  if (next && /^\/(?:cafes(?:\/[\w-]+)?|date-night(?:\/(?:invite|lists|new|[a-f0-9-]{36}))?)(?:\?(?:venue|event|idea)=[\w-]+)?$/.test(next)) return next;
   if (next === "/account/ticket") return next;
   if (canAccessOps && next === "/fast/ops") return next;
   if (host) return "/host";

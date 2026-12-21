@@ -12,6 +12,10 @@ export type Venue = {
   lng?: number;
   tags?: string[];
   priceLevel?: number;
+  averagePrice?: number;
+  cuisine?: Cuisine;
+  score?: number;
+  votes?: number;
   reviewRating?: { likedPercent: number; reviewCount: number };
   url?: string;
   menuUrl?: string;
@@ -37,3 +41,21 @@ const venueKilometers = new Intl.NumberFormat("fa-IR", { style: "unit", unit: "k
 export function formatVenueDistance(kilometers: number): string {
   return venueKilometers.format(kilometers);
 }
+
+export const cuisineLabels = { iranian: "ایرانی", pizza: "پیتزا و پاستا", burger: "فست‌فود" } as const;
+export type Cuisine = keyof typeof cuisineLabels;
+export function isCuisine(value: unknown): value is Cuisine {
+  return typeof value === "string" && Object.hasOwn(cuisineLabels, value);
+}
+
+export type VenueScore = { score: number; votes: number };
+export type VenueUpdates = { additions: Venue[]; scores: Record<string, VenueScore> };
+export type VenueReview = { rating: number | null; comment: string };
+export type VenueReviews = {
+  reviews: (VenueReview & { name: string; updatedAt: number })[];
+  score: number | null;
+  votes: number;
+  mine: VenueReview | null;
+  totalPages: number;
+};
+export type VenueList = { id: string; name: string; venueIds: string[] };

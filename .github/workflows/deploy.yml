@@ -45,6 +45,7 @@ jobs:
           npm run test:fast-organizers
           npm run test:event-sync
           npm run test:wallet
+          node --no-warnings tests/telegram-payments.mjs
           node tests/mansha-orders.mjs
           node tests/notification-presentation.mjs
           node tests/event-teaser.mjs
@@ -61,10 +62,13 @@ jobs:
           node --no-warnings tests/booking-links.mjs
           node --no-warnings tests/event-catalog-import.mjs
           node --no-warnings tests/event-photos.mjs
+          node --no-warnings tests/event-posters.mjs
+          node tests/poster-panel-client.mjs
           node tests/location-catalog.mjs
           node tests/map-layout.mjs
           node tests/map-markers.mjs
           node tests/venue-filters.mjs
+          node tests/date-plans.mjs
           node tests/map-clusters.mjs
           node tests/map-configuration.mjs
           node tests/map-introduction.mjs
@@ -79,6 +83,9 @@ jobs:
         run: |
           npx playwright install --only-shell chromium
           npm run test:photos:browser
+          node tests/ticket-cards-browser.mjs
+          node tests/date-plans-browser.mjs
+          node --no-warnings tests/event-posters.mjs --browser
       - name: Verify isolated Docker deployment and persistent data
         run: npm run test:docker
 

@@ -1,0 +1,24 @@
+name: hamghadam-posters
+services:
+  panel:
+    image: ${NODE_RUNTIME:?Use the local staging runtime image ID}
+    entrypoint: ["node", "--no-warnings", "/service/server.mjs"]
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host
+    mem_limit: 384m
+    pids_limit: 64
+    env_file:
+      - /opt/hmghadam-poster-panel/shared/panel.env
+    volumes:
+      - ./:/service:ro
+      - /opt/hmghadam-poster-panel/shared/queue:/queue:rw
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4320/posters/api/jobs').then(r=>{if(r.status!==401)process.exit(1)})"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 4s

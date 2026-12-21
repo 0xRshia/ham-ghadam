@@ -1,0 +1,69 @@
+/* Studio artwork stays intact. Lettering and the original show poster sit on the blank stock. */
+.press-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(16px,2vw,28px)}
+.issue{position:relative;min-width:0;isolation:isolate}
+.issue a{display:block;border-radius:20px}
+.issue-cover,.artwork{display:grid;place-items:center;position:relative;overflow:hidden}
+.issue-cover{border-radius:21px;aspect-ratio:1.53;background:var(--cream);isolation:isolate}
+.artwork{width:100%;aspect-ratio:1.5;container-type:inline-size}
+.artwork>img:first-child{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.artwork.stage,.artwork.letter{aspect-ratio:1}
+.artwork .hung{position:absolute;left:54.1%;top:20.4%;width:39.4%;height:63.8%;object-fit:contain;background:#160d10;box-shadow:0 1px 5px #46210d30}
+.letter-text{display:block;position:absolute;left:7.35%;top:17%;width:36%;color:#122c78;transform:rotate(-6.7deg);font-size:clamp(13px,9.45cqw,45px);font-weight:940;line-height:1.16;text-align:center;direction:rtl}
+.letter-text svg{display:block;width:73%;margin:2% auto 0}
+.issue-cover:has(.stage){background:#071c4c}
+.issue-cover:has(.letter){background:#ffe6b7}
+.issue-cover:has(.clay){background:#0016ba}
+.issue-cover:has(.paperplane){background:#ffedc6}
+.issue-cover:has(.stage,.letter)::before{content:"";position:absolute;inset:-20px;filter:blur(8px);background:url('assets/journal-stage.webp') center/100% 100%}
+.issue-cover:has(.letter)::before{background-image:url('assets/journal-letter.webp');opacity:.33;filter:blur(20px)}
+.issue-cover:has(.stage)::before{opacity:.24;filter:blur(20px)}
+.issue-cover .artwork{position:absolute;width:100%;height:100%;transition:transform .32s cubic-bezier(.32,0,.22,1)}
+.issue-cover .artwork:is(.stage,.letter){width:auto;aspect-ratio:1}
+.issue-cover .artwork:is(.letter,.stage){box-shadow:0 0 34px #050d2715}
+.issue-cover .artwork:is(.clay,.paperplane)>img{object-fit:cover}
+.issue-info,.issue-info>span,.issue .journal-save{display:flex;align-items:center}
+.issue-info{margin:14px 1px 3px;gap:9px;color:var(--muted);font-size:.92rem}
+.issue-info>span:first-child{color:var(--blue);font-weight:690}
+.issue-info i,.article-meta i{background:currentColor;opacity:.5;width:3px;height:3px;border-radius:50%}
+.issue h3{font-size:clamp(1.1rem,1.6vw,1.35rem);line-height:1.55;font-weight:800;transition:color .18s}
+.issue .journal-save{background:var(--surface);width:37px;height:37px;top:13px;left:13px;position:absolute;box-shadow:0 3px 15px #131c381c;justify-content:center}
+.issue .journal-save .icon{width:19px;height:19px}
+.issue a:hover h3{color:var(--blue)}
+@media(hover:hover){.issue a:hover .artwork{transform:scale(1.026)}}
+@media(max-width:900px){
+ .press-grid{gap:20px 15px}
+ .issue-cover{border-radius:16px}
+ .issue-info{font-size:.87rem;margin:11px 0 4px}
+ .issue h3{font-size:1.06rem}
+ .issue .journal-save{width:33px;height:33px;top:8px;left:8px}
+}
+@media(max-width:740px){
+ .press-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .home-issues,.next-reading .press-grid{grid-template-columns:1fr;gap:15px}
+ :is(.home-issues,.next-reading) .issue a{display:grid;grid-template-columns:clamp(110px,29vw,155px) 1fr;column-gap:14px;align-items:start}
+ :is(.home-issues,.next-reading) .issue-cover{grid-row:span 2;aspect-ratio:1.25;width:100%;border-radius:13px}
+ :is(.home-issues,.next-reading) .issue-info{margin:0;align-self:end}
+ :is(.home-issues,.next-reading) .issue h3{font-size:1.04rem;margin-top:4px}
+ :is(.home-issues,.next-reading) .artwork:is(.clay,.paperplane)>img{object-fit:contain}
+ :is(.home-issues,.next-reading) .letter-text{font-size:10cqw}
+ .next-reading .issue .journal-save{grid-area:auto;position:static;align-self:center;box-shadow:none;background:var(--soft)}
+ .next-reading .issue{display:grid;grid-template-columns:minmax(0,1fr) 33px;align-items:center;gap:9px}
+}
+@media(max-width:560px){.press-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:389px){
+ :is(.home-issues,.next-reading) .issue a{grid-template-columns:93px minmax(0,1fr);column-gap:10px}
+ :is(.home-issues,.next-reading) .issue-info{font-size:.83rem;gap:6px}
+ :is(.home-issues,.next-reading) .issue h3{font-size:.97rem}
+ .next-reading .issue{gap:4px}
+}
+.artwork.magazine-photo>img:first-child{object-fit:cover}
+.issue h3,.issue-info>span{overflow-wrap:anywhere}
+.issue-info>span:last-child{flex-shrink:0}
+
+/* Show the latest CMS report alongside the three illustrated guides. */
+@media (min-width:741px) {
+ .home-issues:has(>.issue:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:1000px) {
+ .home-issues:has(>.issue:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+}

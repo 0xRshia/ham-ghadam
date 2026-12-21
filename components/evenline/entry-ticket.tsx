@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
-import { AppLink } from "@/components/event/app-navigation";
+import { useSearchParams } from "next/navigation";
+import { TicketList } from "./ticket-list";
 import { useResource } from "@/hooks/use-resource";
 import { Button, ErrorState, LoadingState } from "./primitives";
 import styles from "./entry-ticket.module.css";
@@ -258,8 +259,8 @@ export function EntryTicketCard({ ticket }: { ticket: EntryTicket }) {
   );
 }
 
-export function EntryTicketCollection({ tickets }: { tickets: EntryTicket[] }) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
+export function EntryTicketCollection({ tickets, initialIndex = 0 }: { tickets: EntryTicket[]; initialIndex?: number }) {
+  const [selectedIndex, setSelectedIndex] = useState(initialIndex);
   const current = tickets[selectedIndex] ?? tickets[0];
   if (!current) return null;
   return (
@@ -285,29 +286,20 @@ export function EntryTicketCollection({ tickets }: { tickets: EntryTicket[] }) {
 }
 
 export function ProfileEntryTickets() {
-  const resource = useResource<{ tickets: EntryTicket[] }>("/api/account/entry-tickets");
-  if (resource.loading || resource.error || !resource.data?.tickets.length) return null;
-  return (
-    <section className={styles.section} aria-label="بلیت ورود">
-      <div className={styles.sectionHeader}>
-        <h3>بلیت ورود</h3>
-        <AppLink className={styles.sectionLink} href="/account/ticket">
-          نمایش تمام‌صفحه
-        </AppLink>
-      </div>
-      <EntryTicketCollection tickets={resource.data.tickets} />
-    </section>
-  );
+  return <TicketList embedded />;
 }
 
 export function EntryTicketBody({ empty }: { empty: React.ReactNode }) {
+  const ticketId = useSearchParams().get("id");
   const resource = useResource<{ tickets: EntryTicket[] }>("/api/account/entry-tickets");
   if (resource.loading) return <LoadingState />;
   if (resource.error || !resource.data) return <ErrorState message={resource.error} retry={resource.reload} />;
-  if (!resource.data.tickets.length) return empty;
+  const tickets = resource.data.tickets;
+  const initialIndex = ticketId ? tickets.findIndex(ticket => ticket.id === ticketId) : 0;
+  if (!tickets.length || initialIndex < 0) return empty;
   return (
     <div className={styles.pageBody}>
-      <EntryTicketCollection tickets={resource.data.tickets} />
+      <EntryTicketCollection key={ticketId} tickets={tickets} initialIndex={initialIndex} />
     </div>
   );
 }

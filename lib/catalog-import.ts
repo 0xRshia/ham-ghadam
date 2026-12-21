@@ -46,6 +46,17 @@ function sourcePage(value: unknown, source: string) {
   return url && (host === `${source}.ir` || host === `${source}.events` || host.endsWith(`.${source}.ir`)) ? url : null;
 }
 
+function posterUrl(value: unknown) {
+  if (typeof value === "string") {
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" && !url.port && !url.username && !url.password
+        && (CATALOG_IMAGE_HOSTS as readonly string[]).includes(url.hostname)) return value.trim();
+    } catch { /* Reject malformed input below. */ }
+  }
+  throw new ApiError(400, "Poster host is not allowed");
+}
+
 /** Validate one record from the feeder; throws ApiError(400) with the reason. */
 export function catalogRecord(value: unknown): CatalogRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ApiError(400, "Expected a catalogue record object");
@@ -59,10 +70,7 @@ export function catalogRecord(value: unknown): CatalogRecord {
   // An empty page means the event page shows no button (free events).
   const pageUrl = raw.page_url === "" || raw.page_url == null ? null : normalizeExternalBookingUrl(raw.page_url);
   if (!sourceUrl || pageUrl === undefined) throw new ApiError(400, "Missing a valid source page or an invalid booking page");
-  const imageUrl = typeof raw.image_url === "string" ? raw.image_url.trim() : "";
-  let imageHost = "";
-  try { const image = new URL(imageUrl); imageHost = image.protocol === "https:" ? image.hostname : ""; } catch { /* invalid */ }
-  if (!(CATALOG_IMAGE_HOSTS as readonly string[]).includes(imageHost)) throw new ApiError(400, "Poster host is not allowed");
+  const imageUrl = posterUrl(raw.image_url);
   const title = plain(raw.title, 120);
   const city = plain(raw.city, 80);
   const start = isoDate(raw.start_date), end = isoDate(raw.end_date) || start;
@@ -121,22 +129,40 @@ export function catalogEventInput(record: CatalogRecord): Pick<SheetEventWrite, 
 
 type LinkRow = { event_id: string; image_url: string; source_hash: string; revision: number; current_revision: number; published: number };
 
+async function choosePoster(urls: string[], existing?: string) {
+  for (const url of urls) {
+    if (url === existing) return { url, file: null };
+    try {
+      return { url, file: await fetchHostedPoster(url, CATALOG_IMAGE_HOSTS) };
+    } catch (error) {
+      // Never swap the existing image because of a temporary network outage.
+      if (!(error instanceof ApiError) || ![400, 413].includes(error.status) || url === urls.at(-1)) throw error;
+    }
+  }
+  throw new ApiError(400, "Missing poster");
+}
+
 async function importRecord(value: unknown): Promise<CatalogResult> {
   const record = catalogRecord(value);
+  const alternatives = (value as Record<string, unknown>).image_alternatives ?? [];
+  if (!Array.isArray(alternatives) || alternatives.length > 2) throw new ApiError(400, "Invalid poster alternatives");
+  const urls = [...new Set([record.image_url, ...alternatives.map(posterUrl)])];
   const db = database();
   const link = await db.prepare(`SELECT l.event_id,l.image_url,l.source_hash,l.revision,e.revision current_revision,e.published
     FROM event_catalog_links l JOIN events e ON e.id=l.event_id WHERE l.external_id=?`).bind(record.external_id).first<LinkRow>();
   // An admin edit, including unpublishing, makes the event theirs.
   if (link && link.current_revision !== link.revision) return { external_id: record.external_id, status: "kept", event_id: link.event_id };
   const sourceHash = await hash(JSON.stringify(record));
-  if (link && link.source_hash === sourceHash && link.published) return { external_id: record.external_id, status: "unchanged", event_id: link.event_id };
+  // Keep the source hash stable when an unrelated gallery photo changes. A
+  // cached alternative must still be in the exact event's current photo list.
+  if (link && link.source_hash === sourceHash && link.published && urls.includes(link.image_url))
+    return { external_id: record.external_id, status: "unchanged", event_id: link.event_id };
   const previous = link ? await fastEvent(link.event_id) : undefined;
-  const replacePoster = !previous?.image || link?.image_url !== record.image_url;
-  const poster = replacePoster ? await fetchHostedPoster(record.image_url, CATALOG_IMAGE_HOSTS) : null;
+  const { url, file: poster } = await choosePoster(urls, previous?.image ? link?.image_url : undefined);
   let savedId = previous?.id;
   await saveFastEvent({
     revision: previous?.revision, host_id: null, organizer_name: record.organizer, instagram_url: null,
-    published: true, coverAction: replacePoster ? "replace" : "keep", external_booking_url: record.page_url ?? "",
+    published: true, coverAction: poster ? "replace" : "keep", external_booking_url: record.page_url ?? "",
   }, poster ? [poster] : [], previous?.id, {
     ...catalogEventInput(record), before: [], after: eventId => {
       savedId = eventId;
@@ -144,7 +170,7 @@ async function importRecord(value: unknown): Promise<CatalogResult> {
         VALUES(?1,?2,?3,?4,?5,?6,(SELECT revision FROM events WHERE id=?2),?7)
         ON CONFLICT(external_id) DO UPDATE SET event_id=excluded.event_id,source=excluded.source,source_url=excluded.source_url,
         image_url=excluded.image_url,source_hash=excluded.source_hash,revision=excluded.revision,imported_at=excluded.imported_at`)
-        .bind(record.external_id, eventId, record.source, record.source_url, record.image_url, sourceHash, Date.now())];
+        .bind(record.external_id, eventId, record.source, record.source_url, url, sourceHash, Date.now())];
     },
   });
   return { external_id: record.external_id, status: previous ? "updated" : "created", event_id: savedId };

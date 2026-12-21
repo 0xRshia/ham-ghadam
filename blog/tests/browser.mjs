@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 export async function verifyLandingSwipe(browser, origin) {
@@ -121,6 +122,32 @@ export async function verifyLandingSwipe(browser, origin) {
   }
 }
 
+// In production Nginx serves these files alongside the CMS on the same origin.
+async function verifyPublicMagazine(browser, origin, post) {
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  try {
+    const landing = new URL('../landing-site/', import.meta.url);
+    await page.route(origin+'/magazine/', route =>
+      route.fulfill({path:fileURLToPath(new URL('magazine/index.html', landing))}));
+    await page.route(origin+'/hamghadam-landing/**', route => {
+      const asset = new URL(route.request().url()).pathname.slice(1);
+      return route.fulfill({path:fileURLToPath(new URL(asset, landing))});
+    });
+    const response = page.waitForResponse(origin+'/api/magazine');
+    await page.goto(origin+'/magazine/');
+    const {posts} = await (await response).json();
+    const href = '/blog/'+encodeURIComponent(post.slug);
+    await page.locator('#archive-feature .read[href="'+posts[0].href+'"]').waitFor();
+    await page.fill('#journal-query', 'کومر');
+    await page.locator('#archive-stories a[href="'+href+'"]').click();
+    await page.waitForURL(origin+href);
+    await page.locator('article img[alt="اجرای زنده کومر"]').waitFor();
+    console.log('PASS public magazine: latest report, Persian caption search and inline photo');
+  } finally {
+    await page.close();
+  }
+}
+
 export async function runBrowser({origin,username,password,post,bytes}) {
   const browser = await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE} : {})});
   const context = await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'Asia/Tehran'});
@@ -138,6 +165,7 @@ export async function runBrowser({origin,username,password,post,bytes}) {
     const story = page.locator(`#journal a[href="/blog/${encodeURIComponent(post.slug)}"]`);
     await story.and(page.getByRole('link', { name: post.title, exact: true })).waitFor();
     await shot('home-desktop');
+    await verifyPublicMagazine(browser, origin, post);
     await verifyLandingSwipe(browser, origin);
     await page.goto(origin+'/blog/'+post.slug);
     await page.getByRole('heading',{level:1,name:post.title}).waitFor();

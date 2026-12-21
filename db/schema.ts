@@ -467,6 +467,30 @@ export const walletTransactions = sqliteTable("wallet_transactions", {
   uniqueIndex("idx_wallet_game_reward_adjustment_user").on(t.user_id).where(sql`${t.kind}='game_reward_adjustment'`),
 ]);
 
+// Only approved transfers enter wallet_transactions. Migration 0039 makes the
+// review decision, balance credit and ledger insert one atomic statement.
+export const telegramTopUps = sqliteTable("telegram_top_ups", {
+  id: text("id").primaryKey(),
+  user_id: text("user_id").notNull().references(() => users.id),
+  amount: integer("amount").notNull(),
+  token_hash: text("token_hash").unique(),
+  status: text("status", { enum: ["created", "bound", "review", "approved", "rejected"] }).notNull(),
+  created_at: integer("created_at").notNull(),
+  expires_at: integer("expires_at").notNull(),
+  chat_id: integer("chat_id"),
+  prompt_id: integer("prompt_id"),
+  receipt_hash: text("receipt_hash").unique(),
+  receipt_update: integer("receipt_update").unique(),
+  operator_id: integer("operator_id"),
+  review_message_id: integer("review_message_id"),
+  bank_reference: text("bank_reference").unique(),
+  decided_at: integer("decided_at"),
+  decision_update: integer("decision_update").unique(),
+}, t => [
+  uniqueIndex("idx_telegram_prompt").on(t.chat_id, t.prompt_id),
+  uniqueIndex("idx_telegram_review").on(t.operator_id, t.review_message_id),
+]);
+
 export const manshaOrders = sqliteTable("mansha_orders", {
   sequence: integer("sequence").primaryKey({ autoIncrement: true }),
   id: text("id").notNull().unique(),
@@ -537,3 +561,51 @@ export const opsTrackingEvents = sqliteTable("ops_tracking_events", {
   event_key: text("event_key").notNull(),
   detail: text("detail").notNull(),
 }, t => [index("idx_ops_tracking_events_day").on(t.day)]);
+
+export const communityVenues = sqliteTable("community_venues", {
+  id: text("id").primaryKey(),
+  creator_id: text("creator_id").notNull().references(() => users.id),
+  details: text("details").notNull(),
+  created_at: integer("created_at").notNull(),
+});
+
+export const venueReviews = sqliteTable("venue_reviews", {
+  venue_id: text("venue_id").notNull(),
+  user_id: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  rating: integer("rating"),
+  comment: text("comment").notNull(),
+  updated_at: integer("updated_at").notNull(),
+}, t => [primaryKey({ columns: [t.venue_id, t.user_id] }), index("venue_reviews_recent").on(t.venue_id, t.updated_at)]);
+
+export const venueLists = sqliteTable("venue_lists", {
+  id: text("id").primaryKey(),
+  user_id: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  created_at: integer("created_at").notNull(),
+}, t => [uniqueIndex("venue_list_name").on(t.user_id, t.name)]);
+
+export const venueListItems = sqliteTable("venue_list_items", {
+  list_id: text("list_id").notNull().references(() => venueLists.id, { onDelete: "cascade" }),
+  venue_id: text("venue_id").notNull(),
+  added_at: integer("added_at").notNull(),
+}, t => [primaryKey({ columns: [t.list_id, t.venue_id] })]);
+
+export const datePlans = sqliteTable("date_plans", {
+  id: text("id").primaryKey(),
+  host_id: text("host_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  starts_at: integer("starts_at").notNull(),
+  banner: text("banner").notNull(),
+  stops: text("stops").notNull(),
+  invite_token: text("invite_token").notNull().unique(),
+  cancelled_at: integer("cancelled_at"),
+  created_at: integer("created_at").notNull(),
+}, t => [index("date_plans_host_time").on(t.host_id, t.starts_at)]);
+
+export const dateResponses = sqliteTable("date_responses", {
+  plan_id: text("plan_id").notNull().references(() => datePlans.id, { onDelete: "cascade" }),
+  user_id: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["invited", "accepted", "declined"] }).notNull(),
+  updated_at: integer("updated_at").notNull(),
+}, t => [primaryKey({ columns: [t.plan_id, t.user_id] }), index("date_responses_user").on(t.user_id, t.status)]);

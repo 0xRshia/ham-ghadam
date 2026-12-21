@@ -1,0 +1,38 @@
+/* Keep each painting in its own frame, clear of the Persian text. */
+#banner .hero { aspect-ratio: 2.85; }
+#banner .heroTap > img {
+  inset: 0 auto 0 0;
+  width: 46%;
+  height: 100%;
+  object-position: center;
+  border-start-start-radius: 48% 110%;
+  border-end-start-radius: 48% 110%;
+}
+#banner .heroTap .copy { right: 4%; width: 48%; text-wrap: balance; }
+#banner .heroTap .subline { font-size: clamp(.9rem,1.38vw,1.25rem); }
+#banner .slide2 { background:#0c3887 }
+.idea .ideaTop { aspect-ratio: 3 / 2; align-items: end; }
+.idea .ideaTop img { object-position: center; }
+.idea .ideaTop b {
+  width: auto;
+  margin: 0 12px 12px;
+  padding: 5px 12px;
+  background: #fffbf1f5;
+  color: #0a2455;
+  border-radius: 12px;
+}
+#planner { max-width:650px; margin:1rem auto }
+#planner .primary.full { margin:1rem auto }
+#planner .smallPlan img { height:auto; max-height:180px }
+.printCore .eventFoot { padding-inline-end:32px }
+@media (max-width: 740px) {
+  #banner .hero { aspect-ratio: 2.25; }
+  #banner .heroTap .copy { gap:5px; inset-block:0; }
+  #banner .hero .copy strong { font-size:clamp(1rem,4.5vw,1.75rem) }
+  #banner .heroTap .subline { display:none }
+  #banner .heroTap > img { width:46%; border-start-start-radius: 32% 94%;border-end-start-radius: 32% 94% }
+  #banner .heroCta { padding:6px 12px; gap:6px; font-size:clamp(.78rem,3.4vw,1rem) }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior:auto!important; transition-duration:0s!important; animation-duration:0s!important; }
+}

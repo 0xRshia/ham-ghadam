@@ -5,6 +5,7 @@ import styles from "./admin-pages.module.css";
 
 const links = [
   ["/admin", faContent.adminPanelShort],
+  ["/admin/venues", faContent.addVenue],
   ["/admin/articles", faContent.articles],
   ["/admin/content", faContent.sitePages],
   ["/admin/contact", faContent.contactMessages],

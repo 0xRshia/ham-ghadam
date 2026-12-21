@@ -1,6 +1,6 @@
 "use client";
 import { faContent } from "@/locales/domain-fa";
-import { BookOpen, ChartColumn, FileText, MessageSquare, ShieldCheck } from "lucide-react";
+import { BookOpen, ChartColumn, FileText, MapPin, MessageSquare, ShieldCheck } from "lucide-react";
 import { AppLink } from "@/components/event/app-navigation";
 import { useAuth } from "@/components/event/auth-context";
 import { Blank, Loading } from "@/components/event/shared";
@@ -8,6 +8,7 @@ import { AdminNav } from "@/components/content/admin-nav";
 import styles from "@/components/content/admin-pages.module.css";
 
 const sections = [
+  ["/admin/venues", MapPin, faContent.addVenue, faContent.addVenueDescription],
   ["/admin/articles", BookOpen, faContent.articles, faContent.articlesDescription],
   ["/admin/content", FileText, faContent.sitePages, faContent.sitePagesDescription],
   ["/admin/contact", MessageSquare, faContent.contactMessages, faContent.messagesDescription],

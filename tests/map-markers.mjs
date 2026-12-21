@@ -11,7 +11,8 @@ function moduleUrl(file, imports = {}) {
 }
 const types = moduleUrl("lib/types.ts", { "@/locales/domain-fa": moduleUrl("locales/domain-fa.ts") });
 const locale = moduleUrl("locales/fa.ts");
-const { createMapPoster } = await import(moduleUrl("components/evenline/map-poster-marker.ts", {
+const { createMapPoster, mapRepresentative } = await import(moduleUrl("components/evenline/map-poster-marker.ts", {
+  "@/lib/event-framing": moduleUrl("lib/event-framing.ts"), "@/lib/image-policy": moduleUrl("lib/image-policy.ts"),
   "@/lib/types": types, "@/locales/fa": locale,
 }));
 
@@ -25,6 +26,7 @@ class Element {
     this.style = { setProperty(name, value) { this[name] = value; } };
   }
   appendChild(child) { this.children.push(child); return child; }
+  remove() { this.removed = true; }
   setAttribute(name, value) { this.attributes[name] = value; }
 }
 globalThis.document = { createElement: tagName => new Element(tagName) };
@@ -36,7 +38,7 @@ assert.equal(marker.dataset.eventCount, "1");
 assert.equal(marker.attributes["aria-pressed"], "false");
 assert.ok(marker.attributes["aria-label"].includes(event.title), "An untrusted event title is kept as accessible text");
 assert.ok(marker.attributes["aria-label"].includes("فاصلهٔ تقریبی:"));
-assert.equal(marker.children.some(item => item.tagName === "img"), false, "Pins no longer load event posters");
+assert.equal(child(marker, "el-map-category-badge").children.length, 1, "An event without a poster uses its category icon alone");
 assert.equal(child(marker, "el-map-category-badge").children[0].style.maskImage, 'url("/icons/vuesax/music.svg")');
 
 const selected = { ...event, id: "b", title: "رویداد دوم", category: "art", lat: 0, lng: 0 };
@@ -84,5 +86,30 @@ const mixed = createMapPoster([event, cafe], null);
 assert.equal(mixed.dataset.eventCount, "1");
 assert.equal(mixed.dataset.venueCount, "1");
 assert.ok(mixed.attributes["aria-label"].includes("۱ رویداد؛ ۱ مکان"));
+const photoOf = marker => child(marker, "el-map-category-badge").children.find(element => element.tagName === "img");
+const framed = { ...selected, image: "/original.jpg", thumbnail: "/small.jpg", card_image: "/cover.jpg",
+  card_framing: { x: 15, y: 80, zoom: 1.5 } };
+const photos = createMapPoster([event, framed], null);
+const cover = photoOf(photos);
+assert.equal(mapRepresentative([event, framed], null), framed, "The marker opens the item shown on its cover");
+assert.equal(cover.src, "/cover.jpg");
+assert.equal(cover.style.objectPosition, "15% 80%");
+assert.equal(cover.style.transform, "scale(1.5)");
+assert.equal(cover.alt, "");
+assert.equal(cover.loading, "lazy");
+assert.equal(cover.referrerPolicy, "no-referrer");
+assert.equal(cover.style.opacity, "0");
+cover.onload();
+assert.equal(cover.style.opacity, "1");
+assert.equal(photoOf(createMapPoster([event, framed], event.id)), undefined, "A selected item never borrows another item's photo");
+assert.equal(photoOf(createMapPoster([{ ...framed, card_image: null }], null)).src, framed.thumbnail);
+assert.equal(photoOf(createMapPoster([{ ...framed, card_image: null, thumbnail: null }], null)).src, framed.image);
+const cafePhoto = { ...cafe, image: "https://media.invara.top/media/place_photos/photos/cafe.webp" };
+const placeGroup = createMapPoster([restaurant, cafePhoto], null);
+assert.equal(photoOf(placeGroup).src, cafePhoto.image);
+assert.equal(placeGroup.dataset.venueCount, "2");
+photoOf(placeGroup).onerror();
+assert.equal(photoOf(placeGroup).removed, true);
+assert.equal(child(placeGroup, "el-map-category-badge").children[0].style.maskImage, 'url("/icons/vuesax/coffee.svg")');
 delete globalThis.document;
-console.log("PASS map marker distances, valid zero coordinates, event and venue categories, cluster counts and accessible titles");
+console.log("PASS map photo markers, cover framing, icon fallback, distances, cluster counts and accessible titles");

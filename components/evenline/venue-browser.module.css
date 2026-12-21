@@ -1,0 +1,202 @@
+:global(.el-app):has(.directory) { --el-page-width: 1080px; --el-gutter: clamp(16px, 6vw, 24px); }
+.directory {
+  --venue-shadow: 0 7px 24px rgb(17 24 39 / 7%);
+  --venue-gap: clamp(10px, 3.6vw, 14px);
+  container-type: inline-size;
+}
+.directory :global(.lucide), .saved :global(.lucide), .favorite :global(.lucide) { color: currentColor; }
+.directory .controls { padding-inline: var(--el-gutter); gap: 14px; padding-block-end: 12px; }
+.controls .prompt { font-size: var(--el-font-24); font-weight: var(--weight-bold); line-height: 1.45; }
+.location, .searchRow, .heading, .location > :is(a,button), .heading a, .directory a.details {
+  display: flex;
+  align-items: center;
+}
+.location, .heading { justify-content: space-between; gap: var(--el-space-8); }
+.location { flex-wrap: wrap; font-size: var(--el-font-12); font-weight: var(--weight-semibold); }
+.location > :is(button,a) {
+  padding: 0;
+  border: 0;
+  min-block-size: 42px;
+  gap: 5px;
+  color: var(--el-text);
+  background: transparent;
+}
+.location > button { margin-inline-start: auto; }
+.location > button[data-active="true"], .location > a, .location > label { color: var(--el-highlight-text); }
+.searchRow { gap: var(--el-space-12); }
+.searchRow > :global(.el-search) { flex: 1; min-inline-size: 0; border: 1px solid var(--el-border); }
+.filter, .saved, .favorite {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 14px;
+  inline-size: 46px;
+  block-size: 46px;
+  flex: none;
+  padding: 0;
+  color: var(--el-highlight-text);
+  background: var(--el-surface);
+  box-shadow: var(--venue-shadow, 0 4px 14px rgb(17 24 39 / 8%));
+}
+.saved { inline-size: 44px; block-size: 44px; }
+.filter span, .saved span {
+  position: absolute;
+  inset-inline-end: -4px;
+  inset-block-start: -4px;
+  font-size: 11px;
+  line-height: 19px;
+  min-inline-size: 19px;
+  padding-inline: 3px;
+  border-radius: 100px;
+  color: var(--el-greyscale-900);
+  background: var(--el-accent);
+}
+.saved[aria-pressed="true"], .filter[aria-expanded="true"] { background: var(--el-highlight-bg); }
+.controls .prompt, .categories, .cuisines, .prompt a { display: flex; align-items: center; gap: 6px; }
+.controls .prompt { justify-content: space-between; }
+.prompt a { color: var(--el-highlight-text); font-size: 13px; font-weight: var(--weight-semibold); min-block-size: 44px; }
+.categories button { padding: 0 12px; min-block-size: 44px; border-radius: 22px; background: var(--el-inset); color: var(--el-text); }
+.categories button[aria-pressed="true"] { background: var(--el-text); color: var(--el-bg); }
+.cuisines { gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 4px; margin: -4px; }
+.cuisines button {
+  flex: 1 0 178px; aspect-ratio: 2.5; scroll-snap-align: start; border-radius: 16px;
+  padding: 0; text-align: center;
+  background-size: cover; background-position: center; color: white; font-size: clamp(13px, 2cqi, 19px);
+  font-weight: var(--weight-bold); text-shadow: 0 1px 5px #0008;
+}
+.cuisines button span { display: block; inline-size: 48%; }
+.cuisines button[aria-pressed=true] { outline: 3px solid var(--el-accent); outline-offset: 1px; }
+.favorite[aria-pressed="true"] { background: var(--el-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .cuisines button, .card, .card :global(.el-venue-thumbnail) img { transition: transform 180ms ease; }
+  .cuisines button:active { transform: scale(.98); }
+  @media (hover: hover) {
+    .card:hover { transform: translateY(-2px); }
+    .card:hover :global(.el-venue-thumbnail) img { transform: scale(1.025); }
+  }
+}
+.heading { padding: 10px var(--el-gutter); scroll-margin-block-start: 8px; }
+.heading h2 { font-size: var(--el-font-16); font-weight: var(--weight-bold); }
+.heading small { display: block; font-size: var(--el-font-12); font-weight: var(--weight-regular); color: var(--venue-text-muted); }
+.heading a, .directory a.details { color: var(--el-highlight-text); font-size: var(--el-font-12); min-block-size: 44px; font-weight: var(--weight-semibold); }
+.heading label { min-inline-size: 0; }
+.heading label select { min-block-size: 44px; max-inline-size: 134px; }
+.rail {
+  display: flex;
+  list-style: none;
+  margin: -4px 0 0;
+  gap: var(--venue-gap);
+  padding: 4px var(--el-gutter) 18px;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: var(--el-gutter);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border) transparent;
+}
+.rail > li { min-inline-size: 0; flex: 0 0 min(82%, 270px); scroll-snap-align: start; }
+.directory :global(.el-venue-results) { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: var(--venue-gap); }
+.directory .grid:global(.el-venue-results) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.directory :global(.el-venue-results) > li { min-inline-size: 0; }
+.directory .card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  padding: 0;
+  gap: 0;
+  border-radius: var(--el-radius-20);
+  border-color: transparent;
+  box-shadow: var(--venue-shadow);
+}
+.directory .card::before { display: none; }
+.directory .card :global(.el-venue-thumbnail) {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1.95;
+  border-radius: var(--el-radius-16);
+  color: var(--el-highlight-text);
+  background: var(--el-highlight-bg);
+}
+.directory .card :global(.el-event-copy) { padding: 10px 12px 7px; gap: 3px; }
+.directory .card h3 { font-size: var(--el-font-16); overflow-wrap: anywhere; }
+.directory .card h3 a, .directory .card :global(.el-venue-meta) > a {
+  display: inline-flex; min-block-size: 44px; align-items: center;
+}
+.directory .card :global(.el-venue-meta) > a { min-inline-size: 44px; justify-content: center; }
+.directory .card :global(.el-location) { min-block-size: 44px; }
+.directory .card :global(.el-location) bdi { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.directory .card :global(.el-location) > span { min-inline-size: 0; }
+.directory .card :global(.el-event-bottom) { gap: 6px; }
+.directory .card :global(.el-venue-meta) { align-items: center; }
+.directory .card :global(.el-venue-meta) > a { color: var(--el-highlight-text); font-weight: var(--weight-bold); }
+.directory .card :global(.el-location) { font-size: 12px; color: var(--venue-text-muted); }
+.directory .card :global(.el-venue-features) { padding: 0 12px 12px; flex: none; }
+.directory .card :global(.el-venue-features) > li, .compact :global(.el-venue-features) > li {
+  color: var(--venue-text-muted);
+  background: var(--el-inset);
+  border-radius: 6px;
+}
+.favorite {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-start: 9px;
+  inline-size: 38px;
+  block-size: 38px;
+  background: var(--el-bg);
+  border-radius: 50%;
+  color: var(--el-highlight-text);
+}
+.favorite[aria-pressed="true"] { color: white; }
+.saveError {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 4px;
+  inset-block-start: 52px;
+  padding: 6px;
+  background: var(--el-bg);
+  color: var(--el-text);
+  font-size: 12px;
+  border-radius: 8px;
+}
+:is(.card,.compact) :global(.el-venue-rating) {
+  inset: auto;
+  inset-inline-end: 9px;
+  inset-block-start: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 27px;
+  padding-inline: 8px;
+  border-radius: 18px;
+}
+:is(.card,.compact) :global(.el-venue-rating) small { color: var(--venue-text-muted); font-size: 10px; }
+:is(.card,.compact) :global(.el-venue-rating) svg { color: var(--el-highlight-text); }
+.grid .card :global(.el-venue-thumbnail) { aspect-ratio: 1.05; }
+.grid .card :global(.el-venue-thumbnail) :global(.el-venue-rating) { inset-block: auto 6px; inset-inline-end: 6px; }
+.grid .card :global(.el-event-copy) { padding: 8px; }
+.grid .card h3 { font-size: var(--el-font-14); }
+.grid .card :global(.el-event-bottom) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.grid .card :global(.el-venue-features) { display: none; }
+.grid .card :global(.el-venue-distance) { white-space: normal; }
+.rail .card h3 { font-size: 15px; }
+.rail .card :global(.el-venue-features) { flex-wrap: nowrap; overflow: hidden; }
+.rail .card :global(.el-venue-features) > li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rail .card :global(.el-venue-features) > :global(.el-venue-more-features) { flex: none; }
+.compact .favorite { inset-inline: auto 6px; inset-block-start: 6px; inline-size: 34px; block-size: 34px; }
+.compact h3 { padding-inline-end: 30px; overflow-wrap: anywhere; }
+.compact :global(.el-venue-rating) { inset-inline-end: 3px; inset-block-start: 3px; gap: 2px; padding-inline: 4px; }
+.compact :global(.el-venue-rating) small { display: none; }
+.compact .details { color: var(--el-highlight-text); font-size: 11px; display: inline-flex; align-items: center; }
+:global(.el-map-selected) .compact :global(.el-event-copy) { flex-basis: 45%; }
+.compact .showSelected { flex: 0 0 100%; border-radius: 30px; min-block-size: 44px; }
+@container (min-width: 580px) {
+  .directory .grid:global(.el-venue-results) { grid-template-columns: repeat(auto-fill,minmax(200px,1fr)); }
+  .directory .controls { grid-template-columns: 1fr 1fr; align-items: center; }
+  .directory .controls > :not(.prompt, .searchRow) { grid-column: 1/-1; }
+}
+@container (max-width: 360px) {
+  .categories button { font-size: 12px; padding-inline: 9px; }
+  .prompt a { font-size: 12px; }
+}

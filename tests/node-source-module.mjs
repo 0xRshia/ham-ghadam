@@ -10,6 +10,7 @@ export function nodeSourceModules(directory) {
   const compiled = new Map();
   function compile(filename) {
     const sourcePath = path.resolve(root, filename);
+    if (sourcePath.endsWith(".json")) return sourcePath;
     if (compiled.has(sourcePath)) return compiled.get(sourcePath);
     const destination = path.join(directory, path.relative(root, sourcePath).replace(/\.ts$/, ".mjs"));
     compiled.set(sourcePath, destination);

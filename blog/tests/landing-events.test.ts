@@ -26,8 +26,10 @@ test("landing keeps public Tehran order, flexible schedules, categories and loca
     events: [
       { id: "concert", title: "کنسرت", city: "تهران", category: "music", venue: "تالار",
         href: stage + "/events/concert", poster: stage + "/api/media/card", framing: { x: 30, y: 20, zoom: 1.5 }, endsAt: concert.ends_at,
+        badge: { day: "۲۱", month: "آذر" }, featuredLabel: "۵٬۰۰۰ تومان", soldOut: false, showScheduleDate: false,
         scheduleDate: "۲۱ آذر", scheduleTime: "۱۵:۳۰ تا ۱۶:۳۰" },
       { id: "weekly", title: "ورزش", city: "تهران", category: "sports", venue: "", href: stage + "/events/weekly",
+        badge: { day: "", month: "زمان‌بندی" }, featuredLabel: "جزئیات", soldOut: false, showScheduleDate: true,
         poster: null, framing: null, endsAt: null, scheduleDate: "هر هفته جمعه", scheduleTime: "۱۰:۰۰ تا ۱۲:۰۰" },
     ],
   });
@@ -48,4 +50,19 @@ test("the stage landing reads stage anonymously and distinguishes outages from z
   fetch.mock.mockImplementation(async () => new Response(null, { status: 503 }));
   assert.equal(await getLandingCatalog(), null);
   assert.equal(landingCatalog({}, stage), null);
+});
+
+
+test("featured cards retain Tehran date ranges, explicit prices and sold-out state", () => {
+  const result = landingCatalog({ events: [
+    { ...concert, id: "multi", price: 0, starts_at: Date.UTC(2026, 11, 12, 20, 29), ends_at: Date.UTC(2026, 11, 12, 20, 31) },
+    { ...concert, id: "sold", price: 5000, remaining: 0 },
+    { ...concert, id: "weekly", starts_at: null, ends_at: null, schedule: { weekdays: [5], date_text: "هر هفته جمعه" } },
+  ] }, stage, now);
+  assert.deepEqual(result?.events[0].badge, { day: "۲۱–۲۲", month: "آذر" });
+  assert.equal(result?.events[0].featuredLabel, "جزئیات");
+  assert.equal(result?.events[1].featuredLabel, "تکمیل ظرفیت");
+  assert.equal(result?.events[1].soldOut, true);
+  assert.equal(result?.events[2].badge?.month, "هفتگی");
+  assert.equal(result?.events[2].showScheduleDate, true);
 });

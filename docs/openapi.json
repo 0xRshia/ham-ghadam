@@ -74,6 +74,940 @@
     }
   ],
   "paths": {
+    "/api/venues": {
+      "get": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "مکان‌های افزوده و میانگین امتیازها",
+        "operationId": "getApiVenues",
+        "security": [],
+        "x-source": "app/api/venues/route.ts",
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "additions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CommunityVenue"
+                      }
+                    },
+                    "scores": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "score": {
+                            "type": "number"
+                          },
+                          "votes": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "مدیریت"
+        ],
+        "summary": "افزودن مکان و نظر اختیاری",
+        "description": "فقط مدیر سایت می‌تواند مکان ایجاد کند. امتیاز و نظر اختیاری با نام همان مدیر منتشر می‌شوند.",
+        "operationId": "postApiVenues",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/venues/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "cuisine": {
+                    "type": "string",
+                    "enum": [
+                      "iranian",
+                      "pizza",
+                      "burger"
+                    ]
+                  },
+                  "averagePrice": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000,
+                    "nullable": true
+                  },
+                  "lat": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "lng": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    "maxItems": 10
+                  },
+                  "menuUrl": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "restaurant",
+                      "cafe"
+                    ]
+                  },
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "nullable": true
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "name",
+                  "address",
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/venues/{id}/reviews": {
+      "get": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "نظرهای مکان و امتیاز کاربر جاری",
+        "operationId": "getApiVenuesIdReviews",
+        "security": [],
+        "x-source": "app/api/venues/[id]/reviews/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "score": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "votes": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5,
+                            "nullable": true
+                          },
+                          "comment": {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "mine": {
+                      "type": "object",
+                      "properties": {
+                        "rating": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5,
+                          "nullable": true
+                        },
+                        "comment": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      },
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "ثبت یا ویرایش امتیاز و نظر مکان",
+        "operationId": "putApiVenuesIdReviews",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/venues/[id]/reviews/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityReview"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/venue-lists": {
+      "get": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "فهرست‌های شخصی مکان‌ها",
+        "operationId": "getApiVenueLists",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/venue-lists/route.ts",
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lists": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "venueIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "ساخت فهرست شخصی",
+        "operationId": "postApiVenueLists",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/venue-lists/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "venueId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "تغییر اعضا یا حذف فهرست",
+        "operationId": "patchApiVenueLists",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/venue-lists/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "remove",
+                      "delete"
+                    ]
+                  },
+                  "venueId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/date-plans": {
+      "get": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "قرارهای کاربر یا نزدیک‌ترین قرار قطعی",
+        "operationId": "getApiDatePlans",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/date-plans/route.ts",
+        "parameters": [
+          {
+            "name": "next",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DatePlanSummary"
+                      }
+                    },
+                    "serverNow": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "ساخت قرار خصوصی",
+        "operationId": "postApiDatePlans",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/date-plans/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatePlanInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/date-plans/join": {
+      "post": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "باز کردن دعوت بدون پذیرش خودکار",
+        "operationId": "postApiDatePlansJoin",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/date-plans/join/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/date-plans/{id}": {
+      "get": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "مشاهدهٔ قرار و همراهان",
+        "operationId": "getApiDatePlansId",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/date-plans/[id]/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatePlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "اجتماع"
+        ],
+        "summary": "پاسخ به دعوت یا لغو قرار توسط میزبان",
+        "operationId": "patchApiDatePlansId",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/date-plans/[id]/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "declined",
+                      "cancel"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
     "/api/analytics": {
       "options": {
         "tags": ["سامانه"],
@@ -9390,7 +10324,7 @@
         ],
         "summary": "موجودی و تراکنش‌های کیف پول",
         "operationId": "getApiWallet",
-        "description": "موجودی، محدودهٔ مجاز، در دسترس بودن افزایش آنلاین و ۲۰ تراکنش آخر کاربر را برمی‌گرداند. کاربر بدون کیف پول موجودی صفر دارد.",
+        "description": "موجودی، محدودهٔ مجاز، وضعیت دسترسی به زرین‌پال و تلگرام و ۲۰ تراکنش آخر کاربر را برمی‌گرداند. کاربر بدون کیف پول موجودی صفر دارد.",
         "security": [
           {
             "SessionCookie": []
@@ -9410,6 +10344,183 @@
           },
           "401": {
             "$ref": "#/components/responses/401"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/wallet/telegram": {
+      "post": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "درخواست کارت‌به‌کارت در ربات تلگرام",
+        "operationId": "postApiWalletTelegram",
+        "description": "درخواست افزایش اعتبار به نام صاحب نشست ایجاد می‌شود. لینک خصوصی به مدت ۳۰ دقیقه معتبر است و فقط به نخستین گفت‌وگوی خصوصی متصل می‌شود. شماره کارت یا کلید ربات در پاسخ نیست. افزایش موجودی پس از تطبیق واریز با گردش حساب و تأیید مسئول انجام می‌شود.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "app/api/wallet/telegram/route.ts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 10000000,
+                    "description": "اعتبار؛ مجموع موجودی پس از تراکنش نیز حداکثر ۱۰٬۰۰۰٬۰۰۰ است"
+                  }
+                },
+                "required": [
+                  "amount"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "expiresAt": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "انقضای لینک در میلی‌ثانیهٔ یونیکس"
+                    },
+                    "amountRial": {
+                      "type": "integer",
+                      "minimum": 10000,
+                      "maximum": 100000000,
+                      "description": "مبلغ واریزی به ریال"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url",
+                    "expiresAt",
+                    "amountRial"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/telegram/webhook": {
+      "post": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "اعلان خصوصی ربات پرداخت تلگرام",
+        "operationId": "postApiTelegramWebhook",
+        "description": "ویژهٔ سرور تلگرام با هدر مخفی. عکس رسید یا اعلام پرداخت موجب افزایش اعتبار نمی‌شود. بررسی تنها با پاسخ مستقیم مسئول تعیین‌شده به پیام رسید انجام می‌شود. نیازی به کوکی یا Origin نیست.",
+        "security": [
+          {
+            "TelegramWebhook": []
+          }
+        ],
+        "x-source": "app/api/telegram/webhook/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "update_id": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "message": {
+                    "type": "object"
+                  },
+                  "callback_query": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "update_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "اعلان دریافت شد",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "503": {
             "$ref": "#/components/responses/503"
@@ -9798,16 +10909,169 @@
           }
         }
       }
+    },
+    "/api/jobs/event-posters": {
+      "get": {
+        "tags": [
+          "مدیریت سریع"
+        ],
+        "security": [
+          {
+            "PosterJob": []
+          }
+        ],
+        "x-source": "app/api/jobs/event-posters/route.ts",
+        "summary": "پوسترهای اصلی رویدادهای فعال پنل داده",
+        "operationId": "listEventPosters",
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "posters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "eventId": {
+                            "type": "string"
+                          },
+                          "externalId": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "city": {
+                            "type": "string"
+                          },
+                          "card": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "framed": {
+                            "type": "boolean"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "دسترسی نامعتبر"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "مدیریت سریع"
+        ],
+        "security": [
+          {
+            "PosterJob": []
+          }
+        ],
+        "x-source": "app/api/jobs/event-posters/route.ts",
+        "summary": "ثبت کاور بر اساس شناسهٔ نسخهٔ پوستر",
+        "operationId": "publishEventPoster",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data",
+                  "card"
+                ],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "description": "رشتهٔ JSON شامل فیلد id",
+                    "example": "{\"id\":\"0123456789abcdef01234567\"}"
+                  },
+                  "card": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPG، PNG یا WebP تا ۵ مگابایت"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "card": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "شناسه یا تصویر نامعتبر"
+          },
+          "401": {
+            "description": "دسترسی نامعتبر"
+          },
+          "404": {
+            "description": "رویداد پیدا نشد"
+          },
+          "409": {
+            "description": "تداخل با تغییر تصویر یا اطلاعات رویداد"
+          },
+          "413": {
+            "description": "حجم بیش از حد مجاز"
+          }
+        }
+      }
     }
   },
   "components": {
     "securitySchemes": {
-    "ManshaBuyer": {
-      "type": "apiKey",
-      "in": "cookie",
-      "name": "hg_mansha_receipt",
-      "description": "کوکی HttpOnly مرورگر خریدار سفارش مهمان منشأ"
-    },
+      "ManshaBuyer": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "hg_mansha_receipt",
+        "description": "کوکی HttpOnly مرورگر خریدار سفارش مهمان منشأ"
+      },
+      "TelegramWebhook": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Telegram-Bot-Api-Secret-Token",
+        "description": "راز مستقل وب‌هوک پرداخت تلگرام با حداقل ۳۲ نویسه"
+      },
       "SessionCookie": {
         "type": "apiKey",
         "in": "cookie",
@@ -9840,6 +11104,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "EVENT_SYNC_JOB_SECRET مستقل با حداقل ۳۲ نویسه؛ فقط برای پردازش همگام‌سازی شیت."
+      },
+      "PosterJob": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "دسترسی اختصاصی سرویس پوستر برای همان محیط"
       }
     },
     "parameters": {
@@ -9937,6 +11206,282 @@
       }
     },
     "schemas": {
+      "CommunityVenue": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "cuisine": {
+            "type": "string",
+            "enum": [
+              "iranian",
+              "pizza",
+              "burger"
+            ]
+          },
+          "averagePrice": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000,
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "maxItems": 10
+          },
+          "menuUrl": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cafe",
+                "restaurant"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "kinds"
+        ]
+      },
+      "CommunityReview": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "nullable": true
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "DatePlanSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "banner": {
+            "type": "string",
+            "enum": [
+              "evening",
+              "iranian",
+              "pizza",
+              "burger",
+              "coffee",
+              "games",
+              "art",
+              "music",
+              "books"
+            ]
+          },
+          "startsAt": {
+            "type": "integer"
+          },
+          "cancelledAt": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "host",
+              "accepted",
+              "declined",
+              "invited"
+            ]
+          }
+        }
+      },
+      "DatePlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "banner": {
+            "type": "string",
+            "enum": [
+              "evening",
+              "iranian",
+              "pizza",
+              "burger",
+              "coffee",
+              "games",
+              "art",
+              "music",
+              "books"
+            ]
+          },
+          "startsAt": {
+            "type": "integer"
+          },
+          "cancelledAt": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "host",
+              "accepted",
+              "declined",
+              "invited"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inviteToken": {
+            "type": "string",
+            "description": "فقط میزبان"
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "venue",
+                    "event",
+                    "activity"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "serverNow": {
+            "type": "integer"
+          }
+        }
+      },
+      "DatePlanInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1200
+          },
+          "date": {
+            "type": "string",
+            "description": "تاریخ شمسی سال/ماه/روز"
+          },
+          "time": {
+            "type": "string",
+            "description": "ساعت و دقیقه به وقت تهران"
+          },
+          "banner": {
+            "type": "string",
+            "enum": [
+              "evening",
+              "iranian",
+              "pizza",
+              "burger",
+              "coffee",
+              "games",
+              "art",
+              "music",
+              "books"
+            ]
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "venue",
+                    "event",
+                    "activity"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "maxItems": 12,
+            "description": "شناسه برای مکان و رویداد و نام برای فعالیت"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "date",
+          "time",
+          "banner",
+          "stops"
+        ]
+      },
       "Error": {
         "type": "object",
         "properties": {
@@ -14085,7 +15630,7 @@
               "type": "object",
               "additionalProperties": true
             },
-            "description": "رویدادهای منتخب پنل داده با external_id، source، page_url، image_url، عنوان، شهر، تاریخ‌ها و مکان."
+            "description": "رویدادهای منتخب پنل داده با external_id، source، page_url، image_url، عنوان، شهر، تاریخ‌ها و مکان. فهرست اختیاری image_alternatives حداکثر دو نشانی تصویر دیگر از همان رویداد را برای جایگزینی فایل نامعتبر می‌پذیرد."
           },
           "retain": {
             "type": "array",
@@ -14441,8 +15986,17 @@
           "amount": {
             "description": "جایزهٔ تازهٔ بازی ۱۰۰٬۰۰۰ اعتبار است. ردیف تاریخی ۱۰۰ اعتباری و اصلاح ۹۹٬۹۰۰ اعتباری آن جداگانه ثبت می‌شوند.",
             "oneOf": [
-              { "type": "integer", "enum": [100] },
-              { "type": "integer", "minimum": 1000, "maximum": 10000000 }
+              {
+                "type": "integer",
+                "enum": [
+                  100
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000000
+              }
             ]
           },
           "status": {
@@ -14504,6 +16058,10 @@
           "maxBalance": {
             "type": "integer",
             "example": 10000000
+          },
+          "telegramAvailable": {
+            "type": "boolean",
+            "description": "امکان افزایش اعتبار با ربات برای کاربر فعلی در پاسخ GET /api/wallet"
           },
           "topUpAvailable": {
             "type": "boolean",

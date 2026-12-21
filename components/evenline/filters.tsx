@@ -32,7 +32,7 @@ export function Filters() {
   // Keep an existing selection available while the catalog is loading or changes.
   if (draft.city !== "all" && draft.city !== "nearby" && !cities.includes(draft.city)) cities.push(draft.city);
   return <main className="el-filters"><header className="el-header el-filters-header">
-    <AppLink href={fromMap ? mapHref : "/events"} className="el-icon-button" aria-label={copy.close}><FigmaIcon screen={34} name="x" /></AppLink>
+    <AppLink href={fromMap ? mapHref : "/"} className="el-icon-button" aria-label={copy.close}><FigmaIcon screen={34} name="x" /></AppLink>
     <h1>{copy.filters}</h1>
   </header><form onSubmit={e => { e.preventDefault(); updateFilters(draft); navigate(fromMap ? mapHref : "/events?view=all"); }}>
     <div className="el-filter-content">

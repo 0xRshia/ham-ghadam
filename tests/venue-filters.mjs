@@ -8,7 +8,7 @@ import { nodeSourceModules } from "./node-source-module.mjs";
 
 const directory = mkdtempSync(join(tmpdir(), "hamghadam-venue-filters-"));
 const load = nodeSourceModules(directory);
-const [{ countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS }, { formatVenueDistance, getVenueDistanceKm }] =
+const [{ countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS, popularVenues, venueMapHref, venueFiltersFromParams }, { formatVenueDistance, getVenueDistanceKm }] =
   await Promise.all([load("lib/venue-filters.ts"), load("lib/venue-catalog.ts")])
     .finally(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -45,6 +45,41 @@ assert.equal(formatVenueDistance(12.5), "۱۲٫۵ کیلومتر");
 assert.equal(countVenueFilters({ ...INITIAL_VENUE_FILTERS, query: "الف", sort: "price", priceLevel: 1, amenities: ["cozy", "smoke_allowed"] }), 5);
 assert.equal(countVenueFilters(INITIAL_VENUE_FILTERS), 0);
 assert.deepEqual(venues.map(venue => venue.id), originalIds, "Filtering and sorting do not mutate the catalog");
+
+const places = [
+  { ...venues[0], address: "تهران، سعادت آباد", image: "/1", reviewRating: { likedPercent: 100, reviewCount: 1 } },
+  { ...venues[1], address: "Saadat-Abad, Tehran", image: "/2", reviewRating: { likedPercent: 75, reviewCount: 12 }, menuUrl: "/menu" },
+  { ...venues[2], name: "عمارت منشا", image: "/3", reviewRating: { likedPercent: 90, reviewCount: 5 } },
+  { ...venues[3], name: "کافه سعادت آباد" },
+];
+const selected = (filters, position, saved) => filterVenues(places, { ...INITIAL_VENUE_FILTERS, ...filters }, position, saved).map(venue => venue.id);
+assert.deepEqual(selected({ area: "سعادت‌آباد" }), ["unknown", "restaurant"], "Area labels match multilingual address tokens only");
+assert.deepEqual(selected({ withMenu: true }), ["restaurant", "both"], "Menus include both the in-app and external providers");
+assert.deepEqual(selected({ minLikes: 90 }), ["unknown", "both"]);
+assert.deepEqual(selected({ savedOnly: true }, null, new Set(["cafe"])), ["cafe"]);
+assert.deepEqual(selected({ radiusKm: 1 }, { lat: 0, lng: 0 }), ["both"]);
+assert.deepEqual(selected({ radiusKm: 1 }), [], "A distance filter requires a known center");
+assert.deepEqual(popularVenues(places).map(place => place.id), ["restaurant", "both"], "Popularity uses positive reactions with sufficient reviews");
+const active = { query: "کافه", kind: "cafe", area: "تجریش", withMenu: true, savedOnly: true, priceLevel: 1, minLikes: 70, amenities: ["cozy"], sort: "name", radiusKm: 0 };
+assert.equal(venueMapHref(INITIAL_VENUE_FILTERS), "/map?layer=places");
+assert.deepEqual(venueFiltersFromParams(Object.fromEntries(new URL(venueMapHref(active), "https://test.invalid").searchParams)), active);
+assert.deepEqual(venueFiltersFromParams({ q: ["x"], area: "__proto__", features: "unknown", kind: "x", price: "9", sort: "x", likes: "101" }), INITIAL_VENUE_FILTERS);
+
+const community = [
+  { ...venues[1], id: "pizza", name: "پیتزا", averagePrice: 300000, tags: ["گیاهی"], score: 4.5 },
+  { ...venues[1], id: "burger", cuisine: "burger", averagePrice: 200000, score: 3 },
+  venues[0], venues[2], venues[3],
+];
+const order = options => filterVenues(community, { ...INITIAL_VENUE_FILTERS, ...options }).map(venue => venue.id);
+assert.deepEqual(order({ sort: "price" }), ["burger", "pizza", "both", "cafe", "unknown"]);
+assert.deepEqual(order({ sort: "expensive" }), ["pizza", "burger", "cafe", "both", "unknown"]);
+assert.deepEqual(order({ maxPrice: 200000 }), ["burger"]);
+assert.deepEqual(order({ sort: "score", minScore: 4 }), ["pizza"]);
+assert.deepEqual(order({ cuisine: "burger" }), ["burger"]);
+assert.deepEqual(order({ query: "گياهي" }), ["pizza"]);
+assert.deepEqual(order({ cuisine: "pizza" }), ["pizza"]);
+const foodFilter = { ...INITIAL_VENUE_FILTERS, minScore: 4, cuisine: "iranian", sort: "expensive", maxPrice: 500000 };
+assert.deepEqual(venueFiltersFromParams(Object.fromEntries(new URL(venueMapHref(foodFilter), "https://test.invalid").searchParams)), foodFilter);
 
 // The public export contains qualitative reactions. A venue with only neutral
 // and negative reactions has a measured zero. An unrated venue has no rating.

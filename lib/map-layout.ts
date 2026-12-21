@@ -1,5 +1,13 @@
 export type MapPadding = { top: number; bottom: number; left: number; right: number };
 
+// Web Mercator's local scale. The vector and raster providers use different
+// world widths at zoom zero. Clamp the drawing for extremely high zooms.
+export function mapRadiusPixels(radiusKm: number, lat: number, zoom: number, vector: boolean) {
+  const worldPixels = (vector ? 512 : 256) * 2 ** zoom;
+  const circumference = 2 * Math.PI * 6371 * Math.cos(Math.min(85, Math.abs(lat)) * Math.PI / 180);
+  return Math.min(8192, radiusKm * worldPixels / circumference);
+}
+
 export function mapHeaderBottom(height: number, safeTop = 0) {
   return safeTop + (height <= 500 ? 8 : 16) + 56 + (height <= 420 ? 0 : height <= 500 ? 48 : 56);
 }

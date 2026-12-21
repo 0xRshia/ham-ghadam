@@ -1,0 +1,18 @@
+.fields, .fields fieldset { display: grid; gap: 16px; min-inline-size: 0; }
+.fields label, .fields legend { display: grid; gap: 6px; font-weight: var(--weight-semibold); }
+.fields :is(input,textarea,select) {
+  inline-size: 100%; min-inline-size: 0; padding: 12px 14px; min-block-size: 48px;
+  font-weight: var(--weight-regular); background: var(--el-inset); color: var(--el-text); border: none; border-radius: 14px;
+}
+.fields textarea { resize: vertical; }
+.fields small, .review time { color: var(--el-greyscale-500); font-size: 12px; }
+:global(.dark) .fields small, :global(.dark) .review time { color: var(--el-greyscale-400); }
+.stars { display: flex; gap: 2px; }
+.stars button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer; }
+.stars button :global(.lucide) { color: var(--el-highlight-text, var(--primary-text)); }
+.review { padding-block: 14px; border-block-end: 1px solid var(--el-border); overflow-wrap: anywhere; }
+.review p { white-space: pre-wrap; margin-block-start: 6px; }
+.review header, .pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.review header span, .score { color: var(--el-highlight-text); font-weight: var(--weight-bold); }
+.review time { margin-inline-start: auto; }
+.pages button { min-block-size: 44px; color: var(--el-highlight-text); }

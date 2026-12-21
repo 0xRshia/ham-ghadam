@@ -1,28 +1,3 @@
-.section {
-  margin: var(--el-space-16) var(--el-gutter) var(--el-space-24);
-  display: flex;
-  flex-direction: column;
-  gap: var(--el-space-12);
-}
-
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--el-space-8);
-}
-
-.sectionHeader h3 {
-  font-size: var(--el-font-16);
-  font-weight: var(--weight-bold);
-}
-
-.sectionLink {
-  font-size: var(--el-font-12);
-  color: var(--el-accent);
-  font-weight: var(--weight-medium);
-}
-
 .pageBody {
   padding: var(--el-space-16) var(--el-gutter) var(--el-space-32);
   display: flex;

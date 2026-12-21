@@ -28,6 +28,7 @@ work
 docs/figma
 blog
 tools/invara-crawler
+poster-panel
 .openai/*
 !.openai/hosting.json
 # Deployment state is generated beside archived sources, after the image build.

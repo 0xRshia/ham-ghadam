@@ -44,18 +44,28 @@ function EventCards({ events, compact = false }: { events: LandingEvent[]; compa
         onError: (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.removeAttribute("srcset"),
         style: framingStyle(event.framing),
       };
-      return <a key={event.id} href={event.href} className={poster ? "event-card" : "event-card without-poster"}>
+      const label = compact ? "جزئیات رویداد" : event.featuredLabel;
+      return <a key={event.id} href={event.href}
+        aria-label={[event.title, event.city, event.venue, event.scheduleDate, event.scheduleTime, label].filter(Boolean).join("، ")}
+        className={`event-card${poster ? "" : " without-poster"}${!compact && event.soldOut ? " sold-out" : ""}`}>
         <span className="event-print">
           {poster && <img className="poster" {...poster} loading="lazy" decoding="async" alt="" />}
         </span>
+        {!compact && event.badge && <span className="event-badge" aria-hidden="true">
+          <strong>{event.badge.day}</strong><span>{event.badge.month}</span>
+        </span>}
         <div className="event-details">
           <h3>{event.title}</h3>
-          <div className="event-schedule"><span>{event.scheduleDate}</span><bdi dir="rtl">{event.scheduleTime}</bdi></div>
+          <div className="event-schedule">
+            {(compact || !event.badge || event.showScheduleDate) && <span className="event-date">{event.scheduleDate}</span>}
+            {!compact && <span className="event-city">{event.city}</span>}
+            <bdi dir="rtl">{event.scheduleTime}</bdi>
+          </div>
           <div className="event-bottom">
             <span className="event-meta"><Icon name="pin" className="ico" /><span>{event.city}</span>
               {compact && event.venue && <span className="sr-only">{event.venue}</span>}
             </span>
-            <span className="event-cta">جزئیات رویداد</span>
+            <span className="event-cta">{label}</span>
           </div>
         </div>
       </a>;

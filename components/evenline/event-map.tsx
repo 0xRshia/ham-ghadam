@@ -2,29 +2,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type * as Leaflet from "leaflet";
 import { AppLink, useAppNavigate } from "@/components/event/app-navigation";
-import { Home, ChevronUp, ChevronDown } from "lucide-react";
+import { Home, ChevronUp, ChevronDown, Search } from "lucide-react";
+import { useVenueFavorites } from "@/hooks/use-venue-favorites";
 import { useEventBrowse } from "@/components/event/event-browse-provider";
 import { useEventCatalog } from "@/hooks/use-event-catalog";
 import { useCatalogClock } from "@/hooks/use-catalog-clock";
-import { useResource } from "@/hooks/use-resource";
+import { useVenueCatalog } from "@/hooks/use-venue-catalog";
 import { useVenueLocation } from "@/hooks/use-venue-location";
 import { trackAnalytics } from "@/lib/analytics-client";
 import { defaultCatalogFilters, filterEvents, hasEventCoordinates as hasCoordinates } from "@/lib/event-catalog";
 import type { MapConfiguration } from "@/lib/map-configuration";
-import { countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS } from "@/lib/venue-filters";
-import { hasVenueCoordinates, VENUE_CATALOG_URL, type Venue, type VenueCatalog } from "@/lib/venue-catalog";
+import { countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS, type VenueFilterState } from "@/lib/venue-filters";
+import { hasVenueCoordinates, type Venue } from "@/lib/venue-catalog";
 import { fa } from "@/lib/types";
-import { copy, categoryCopy } from "@/locales/fa";
+import { copy, categoryCopy, venueFilterCopy } from "@/locales/fa";
 import { FigmaIcon } from "./source-icon";
 import { EventCard } from "./event-card";
 import { Button, ErrorState, LoadingState } from "./primitives";
-import { createMapPoster, type MapMarkerItem } from "./map-poster-marker";
+import { createMapPoster, mapRepresentative, type MapMarkerItem } from "./map-poster-marker";
+import markerStyles from "./map-photos.module.css";
 import { clusterMapEvents } from "@/lib/map-clusters";
 import { MinimalMapCanvas } from "./minimal-map-canvas";
 import { VuesaxIcon } from "./vuesax-icon";
 import { VenueFilters } from "./venue-filters";
 import { VenueResults } from "./venue-results";
-import { clampMapPadding, mapDrawerHeights, mapFitPadding } from "@/lib/map-layout";
+import { clampMapPadding, mapDrawerHeights, mapFitPadding, mapRadiusPixels } from "@/lib/map-layout";
 
 type Point = { lat: number; lng: number };
 type LocatedMapMarker = MapMarkerItem & Point;
@@ -45,7 +47,7 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
   view: MapView;
   selected: string | null;
   onSelect: (id: string) => void;
-  onMove: (point: Point) => void;
+  onMove: (point: Point, zoom: number) => void;
   selectLocation: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -77,7 +79,7 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
       tiles.addTo(map);
       map.on("moveend", () => {
         const center = map!.getCenter().wrap();
-        callbacks.current.onMove({ lat: center.lat, lng: center.lng });
+        callbacks.current.onMove({ lat: center.lat, lng: center.lng }, map!.getZoom());
       });
       observer = new ResizeObserver(() => { if (active) map?.invalidateSize({ pan: false }); });
       observer.observe(container.current);
@@ -98,11 +100,11 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
       markers.clearLayers();
       const size = map.getSize();
       const clusters = clusterMapEvents(events, item => map.latLngToContainerPoint([item.lat, item.lng]), 76,
-        { width: size.x, height: size.y, shouldCull: item => item.kind === "venue" });
+        { width: size.x, height: size.y, shouldCull: () => true });
       for (const cluster of clusters) {
         const button = createMapPoster(cluster.items, selected, map.getCenter().wrap());
         const select = () => {
-          const event = cluster.items.find(item => item.id === selected) ?? cluster.items[0];
+          const event = mapRepresentative(cluster.items, selected);
           if (cluster.items.length > 1 && map.getZoom() < 17) {
             map.setView([cluster.lat, cluster.lng], Math.min(17, map.getZoom() + 3), { animate: false });
           } else map.setView([event.lat, event.lng], Math.max(14, map.getZoom()), { animate: false });
@@ -111,7 +113,7 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
         button.addEventListener("click", event => { event.stopPropagation(); select(); });
         L.marker([cluster.lat, cluster.lng], {
           keyboard: false, bubblingMouseEvents: false,
-          icon: L.divIcon({ html: button, className: "el-map-poster-host", iconSize: [104, 44], iconAnchor: [52, 22] }),
+          icon: L.divIcon({ html: button, className: "el-map-poster-host", iconSize: [76, 76], iconAnchor: [38, 38] }),
           zIndexOffset: cluster.items.some(event => event.id === selected) ? 1000 : 0,
         }).addTo(markers);
       }
@@ -144,12 +146,13 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
   </>;
 }
 
-export function EventMap({ configuration, introductory = false, homeHref = "/", initialLayer = "events", initialVenueId }: {
+export function EventMap({ configuration, introductory = false, homeHref = "/", initialLayer = "events", initialVenueId, initialVenueFilters }: {
   configuration: MapConfiguration;
   introductory?: boolean;
   homeHref?: "/" | "/?layout=v2";
   initialLayer?: MapLayer;
   initialVenueId?: string;
+  initialVenueFilters?: VenueFilterState;
 }) {
   const navigate = useAppNavigate();
   const { filters, updateFilters, completeMapIntroduction } = useEventBrowse();
@@ -165,10 +168,12 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const [selectLocation, setSelectLocation] = useState(introductory);
   const [selected, setSelected] = useState<string | null>(initialVenueId ?? null);
   const [placesRequested, setPlacesRequested] = useState(initialLayer === "places");
-  const [venueFilters, setVenueFilters] = useState(INITIAL_VENUE_FILTERS);
+  const [venueFilters, setVenueFilters] = useState(initialVenueFilters ?? INITIAL_VENUE_FILTERS);
   const [venueFiltersOpen, setVenueFiltersOpen] = useState(false);
-  const venueResource = useResource<VenueCatalog>(placesRequested ? VENUE_CATALOG_URL : null);
+  const venueResource = useVenueCatalog(placesRequested);
   const [point, setPoint] = useState<Point | null>(filters.point);
+  const [zoom, setZoom] = useState(0);
+  const venueFavorites = useVenueFavorites();
   const [requestedView, setRequestedView] = useState<MapView | null>(null);
   const [locationError, setLocationError] = useState("");
   const [locating, setLocating] = useState(false);
@@ -203,11 +208,13 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const showingPlaces = layer === "places" && !selectLocation;
   const venues = venueResource.data?.venues ?? noVenues;
   const venueFilterCount = countVenueFilters(venueFilters);
-  const venueSortPoint = venueFilters.sort === "distance" ? point : null;
-  const venueResults = useMemo(() => filterVenues(venues, venueFilters, venueSortPoint), [venues, venueFilters, venueSortPoint]);
+  const venueSortPoint = venueFilters.sort === "distance" || venueFilters.radiusKm ? point : null;
+  const venueResults = useMemo(() => filterVenues(venues, venueFilters, venueSortPoint, venueFavorites),
+    [venues, venueFilters, venueSortPoint, venueFavorites]);
   const venueMarkers = useMemo<LocatedMapMarker[]>(() => venueResults.filter(hasVenueCoordinates).map(venue => ({
     id: venue.id,
     title: venue.name,
+    image: venue.image,
     category: venueFilters.kind === "restaurant" ? "restaurant" : venue.kinds.includes("cafe") ? "cafe" : "restaurant",
     kind: "venue",
     lat: venue.lat,
@@ -217,9 +224,10 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const initialView = useMemo<MapView>(() => {
     if (showingPlaces && initialVenueId && !venues.length) return { points: [], initial: true };
     if (showingPlaces && initialVenue && hasVenueCoordinates(initialVenue)) return { points: [initialVenue], zoom: 17, initial: true };
+    if (showingPlaces && initialVenueFilters && countVenueFilters(initialVenueFilters)) return { points: venueMarkers, initial: true };
     if (filters.point) return { points: [filters.point], zoom: 14, initial: true };
     return { points: showingPlaces ? venueMarkers : cityEvents, initial: true };
-  }, [showingPlaces, initialVenueId, initialVenue, venues.length, filters.point, venueMarkers, cityEvents]);
+  }, [showingPlaces, initialVenueId, initialVenue, initialVenueFilters, venues.length, filters.point, venueMarkers, cityEvents]);
   // A viewport resize must not replay a previously requested camera movement.
   const view = requestedView ?? initialView;
   // Keep all matching markers visible; distance ranking must not move the map or hide pins.
@@ -230,7 +238,8 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const selectedMarker = showingPlaces ? selected : selectedEvent?.id ?? null;
   useEffect(() => { resultList.current?.scrollTo({ top: 0, behavior: "instant" }); }, [selectedMarker, showingPlaces]);
   const ordered = selectedEvent ? [selectedEvent, ...nearbyEvents.filter(event => event.id !== selected)] : nearbyEvents;
-  const onMove = useCallback((nextPoint: Point) => {
+  const onMove = useCallback((nextPoint: Point, nextZoom: number) => {
+    setZoom(nextZoom);
     setPoint(current => current?.lat === nextPoint.lat && current.lng === nextPoint.lng ? current : nextPoint);
     if (!selectLocation) return;
     setSelected(current => {
@@ -296,7 +305,13 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   }
   function toggleVenueFilters() {
     const open = !venueFiltersOpen || !drawerOpen;
-    setDrawerSnap(open ? "expanded" : "preview");
+    if (!open && venueFilters.radiusKm && point) {
+      const size = page.current?.getBoundingClientRect();
+      const desiredRadius = Math.min(size?.width ?? 375, size?.height ?? 760) * 0.4;
+      const scale = mapRadiusPixels(venueFilters.radiusKm, point.lat, 0, !!configuration.styleUrl);
+      setRequestedView({ points: [point], zoom: Math.min(17, Math.floor(Math.log2(desiredRadius / scale))) });
+    }
+    setDrawerSnap(open ? "expanded" : venueFilters.radiusKm ? "collapsed" : "preview");
     setVenueFiltersOpen(open);
     resultList.current?.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -372,9 +387,22 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
           {category.id === "all" ? copy.allResults : category.id === "art" ? copy.mapArtAndGalleries : category.label}
         </button>)}
       </div>}
+      {showingPlaces && !venueFiltersOpen && <form className={markerStyles.search} role="search" onSubmit={event => {
+        event.preventDefault();
+        if (venueMarkers.length && !venueFilters.radiusKm) setRequestedView({ points: venueMarkers });
+        setDrawerSnap("preview");
+      }}>
+        <Search size={18} aria-hidden="true" />
+        <input type="search" value={venueFilters.query} aria-label={venueFilterCopy.search} placeholder={venueFilterCopy.searchPlaceholder}
+          onChange={event => { setVenueFilters({ ...venueFilters, query: event.target.value }); setSelected(null); setDrawerSnap("preview"); }} />
+        {venueFilters.radiusKm > 0 && <button type="button" aria-label={venueFilterCopy.noRadius}
+          onClick={() => setVenueFilters({ ...venueFilters, radiusKm: 0 })}>{fa(venueFilters.radiusKm)} {copy.kilometers} ×</button>}
+      </form>}
     </header>
-    <div className="el-map-stage">
+    <div className={`el-map-stage ${markerStyles.photos}`}>
       {configuration.styleUrl ? <MinimalMapCanvas events={markers} configuration={configuration} view={view} selected={selectedMarker} onSelect={selectMarker} onMove={onMove} selectLocation={selectLocation} /> : <MapCanvas events={markers} configuration={configuration} view={view} selected={selectedMarker} onSelect={selectMarker} onMove={onMove} selectLocation={selectLocation} />}
+      {showingPlaces && point && venueFilters.radiusKm > 0 && <span className={markerStyles.radius} aria-hidden="true"
+        style={{ width: 2 * mapRadiusPixels(venueFilters.radiusKm, point.lat, zoom, !!configuration.styleUrl) }} />}
       {selectLocation && <span className="el-map-center-pin" aria-hidden="true"><span className="el-map-center-core" /></span>}
       <button className="el-map-locate" disabled={locating} aria-label={locating ? copy.mapLocating : copy.locationShort} aria-busy={locating} title={copy.locationShort} onClick={locate}><FigmaIcon screen={13} name="current-location" /></button>
       {!selectLocation && !showingPlaces && <button className="el-map-mode" onClick={() => { setSelectLocation(true); setDrawerSnap("collapsed"); }}><VuesaxIcon name="location" />{copy.mapChooseLocation}</button>}
@@ -398,7 +426,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
         </div>
         {venueResource.error ? <ErrorState message={venueResource.error} retry={venueResource.reload} /> : venueResource.loading ? <LoadingState /> : venueResults.length ?
           <>
-            {point && <p className="el-venue-map-distance-label">{copy.venueDistanceFromMap}</p>}
+            {point && !selectedMarker && <p className="el-venue-map-distance-label">{copy.venueDistanceFromMap}</p>}
             <VenueResults key={JSON.stringify(venueFilters)} venues={venueResults} selected={selectedMarker} origin={point} onShowOnMap={showVenueOnMap} />
           </> :
           <div className="el-map-places-empty"><VuesaxIcon name="coffee" /><p>{copy.noMatchingVenues}</p></div>}

@@ -85,6 +85,7 @@ try {
   assert.deepEqual(await ok('/api/ops/journal',journalAccess),{rows:[],total:0,page:1,pageSize:20});
   assert.deepEqual((await ok('/api/ops/journal?privateCounts=1',journalAccess)).privateCounts,{drafts:1,scheduled:0});
   assert.equal((await call('/blog/' + post.slug, {auth:false})).status,404);
+  assert.deepEqual(await ok('/api/magazine', {auth:false}), {posts:[]});
   assert.equal((await call('/admin/preview/' + post.id, {auth:false})).status,307);
   const preview = await call('/admin/preview/' + post.id);
   assert.equal(preview.status,200);
@@ -96,7 +97,9 @@ try {
   assert.equal((await call(media.url)).status,200);
   assert.equal((await call('/api/admin/media',{method:'POST',raw:Buffer.from('<svg/>'),type:'image/svg+xml'})).status,415);
   const inlineMedia = await ok('/api/admin/media', {method:'POST',raw:bytes,type:'image/png'});
-  post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,coverImage:media.url,coverAlt:'تصویر نارنجی آزمون',body:post.body+'\n\n![تصویر داخل متن آزمون]('+inlineMedia.url+')'}}})).post;
+  const pastedPhoto = '![h[اجرای زنده کومر](' + inlineMedia.url + ')';
+  post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,coverImage:media.url,coverAlt:'تصویر نارنجی آزمون',body:post.body+'\n\n![تصویر داخل متن آزمون]('+inlineMedia.url+')\n\n'+pastedPhoto}}})).post;
+  assert.ok(post.body.includes(pastedPhoto), 'the original draft is unchanged');
   assert.equal(post.status,'draft');
   const savedPreview = await call('/admin/preview/'+post.id);
   assert.equal(savedPreview.status,200);
@@ -114,6 +117,16 @@ try {
   assert.equal((await call('/admin/preview/'+post.id,{auth:false})).status,307);
   assert.equal((await call('/blog/'+post.slug,{auth:false})).status,404);
   post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,status:'published'}}})).post;
+  const magazine = await call('/api/magazine?view=home', {auth:false});
+  const [entry] = (await ok('/api/magazine', {auth:false})).posts;
+  assert.match(entry.searchTerms, /کومر/);
+  assert.ok(!entry.searchTerms.includes(inlineMedia.url.split('/').pop().split('-')[0]));
+  assert.ok(!('body' in entry));
+  assert.match(magazine.headers.get('cache-control'), /no-store/);
+  assert.deepEqual((await magazine.json()).posts, [{
+    slug: post.slug, href: '/blog/' + post.slug, title: post.title, category: post.category, author: post.author,
+    excerpt: post.excerpt, coverImage: media.url, coverAlt: post.coverAlt, minutes: 1,
+  }]);
   const journalPath = '/api/ops/journal?q=' + encodeURIComponent(base.title);
   const journalResponse = await call(journalPath,journalAccess);
   assert.match(journalResponse.headers.get('cache-control'),/no-store/);
@@ -158,6 +171,7 @@ try {
   assert.ok(html.includes('lang="fa" dir="rtl"'));
   assert.ok(!html.includes('<script>window.injection=true</script>'));
   assert.ok(html.includes('src="'+inlineMedia.url+'"'), 'published article retains the inline image from its saved draft');
+  assert.ok(html.includes('alt="اجرای زنده کومر"'), 'a damaged local photo opener renders as an image');
   const structured = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(match=>JSON.parse(match[1]));
   assert.ok(structured.some(item => item['@graph']?.some(node => node['@type']==='BlogPosting' && node.headline === post.title)));
   assert.equal((await call(media.url,{auth:false})).status,200);
@@ -186,6 +200,7 @@ try {
   assert.equal(scheduledResult.serverTime,new Date(scheduledResult.serverTime).toISOString());
   assert.ok(scheduled.publishedAt > scheduledResult.serverTime);
   assert.equal((await call('/blog/'+scheduled.slug,{auth:false})).status,404);
+  assert.deepEqual(await ok('/api/magazine', {auth:false}), {posts:[]}, 'Exclude scheduled and withdrawn posts');
   assert.ok(!(await (await call('/sitemap.xml',{auth:false})).text()).includes(scheduled.slug));
   const unpublished = await ok(journalPath + '&privateCounts=1',journalAccess);
   assert.deepEqual(unpublished.rows,[]);
@@ -213,6 +228,8 @@ try {
   assert.equal((await call('/blog/'+immediate.slug,{auth:false})).status,200);
   const pagePost = (await ok('/api/admin/posts',{method:'POST',body:{post:{...base,kind:'page',slug:'about-test',title:'دربارهٔ آزمون',status:'published'}}})).post;
   assert.equal((await call('/pages/'+pagePost.slug,{auth:false})).status,200);
+  const archive = await ok('/api/magazine', {auth:false});
+  assert.deepEqual(archive.posts.map(entry => entry.slug), [immediate.slug, scheduled.slug], 'Newest articles first, excluding pages');
   assert.ok((await ok('/api/ops/journal',journalAccess)).rows.some(row=>row.href==='/pages/'+pagePost.slug));
   let {settings,serverTime} = await ok('/api/admin/content');
   assert.equal(serverTime,new Date(serverTime).toISOString());

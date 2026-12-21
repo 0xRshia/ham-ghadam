@@ -16,5 +16,5 @@ export function HomeEntry({ layout }: { layout: "v1" | "v2" }) {
   }, [mapIntroductionCompleted, navigate, layout]);
 
   // Match server/hydration markup and avoid flashing the home page before redirect.
-  return mapIntroductionCompleted ? <Catalog layout={layout} /> : <main><LoadingState /></main>;
+  return mapIntroductionCompleted ? <Catalog layout={layout} /> : <main className="el-discovery"><LoadingState /></main>;
 }

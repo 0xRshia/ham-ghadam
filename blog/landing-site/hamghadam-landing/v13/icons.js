@@ -1,0 +1,50 @@
+export const icons = {
+  bolt: '<path d="M13.5 2 4 13h7l-.5 9L20 10h-7Z"/>',
+  music:
+    '<path d="M9 17V5l12-3v13M9 9l12-3"/><ellipse cx="5.5" cy="17.8" rx="3.5" ry="2.8"/><ellipse cx="17.5" cy="15.2" rx="3.5" ry="2.8"/>',
+  brush: '<path d="M9 13C12 8 19 1 21 3s-5 9-10 12m-2-2c-6-1-4 5-7 7 6 2 11-1 9-5Z"/>',
+  film: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/>',
+  book: '<path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1Zm10 1v14"/>',
+  sport: '<path d="M5 7v10M2 10v4m17-7v10m3-7v4M5 12h14M8 5v14m8-14v14"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="5"/><path stroke-width="3" d="M8 8h.1m7.9 0h.1m-4.1 4h.1M8 16h.1m7.9 0h.1"/>',
+  target:
+    '<circle cx="12" cy="12" r="8"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+  ticket:
+    '<path d="M4 5h16q1 0 1 1v3a3 3 0 0 0 0 6v3q0 1-1 1H3V15a3 3 0 0 0 0-6V6q0-1 1-1Z"/><path d="M15 5v2m0 4v2m0 4v2"/>',
+  enlarge: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+  arrow: '<path d="M2 12h19m-8-7 8 7-8 7"/>',
+  home: '<path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/>',
+  map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/>',
+  cafe: '<path d="M3 9h14v5q0 6-7 6t-7-6zm14 1h1a3 3 0 1 1 0 6h-1M2 21h18M6 2q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2"/>',
+  date: '<rect x="3" y="4.5" width="18" height="17" rx="5"/><path d="M7.5 2v5m9-5v5M12 12c-2-3-6-.3-3.7 2.4L12 18l3.7-3.6C18 11.7 14 9 12 12Z"/>',
+  calendar:
+    '<rect x="3" y="4.5" width="18" height="17" rx="4"/><path d="M7 2v5m10-5v5M3 10h18M8 14h.2m3.8 0h.2m3.8 0h.2m-8.2 3.5h.2m3.8 0h.2"/>',
+  pin: '<path d="M20 10c0 5.2-6.4 11.5-8 11.5S4 15.2 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',
+  pinSolid:
+    '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 1.4a9.1 9.1 0 0 0-9.1 9.1c0 5.2 7.4 11.8 9.1 11.8s9.1-6.6 9.1-11.8A9.1 9.1 0 0 0 12 1.4Zm0 5.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7Z"/>',
+  heart: '<path d="M12 21C10 20 2 14 2 8.7a5.5 5.5 0 0 1 10-3.2 5.5 5.5 0 0 1 10 3.2C22 14 14 20 12 21Z"/>',
+  bookmark: '<path d="M5 6q0-3 3-3h8q3 0 3 3v15l-7-5-7 5z"/>',
+  search: '<circle cx="10.7" cy="10.7" r="7.8"/><path d="m16.6 16.6 4.7 4.7"/>',
+  filter: '<path d="M2 7h10m6 0h4M2 17h4m6 0h10"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/>',
+  bell: '<path d="M18.8 9a6.8 6.8 0 0 0-13.6 0c0 4-1.4 5-1.9 6.4S3.6 18 5 18h14c1.5 0 2.2-1.2 1.7-2.6S18.8 13 18.8 9ZM10 21q2 2 4 0"/>',
+  user: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3.1"/><path d="M5.5 19c2-6.5 11-6.5 13 0"/>',
+  moon: '<path d="M21.6 13.8A9.65 9.65 0 0 1 10.2 2.4a9.65 9.65 0 1 0 11.4 11.4Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  left: '<path d="m15 5-7 7 7 7"/>',
+  right: '<path d="m9 5 7 7-7 7"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  x: '<path d="m6 6 12 12M6 18 18 6"/>',
+  tick: '<path d="m4 12 5 5L20 6"/>',
+  reviewStar:
+    '<path fill="currentColor" stroke="currentColor" stroke-width="2" d="M12 2.2 15 8.4 21.9 9.4 17 14.3 18.1 21.1 12 17.9 5.9 21.1 7 14.3 2.1 9.4 9 8.4Z"/>',
+  star: '<path d="M9 3c1 7 2 8 8 9-6 1-7 2-8 9-1-7-2-8-8-9 6-1 7-2 8-9Z" fill="currentColor" stroke="none"/><path d="M18 1q.5 4 5 5-4.5 1-5 5-.5-4-5-5 4.5-1 5-5Zm0 14q.5 3 4 4-3.5.5-4 4-.5-3.5-4-4 3.5-1 4-4Z" fill="currentColor" stroke="none"/>',
+  time: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>',
+  trash: '<path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/>',
+  wallet:
+    '<path d="M20 11V9q0-2-2-2H5a2 2 0 0 1 0-4h12M3 5v13a3 3 0 0 0 3 3h12q2 0 2-2v-2"/><rect x="14" y="11" width="8" height="6" rx="2"/>',
+  share: '<path d="M12 15V2M7 7l5-5 5 5M5 10H3v11h18V10h-2"/>',
+};
