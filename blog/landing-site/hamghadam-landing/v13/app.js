@@ -232,7 +232,21 @@ document.addEventListener(
 
 let feedState = "loading";
 async function loadEvents() {
+  // WebKit cancels pending requests before pagehide when a card opens the app.
+  // Do not start another request from a document that is being unloaded.
+  let leaving = false;
+  const onLeave = () => { leaving = true; };
+  window.addEventListener("beforeunload", onLeave, { once: true });
+  try {
+    await readEvents(() => leaving);
+  } finally {
+    window.removeEventListener("beforeunload", onLeave);
+    if (leaving && feedState !== "ready") feedState = "interrupted";
+  }
+}
+async function readEvents(leaving) {
   for (const path of ["/hamghadam-landing/events.json", "/api/landing-events"]) {
+    if (leaving()) return;
     try {
       const response = await fetch(path, { credentials: "omit", signal: AbortSignal.timeout(12000) });
       if (!response.ok) continue;
@@ -1740,6 +1754,9 @@ async function start() {
   }
 }
 window.addEventListener("scroll", markSection, { passive: true });
+window.addEventListener("pageshow", () => {
+  if (feedState === "interrupted") actions.retry();
+});
 window.addEventListener("storage", (e) => {
   if (e.key === key) {
     try {
