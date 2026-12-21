@@ -98,9 +98,14 @@ try {
   await marked.click();
   assert.equal(await page.locator(".el-booking-card").count(), 1, "Undated entry passes are not event sessions");
   await page.getByRole("button", { name: "انتخاب تاریخ" }).click();
-  await page.locator("dialog[open] table button").first().click();
+  // Selecting an already selected day clears the filter. Tomorrow can be the
+  // first day of the Persian month, so pick another day in that case.
+  const firstDaySelected = await marked.locator("strong").innerText() === "۱";
+  const calendarDays = page.locator("dialog[open] table button");
+  assert.equal(await calendarDays.first().innerText(), "۱");
+  await calendarDays.nth(firstDaySelected ? 1 : 0).click();
   await page.locator("dialog").waitFor({ state: "hidden" });
-  assert.equal(await page.locator(".el-calendar-dates [aria-pressed=true] strong").innerText(), "۱");
+  assert.equal(await page.locator(".el-calendar-dates [aria-pressed=true] strong").innerText(), firstDaySelected ? "۲" : "۱");
   await page.getByRole("button", { name: "انتخاب تاریخ" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "همهٔ روزها" }).click();
   assert.equal(await page.locator(".el-booking-card").count(), 3);
