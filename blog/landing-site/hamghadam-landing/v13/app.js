@@ -50,54 +50,34 @@ const plans = [
   {
     id: "p0",
     name: "قهوه و قدم‌زدن",
-    src: "/hamghadam-landing/v13/assets/date0.webp",
+    src: "/hamghadam-landing/v13/weekend/WebP/small/06-walk.webp",
     venueId: "c1",
     time: "۱ تا ۲ ساعت",
     desc: "کریم‌خان",
-    steps: [
-      "از کافه سکوی ۹ و سه چهارم دو تا قهوه بگیرین.",
-      "توی کریم‌خان قدم بزنین و هر کدوم یه سوژه برای عکس یادگاری پیدا کنین.",
-    ],
-    cost: "دو نوشیدنی، بسته به سفارش",
   },
   {
     id: "p1",
     name: "گالری و کافه",
-    src: "/hamghadam-landing/v13/assets/date1.webp",
+    src: "/hamghadam-landing/v13/weekend/WebP/small/07-gallery.webp",
     venueId: "c0",
     time: "۲ تا ۳ ساعت",
     desc: "گالری عصر",
-    steps: [
-      "به گالری عصر برین و هر کدوم یک اثر انتخاب کنین. انتخابتون رو پیش خودتون نگه دارین.",
-      "به خانه ۱۳۰۷ برین و سعی کنین انتخاب همدیگه رو حدس بزنین.",
-    ],
-    cost: "ورودی گالری در صورت وجود و سفارش کافه",
   },
   {
     id: "p2",
     name: "شب بازی",
-    src: "/hamghadam-landing/v13/assets/date2.webp",
+    src: "/hamghadam-landing/v13/weekend/WebP/small/08-cards.webp",
     venueId: "c5",
     time: "حدود ۲ ساعت",
     desc: "کافه بیستروپاپ",
-    steps: [
-      "یه بازی کارتی دونفره همراهتون ببرین و توی کافه بیستروپاپ سه دست بازی کنین.",
-      "برنده دسر مشترک رو انتخاب می‌کنه و نفر دوم، بازی قرار بعدی رو.",
-    ],
-    cost: "بسته به سفارش کافه",
   },
   {
     id: "p3",
     name: "شام دونفره",
-    src: "/hamghadam-landing/v13/assets/date3.webp",
+    src: "/hamghadam-landing/v13/weekend/WebP/small/09-dinner.webp",
     venueId: "c3",
     time: "۱ تا ۲ ساعت",
     desc: "رستوران بنفشی",
-    steps: [
-      "توی رستوران بنفشی دو غذای متفاوت انتخاب کنین و طعم هر دو رو امتحان کنین.",
-      "هر کدوم اسم یه مقصد رو روی دستمال بنویسین و با هم برای سفر بعدی تصمیم بگیرین.",
-    ],
-    cost: "دو غذای اصلی، بسته به سفارش",
   },
 ];
 // Day numbers use midnight in Tehran. Intl supplies Persian month boundaries and leap years.
@@ -146,7 +126,7 @@ const events = [],
 function indexItem(e) {
   if (e.map) {
     const pair = new URL(e.map).searchParams.get("query")?.split(",").map(Number);
-    if (pair?.length === 2 && pair.every(Number.isFinite)) e.geo = pair;
+    if (pair?.length === 2 && pair.every(Number.isFinite) && Math.abs(pair[0]) <= 85 && Math.abs(pair[1]) <= 180) e.geo = pair;
   }
   if (e.rate) e.approval = en(e.rate).match(/\d+/g).map(Number);
   e.text = norm(
@@ -393,6 +373,9 @@ function meta(e) {
     "</span>"
   );
 }
+function itemUrl(e) {
+  return HG_ORIGIN + (e.venueId ? "/?idea=" + e.id.slice(1) : e.link);
+}
 function card(e, i = 9) {
   const plan = !!e.venueId,
     event = !plan && !e.venue;
@@ -413,7 +396,7 @@ function card(e, i = 9) {
         ')"'
       : "";
   return (
-    '<article class="card"><button class="card-main" data-item="' +
+    '<article class="card"><a class="card-main" href="' + esc(itemUrl(e)) + '" data-item="' +
     e.id +
     '"><span class="' +
     media +
@@ -430,7 +413,7 @@ function card(e, i = 9) {
     "</h3>" +
     (plan ? '<p class="date-caption">' + e.desc + " · <span>" + e.time + "</span></p>" : meta(e)) +
     (event && money(e.priceToman) ? "<small>" + money(e.priceToman) + "</small>" : "") +
-    "</button>" +
+    "</a>" +
     mark(e) +
     "</article>"
   );
@@ -446,7 +429,7 @@ function compact(e, mode = "saved", selected = false) {
     (selected ? "chosen" : "") +
     '" data-row="' +
     e.id +
-    '"><button class="tiny-img" data-item="' +
+    '"><a class="tiny-img" href="' + esc(itemUrl(e)) + '" data-item="' +
     e.id +
     '" aria-label="جزئیات ' +
     esc(e.name) +
@@ -454,12 +437,12 @@ function compact(e, mode = "saved", selected = false) {
     esc(e.src) +
     '" alt="">' +
     (hasMap && !e.venue ? stamp(e) : "") +
-    "</button>" +
-    '<div class="tiny-text"><button class="tiny-name" data-item="' +
+    "</a>" +
+    '<div class="tiny-text"><a class="tiny-name" href="' + esc(itemUrl(e)) + '" data-item="' +
     e.id +
     '">' +
     esc(e.name) +
-    "</button>" +
+    "</a>" +
     (hasMap && e.geo
       ? '<button class="tiny-place" data-locate="' + e.id + '" title="مکان روی نقشه">'
       : '<span class="tiny-place">') +
@@ -470,13 +453,13 @@ function compact(e, mode = "saved", selected = false) {
     (hasMap && e.geo ? "</button>" : "</span>") +
     "</div>" +
     (hasMap && !e.venue && e.link
-      ? '<a class="small-join" target="_blank" rel="noopener noreferrer" href="' +
+      ? '<a class="small-join" href="' +
         esc(HG_ORIGIN + e.link) +
         '" aria-label="شرکت در ' +
         esc(e.name) +
         '، باز کردن صفحهٔ رویداد">شرکت</a>'
       : hasMap
-        ? '<button class="small-join" data-item="' + e.id + '">جزئیات</button>'
+        ? '<a class="small-join" href="' + esc(itemUrl(e)) + '">جزئیات</a>'
         : mark(e)) +
     "</article>"
   );
@@ -626,7 +609,7 @@ function writeURL() {
   put("type", cf.type);
   put("sort", cf.sort);
   put("rating", cf.rating);
-  put("item", modal.open && modal.dataset.page === "item" ? modal.dataset.item : "");
+  p.delete("item");
   let s = location.pathname + (p.size ? "?" + p.toString() : "") + location.hash;
   if (s !== location.pathname + location.search + location.hash) history.replaceState(null, "", s);
 }
@@ -660,8 +643,7 @@ function decode() {
   moreCafe = false;
   return read("item");
 }
-let lastTrigger,
-  previousPage = "";
+let lastTrigger;
 function unmount() {
   if (sheet.contains($("#notice"))) document.body.append($("#notice"));
   if (sheet.contains($("#map"))) {
@@ -685,11 +667,10 @@ modal.addEventListener("cancel", (e) => {
 modal.addEventListener("click", (e) => {
   if (e.target === modal) hide();
 });
-function display(page, title, body, bottom = "", itemId = "") {
+function display(page, title, body, bottom = "") {
   if (!modal.open) lastTrigger = document.activeElement;
   unmount();
   modal.dataset.page = page;
-  modal.dataset.item = itemId;
   sheet.innerHTML =
     '<header class="dialog-head"><h2 id="modal-title">' +
     esc(title) +
@@ -714,7 +695,7 @@ function showSaved() {
       ? '<div class="compact-list">' +
           items.map((e) => compact(e)).join("") +
           '</div><p class="hint">این فهرست در همین مرورگر ذخیره می‌شه.</p>'
-      : '<div class="empty"><img src="/hamghadam-landing/v13/assets/admire.webp" alt=""><h3>هنوز چیزی ذخیره نکردی</h3><p>روی نشانک هر برنامه بزن تا اینجا پیداش کنی.</p><button class="text-btn" data-link="experiences">کشف رویدادها</button></div>',
+      : '<div class="empty"><img src="/hamghadam-landing/v13/weekend/WebP/small/15-bookmark.webp" alt=""><h3>هنوز چیزی ذخیره نکردی</h3><p>روی نشانک هر برنامه بزن تا اینجا پیداش کنی.</p><button class="text-btn" data-link="experiences">کشف رویدادها</button></div>',
   );
 }
 function showMenu() {
@@ -793,119 +774,6 @@ function applyArea() {
   layer = getEvents().length ? "events" : "places";
   refresh();
   go(layer === "places" && getCafes().length ? "cafes" : "experiences");
-}
-function detail(e) {
-  if (!e) return;
-  if (modal.open) previousPage = modal.dataset.page;
-  else previousPage = "";
-  const plan = !!e.venueId,
-    place = plan ? record(e.venueId) : e,
-    venue = !!e.venue;
-  const media =
-    '<div class="detail-cover ' +
-    (venue || plan ? "wide" : "") +
-    '"><img src="' +
-    esc(e.original || e.src) +
-    '" alt="' +
-    esc(e.name) +
-    '"></div>';
-  const row = (icon, title, sub = "") =>
-    '<div class="detail-line">' +
-    ico(icon) +
-    "<div>" +
-    esc(title) +
-    (sub ? "<small>" + esc(sub) + "</small>" : "") +
-    "</div></div>";
-  const tools =
-    '<div class="item-tools">' +
-    mark(e) +
-    '<button class="bare" data-action="share" aria-label="کپی لینک برنامه" title="کپی لینک">' +
-    ico("share") +
-    "</button></div>";
-  let content = "",
-    actions = "";
-  if (plan) {
-    content =
-      media +
-      '<div class="detail-cat"><span>' +
-      ico("date") +
-      " برنامهٔ دونفره</span>" +
-      tools +
-      "</div>" +
-      '<ol class="timeline">' +
-      e.steps.map((s) => "<li>" + esc(s) + "</li>").join("") +
-      "</ol>" +
-      row("time", e.time, "زمان پیشنهادی") +
-      row("wallet", e.cost) +
-      row("pin", place.name, place.addr);
-    actions = '<button class="button" data-item="' + place.id + '">مشخصات ' + place.kind + "</button>";
-  } else {
-    content =
-      '<div class="detail-primary ' +
-      (venue ? "venue" : "") +
-      '">' +
-      media +
-      '<div class="detail-summary"><div class="detail-cat"><span>' +
-      esc(venue ? e.kind : kinds[e.kind] || "رویداد") +
-      "</span>" +
-      tools +
-      "</div>" +
-      (venue
-        ? row("heart", e.rate)
-        : row("calendar", e.date) +
-          row("time", e.hours || e.time || "ساعت اعلام نشده") +
-          row("wallet", money(e.priceToman) || "قیمت اعلام نشده")) +
-      row("pin", e.place, e.addr) +
-      "</div></div>" +
-      (e.geo
-        ? '<button class="text-btn" data-onmap="' + e.id + '">' + ico("map") + "نمایش روی نقشه</button>"
-        : "") +
-      '<p class="hint">قبل از رفتن ' +
-      (venue ? "ساعت کاری رو با مجموعه" : "زمان و شرایط شرکت رو در وب‌اپ") +
-      " بررسی کن.</p>";
-    actions =
-      '<a class="button" href="' +
-      HG_ORIGIN +
-      esc(e.link) +
-      '" rel="noopener" target="_blank">' +
-      (venue ? "صفحهٔ " + e.kind : "شرکت در رویداد") +
-      "</a>";
-  }
-  const route =
-    place.map ||
-    "https://www.google.com/maps/search/?api=1&query=" +
-      encodeURIComponent("تهران " + place.place + " " + place.addr);
-  actions +=
-    '<a class="button outline" href="' +
-    esc(route) +
-    '" rel="noopener noreferrer" target="_blank">' +
-    ico("route") +
-    "مسیریابی</a>";
-  if (previousPage === "saved")
-    content += '<button class="text-btn" data-action="saved">برگشت به ذخیره‌شده‌ها</button>';
-  if (previousPage === "map")
-    content += '<button class="text-btn" data-action="expand-map">برگشت به نقشه</button>';
-  if (previousPage === "item" && record(modal.dataset.item)?.venueId)
-    content +=
-      '<button class="text-btn" data-item="' + esc(modal.dataset.item) + '">برگشت به برنامهٔ دونفره</button>';
-  display("item", e.name, content, actions, e.id);
-}
-async function share() {
-  const url = new URL(location.pathname, location.origin);
-  url.searchParams.set("item", modal.dataset.item);
-  try {
-    await navigator.clipboard.writeText(url.href);
-    note("لینک برنامه کپی شد.");
-  } catch {
-    if (!$("#copy-link"))
-      $(".dialog-body").insertAdjacentHTML(
-        "beforeend",
-        '<label class="copy-label">لینک برنامه<input dir="ltr" id="copy-link" readonly></label>',
-      );
-    $("#copy-link").value = url.href;
-    $("#copy-link").select();
-    $("#copy-link").scrollIntoView({ block: "nearest" });
-  }
 }
 function datePreset(which, f) {
   if (which === "today") f.from = f.to = today;
@@ -1151,193 +1019,255 @@ function chooseValue(k, v) {
 
 const viewport = $("#viewport"),
   paper = $("#paper"),
-  mapList = $("#maplist");
+  mapList = $("#maplist"),
+  groupExit = document.createElement("button");
+paper.after($("#pins"));
+groupExit.className = "text-btn";
+groupExit.textContent = "همهٔ نتایج";
+groupExit.hidden = true;
+groupExit.addEventListener("click", resetMap);
+$("#map-count").after(groupExit);
+
 let mapItems = [],
+  groupItems = null,
   zoom = 1,
   center = [0.48, 0.57],
   transform = {},
   groups = [],
-  pan = null,
-  maskClick = false,
   frame = 0,
   follow = true,
-  listTimer;
-const point = ([lat, lon]) => [(312 + (lon - 51.395) * 3950) / 850, (333 - (lat - 35.711) * 4870) / 486];
+  listTimer,
+  basemap;
 
-// Group in map coordinates. Choosing a different cover or panning must not change a group's count.
-function mapGroups(W, H) {
+// Coordinates use the bundled Tehran image as the unit rectangle. Web Mercator
+// lets the live layer and the offline crop share one camera and one set of pins.
+const degrees = 180 / Math.PI;
+const northing = (lat) => degrees * Math.asinh(Math.tan(lat / degrees));
+const west = 51.395 - 312 / 3950,
+  north = northing(35.711) + 333 / 3950,
+  spanX = 850 / 3950,
+  spanY = 486 / 3950;
+const point = ([lat, lon]) => [(lon - west) / spanX, (north - northing(lat)) / spanY];
+function camera() {
+  return {
+    center: [west + center[0] * spanX, degrees * Math.atan(Math.sinh((north - center[1] * spanY) / degrees))],
+    zoom: Math.log2((transform.W / spanX) * (360 / 512)),
+  };
+}
+const mapWidth = 1575;
+const minScale = () => basemap ? 0.15 :
+  Math.max(viewport.clientWidth, viewport.clientHeight * spanX / spanY) / mapWidth;
+const maxScale = () => basemap ? 24 : 3;
+
+async function loadBasemap() {
+  // Keep the static, pannable map visible until the first vector frame is ready.
+  const container = document.createElement("div");
+  container.className = "map-base";
+  container.setAttribute("aria-hidden", "true");
+  viewport.prepend(container);
+  const osm = viewport.querySelector(".credit");
+  const credit = document.createElement("div");
+  credit.className = "credit";
+  credit.dir = "ltr";
+  osm.before(credit);
+  osm.removeAttribute("class");
+  credit.append(osm);
+  const providers = document.createElement("span");
+  providers.className = "map-sources";
+  providers.innerHTML = '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · ';
+  const style = () => "https://tiles.openfreemap.org/styles/" +
+    (document.documentElement.dataset.theme === "dark" ? "dark" : "positron");
+  const theme = new MutationObserver(() => map.setStyle(style()));
+  let map;
+  function fallback() {
+    if (!container.isConnected) return;
+    theme.disconnect();
+    viewport.classList.remove("live-map");
+    providers.remove();
+    credit.prepend("نمای جایگزین تهران · ");
+    basemap = null;
+    container.remove();
+    map?.remove();
+    zoom = clamp(zoom, minScale(), maxScale());
+    paintPins();
+  }
+  try {
+    await import("./assets/vendor/maplibre-gl-5.24.0.js");
+    const sdk = window.maplibregl;
+    await sdk.setRTLTextPlugin(new URL("./assets/vendor/mapbox-gl-rtl-text-0.3.0.js", import.meta.url).href, false);
+    if (!transform.W) paintPins();
+    map = new sdk.Map({
+      container, style: style(), ...camera(), interactive: false, attributionControl: false, renderWorldCopies: false,
+    });
+    map.on("style.load", () => {
+      for (const layer of map.getStyle().layers) {
+        if (layer.type === "symbol" && (/shield/i.test(layer.id) || layer.id === "highway_name_motorway"))
+          map.setLayoutProperty(layer.id, "visibility", "none");
+      }
+    });
+    map.once("error", fallback);
+    map.once("webglcontextlost", fallback);
+    map.once("load", () => {
+      if (!container.isConnected) return;
+      basemap = map;
+      viewport.classList.add("live-map");
+      credit.prepend(providers);
+      paintPins();
+    });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  } catch {
+    fallback();
+  }
+}
+const nearMap = new IntersectionObserver((entries) => {
+  if (!entries.some((entry) => entry.isIntersecting)) return;
+  nearMap.disconnect();
+  loadBasemap();
+}, { rootMargin: "240px" });
+nearMap.observe(viewport);
+
+// Clamp labels and hit areas before checking collisions. Merge overlapping
+// groups again after their centroid moves so no visible result is discarded.
+function mapGroups(w, h, W, H, x, y) {
   const out = [];
+  const small = matchMedia("(max-width:790px)").matches;
+  const bottom = h - (small ? 22 : 6);
+  const foot = basemap ? 262 : 133;
+  function place(group) {
+    const top = group.edge ? 103 : group.items[0].venue ? 77 : 90;
+    group.x = clamp(group.cx, 37, w - 44);
+    group.y = clamp(group.cy, top, bottom);
+    if (group.x < 87 && group.y < top + 95) group.x = 87;
+    if (group.x > w - 87 && group.y > bottom - 65) group.x = w - 87;
+    if (group.x < foot && group.y > bottom - 22) group.y = bottom - 22;
+  }
   for (const e of mapItems) {
     const [u, v] = point(e.geo);
-    const edge = v < 0 ? "شمال" : u < 0 ? "غرب" : v > 1 ? "جنوب" : u > 1 ? "شرق" : "";
-    const x = clamp(u * W, 54, W - 52),
-      y = clamp(v * H, edge ? 113 : 90, H - 42);
-    const overlaps = (a, b) => out.find((q) => Math.abs(q.x - a) < 73 && Math.abs(q.y - b) < (e.venue ? 80 : 88));
-    const hit = overlaps(x, y);
-    if (hit && !e.venue && hit.edge === edge) {
-      hit.items.push(e);
-      continue;
+    const edge = basemap ? "" : v < 0 ? "شمال" : u < 0 ? "غرب" : v > 1 ? "جنوب" : u > 1 ? "شرق" : "";
+    const cx = x + (basemap ? u : clamp(u, 0, 1)) * W,
+      cy = y + (basemap ? v : clamp(v, 0, 1)) * H;
+    if (cx < -1 || cx > w+1 || cy < -1 || cy > h+1) continue;
+    const g = { cx, cy, edge, items: [e] };
+    place(g);
+    let i;
+    while ((i = out.findIndex((q) => Math.abs(q.x - g.x) < 78 && Math.abs(q.y - g.y) < (q.edge || g.edge ? 110 : 92))) !== -1) {
+      const [other] = out.splice(i, 1);
+      const ratio = other.items.length / (other.items.length + g.items.length);
+      g.cx += (other.cx - g.cx) * ratio;
+      g.cy += (other.cy - g.cy) * ratio;
+      g.items.unshift(...other.items);
+      if (g.edge !== other.edge) g.edge = "";
+      place(g);
     }
-    let dx = 0,
-      dy = 0;
-    if (hit) {
-      outer: for (let d = 8; d < 300; d += 8)
-        for (const [i, j] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-          [1, 1],
-          [-1, 1],
-          [-1, -1],
-          [1, -1],
-        ]) {
-          const a = x + i * d,
-            b = y + j * d;
-          if (a < 46 || a > W - 46 || b < 110 || b > H - 28 || overlaps(a, b)) continue;
-          dx = i * d;
-          dy = j * d;
-          break outer;
-        }
-    }
-    out.push({ x: x + dx, y: y + dy, dx, dy, items: [e], edge });
+    out.push(g);
   }
   return out;
 }
+function representative(items) {
+  return items.find((e) => e.id === focusId) || items.find((e) => e.src && e.src !== fallbackImage) || items[0];
+}
 function posterMarkup(g, i) {
-  const active = g.items.find((e) => e.id === focusId),
-    e = active || g.items[0],
-    n = g.items.length;
-  const badge = e.venue && e.approval ? fa(e.approval[0]) + "٪" : n > 1 ? fa(n) : "";
+  const e = representative(g.items),
+    active = e.id === focusId,
+    multi = g.items.length > 1;
+  const badge = multi ? fa(g.items.length) : e.venue && e.approval ? fa(e.approval[0]) + "٪" : "";
   const label = esc(
-    e.name +
-      (e.venue && e.rate ? "، " + e.rate : "") +
-      (n > 1 ? "، " + fa(n) + " رویداد" : "") +
-      (g.edge ? "، " + g.edge + " محدوده" : ""),
+    (multi ? "نمایش " + fa(g.items.length) + (e.venue ? " مکان" : " رویداد") + "، " : "") +
+    e.name + (g.edge ? "، " + g.edge + " محدوده" : ""),
   );
-  const leader =
-    g.dx || g.dy
-      ? '<i style="width:' +
-        Math.hypot(g.dx, g.dy) +
-        "px;transform:rotate(" +
-        Math.atan2(-g.dy, -g.dx) +
-        'rad)"></i>'
-      : "";
+  const dx = g.cx - g.x, dy = g.cy - g.y;
+  const leader = Math.hypot(dx, dy) > 5
+    ? '<i style="width:' + Math.hypot(dx, dy) + "px;transform:rotate(" + Math.atan2(dy, dx) + 'rad)"></i>' : "";
   const side = g.edge
     ? "<em>" + { شمال: "↑", غرب: "←", جنوب: "↓", شرق: "→" }[g.edge] + " " + g.edge + "</em>"
     : "";
+  const tag = multi ? "button" : "a";
+  const action = multi
+    ? ' data-pin="' + i + '" aria-controls="maplist"'
+    : ' href="' + esc(HG_ORIGIN + e.link) + '" draggable="false"';
   return (
-    '<button class="pin ' +
-    (e.venue ? "loc" : "posterPin") +
-    (active ? " active" : "") +
-    '" data-pin="' +
-    i +
-    '" aria-pressed="' +
-    !!active +
-    '" aria-label="' +
-    label +
-    '" title="' +
-    label +
-    '" style="left:' +
-    g.x +
-    "px;top:" +
-    g.y +
-    'px">' +
-    leader +
-    '<img src="' +
-    esc(e.src) +
-    '" alt="" draggable="false">' +
-    (badge ? "<b>" + badge + "</b>" : "") +
-    side +
-    "</button>"
+    "<" + tag + action + ' class="pin ' +
+    (e.venue ? "loc" : "posterPin") + (active ? " active" : "") +
+    '" aria-label="' + label + '" title="' + label +
+    '" style="left:' + g.x + "px;top:" + g.y + 'px">' +
+    leader + '<img src="' + esc(e.src) + '" alt="" draggable="false">' +
+    (badge ? "<b>" + badge + "</b>" : "") + side + "</" + tag + ">"
   );
 }
 function paintPins() {
   const w = viewport.clientWidth,
     h = viewport.clientHeight;
   if (!w || !h) return;
-  const W = Math.max(1575 * zoom, w, (h * 850) / 486),
-    H = (W * 486) / 850;
-  groups = mapGroups(W, H);
-  const selected = groups.find((g) => g.items.some((e) => e.id === focusId));
-  const small = matchMedia("(max-width:790px)").matches;
-  if (follow && selected) center = [selected.x / W, (selected.y - Math.min(38, h * 0.16)) / H];
-  const x = clamp(w / 2 - W * center[0], w - W, 0),
-    y = clamp(h / 2 - H * center[1], h - H, 0);
-  center = [(w / 2 - x) / W, (h / 2 - y) / H];
-  transform = { w, h, W, H, x, y };
-  Object.assign(paper.style, { width: W + "px", height: H + "px", left: x + "px", top: y + "px" });
-  const ring = selected
-    ? '<div class="mapRing" aria-hidden="true" style="left:' +
-      selected.x +
-      "px;top:" +
-      selected.y +
-      "px;width:" +
-      clamp(w * 0.83, 243, 375) * zoom +
-      'px"></div>'
-    : "";
-  const restore = document.activeElement?.matches("#pins button:focus-visible");
-  const visible = [];
-  // Keep edge labels, badges and both tap targets clear of map controls.
-  const ordered = selected ? [selected, ...groups.filter((g) => g !== selected)] : groups;
-  for (const g of ordered) {
-    const a = g.x + x,
-      b = g.y + y;
-    if (a < 0 || a > w || b < 0 || b > h + 6) continue;
-    const top = g.edge ? 104 : g.items[0].venue ? 76 : 89;
-    let px = clamp(a, 32, w - 43),
-      py = clamp(b, top, h - (small ? 22 : 6));
-    if (px < (small ? 79 : 91) && py < (small ? 167 : 181)) px = small ? 80 : 92;
-    if (px > w - 83 && py > h - 65) px = w - 86;
-    if (px < 134 && py > h - (small ? 41 : 24)) py = h - (small ? 42 : 25);
-    if (visible.some((q) => Math.abs(q.x - px) < 70 && Math.abs(q.y - py) < 84)) continue;
-    const shifted = { ...g, x: px - x, y: py - y };
-    if (g.items[0].venue) {
-      shifted.dx += px - a;
-      shifted.dy += py - b;
-    }
-    visible.push({ x: px, y: py, markup: posterMarkup(shifted, groups.indexOf(g)) });
+  zoom = clamp(zoom, minScale(), maxScale());
+  const W = mapWidth * zoom;
+  const H = W * spanY / spanX;
+  const selected = record(focusId);
+  if (follow && selected?.geo) {
+    center = point(selected.geo);
+    center[1] -= Math.min(38, h * 0.16) / H;
   }
-  $("#pins").innerHTML = ring + visible.map((q) => q.markup).join("");
-  if (restore) $("#pins .active")?.focus({ preventScroll: true });
+  if (basemap) {
+    center = [clamp(center[0], -1, 2), clamp(center[1], -1, 3)];
+  } else {
+    center = [clamp(center[0], w / (2 * W), 1 - w / (2 * W)), clamp(center[1], h / (2 * H), 1 - h / (2 * H))];
+  }
+  const x = w / 2 - W * center[0], y = h / 2 - H * center[1];
+  const resize = w !== transform.w || h !== transform.h;
+  transform = { w, h, W, H, x, y };
+  if (basemap) {
+    if (resize) basemap.resize();
+    basemap.jumpTo(camera());
+  }
+  Object.assign(paper.style, { width: W + "px", height: H + "px", left: x + "px", top: y + "px" });
+  groups = mapGroups(w, h, W, H, x, y);
+  const chosen = groups.find((g) => g.items.includes(selected));
+  const ring = chosen
+    ? '<div class="mapRing" aria-hidden="true" style="left:' +
+      chosen.cx + "px;top:" + chosen.cy + "px;width:" +
+      clamp(w * 0.83, 243, 375) * Math.min(1.5, zoom) + 'px"></div>'
+    : "";
+  const restore = document.activeElement?.matches("#pins .pin:focus-visible");
+  $("#pins").innerHTML = ring + groups.map(posterMarkup).join("");
+  if (restore) ($("#pins .active") || viewport).focus({ preventScroll: true });
   const hint = $("#map-hint");
-  hint.hidden = !mapItems.length || visible.length > 0;
+  hint.hidden = !mapItems.length || groups.length > 0;
   if (!hint.hidden)
     hint.innerHTML = 'در این محدوده نشانی برای نمایش نداریم. <button data-action="reset-view">نمای کلی</button>';
-  $('[data-zoom="-1"]').disabled = zoom <= 0.7;
-  $('[data-zoom="1"]').disabled = zoom >= 3;
+  $('[data-zoom="-1"]').disabled = zoom <= minScale();
+  $('[data-zoom="1"]').disabled = zoom >= maxScale();
 }
 function queuePins() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(paintPins);
 }
-function placeCard(e) {
+function placeCard(e, rows) {
+  const href = esc(HG_ORIGIN + e.link);
   const pager =
-    mapItems.length > 1
+    rows.length > 1
       ? '<div class="place-pager"><button data-step="-1" aria-label="مکان قبلی">' +
         ico("right") +
         "</button><span>" +
-        fa(mapItems.indexOf(e) + 1) +
+        fa(rows.indexOf(e) + 1) +
         " از " +
-        fa(mapItems.length) +
+        fa(rows.length) +
         '</span><button data-step="1" aria-label="مکان بعدی">' +
         ico("left") +
         "</button></div>"
       : "";
   return (
-    '<article class="place-card"><div class="place-head"><button data-item="' +
-    e.id +
+    '<article class="place-card"><div class="place-head"><a href="' +
+    href +
     '" aria-label="جزئیات ' +
     esc(e.name) +
     '"><img alt="" src="' +
     esc(e.src) +
-    '"></button><div><h3>' +
+    '"></a><a href="' + href + '"><h3>' +
     esc(e.name) +
     '</h3><p title="' +
     esc(e.addr) +
     '">' +
     esc(e.addr) +
-    "</p></div>" +
+    "</p></a>" +
     mark(e) +
     "</div>" +
     '<div class="place-tags">' +
@@ -1352,21 +1282,25 @@ function placeCard(e) {
     "</span>" +
     pager +
     "</div>" +
-    '<button class="button" data-item="' +
-    e.id +
-    '">اطلاعات بیشتر</button></article>'
+    '<a class="button" href="' +
+    href +
+    '">اطلاعات بیشتر</a></article>'
   );
 }
 function listMap(first = [], scroll = true) {
   clearTimeout(listTimer);
-  const order = [...first, ...mapItems.filter((e) => !first.includes(e))];
+  const rows = groupItems || mapItems;
+  const order = [...first, ...rows.filter((e) => !first.includes(e))];
+  groupExit.hidden = !groupItems;
+  $('[data-action="map-reset"]').hidden = !!groupItems || !(area ||
+    (layer === "events" ? eventChanged() || ef.q : cafeChanged() || cf.q));
   $("#map-count").textContent =
     fa(order.length) + (layer === "events" ? " رویداد" : " مکان") + (area ? " در " + area : "");
   mapList.classList.toggle("venue-mode", layer === "places");
   mapList.innerHTML = !order.length
     ? empty(layer)
     : layer === "places"
-      ? placeCard(order[0])
+      ? placeCard(order[0], rows)
       : order.map((e) => compact(e, "map", e.id === focusId)).join("");
   if (layer === "places") activateSaved();
   if (scroll) mapList.scrollTop = 0;
@@ -1380,14 +1314,16 @@ function renderMap(scroll = true) {
   $("#mapquery").placeholder = ev ? "نام رویداد یا محله" : "نام کافه، رستوران یا محله";
   if ($("#mapquery").value !== f.q) $("#mapquery").value = f.q;
   $$("[data-layer]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layer === layer)));
-  $('[data-action="map-reset"]').hidden = !((ev ? eventChanged() : cafeChanged()) || f.q || area);
+  groupItems = null;
   if (!mapItems.some((e) => e.id === focusId)) focusId = "";
   let chosen = record(focusId);
   if (!chosen) {
     chosen = mapItems[0];
     focusId = chosen?.id || "";
-    zoom = 1;
+    // The hand-picked cafés are much farther apart than the downtown events.
+    zoom = ev || mapItems.length < 2 ? 1 : 0.22;
     follow = true;
+    if (ev ? ef.q : cf.q) grip(false);
     center = [0.47, 0.56];
   }
   listMap(chosen ? [chosen] : [], scroll);
@@ -1401,9 +1337,9 @@ mapList.addEventListener(
     listTimer = setTimeout(() => {
       if (!mapList.clientHeight) return;
       const r = mapList.getBoundingClientRect();
-      const row = Array.from(mapList.children).find(
-        (el) => el.getBoundingClientRect().bottom > r.top + el.offsetHeight / 2,
-      );
+      const row = mapList.scrollTop > 1 && mapList.scrollTop + mapList.clientHeight >= mapList.scrollHeight - 1
+        ? mapList.lastElementChild
+        : Array.from(mapList.children).find((el) => el.getBoundingClientRect().bottom > r.top + el.offsetHeight / 2);
       const item = record(row?.dataset.row);
       if (!item || item.id === focusId) return;
       follow = true;
@@ -1425,52 +1361,35 @@ function grip(closed) {
   $("#map").classList.toggle("folded", closed);
   $("#grip").setAttribute("aria-expanded", !closed);
 }
-function locate(id, detail = false) {
+function locate(id) {
   const e = record(id);
-  if (!e?.geo) return;
-  if (detail) {
-    hide();
-    layer = e.venue ? "places" : "events";
-    if (!(e.venue ? getCafes() : getEvents()).includes(e)) {
-      if (e.venue) cf = cleanCafes();
-      else ef = cleanEvents();
-      if (!matchArea(e)) area = "";
-    }
-  }
-  focusId = id;
+  if (!e?.geo || !mapItems.includes(e)) return;
   zoom = Math.max(1.7, zoom);
-  follow = true;
-  grip(false);
-  if (detail) {
-    refresh();
-    go("places");
-  } else {
-    listMap([e]);
-    paintPins();
-  }
+  chooseMapItem(e);
 }
-function chooseMapItem(e, near = []) {
+function chooseMapItem(e) {
   if (!e) return;
   focusId = e.id;
   follow = true;
   grip(false);
-  listMap([e, ...near.filter((other) => other !== e)]);
+  listMap([e]);
   paintPins();
 }
 function pinClick(i) {
-  if (maskClick) return;
-  const g = groups[i];
-  if (!g) return;
-  const next = (g.items.findIndex((e) => e.id === focusId) + 1) % g.items.length;
-  const distance = (q) => Math.hypot(q.x - g.x, q.y - g.y);
-  const nearby = groups.filter((q) => q !== g).sort((a, b) => distance(a) - distance(b));
-  chooseMapItem(g.items[next], [...g.items, ...nearby.flatMap((q) => q.items)]);
+  const group = groups[i];
+  if (!group) return;
+  const keyboard = document.activeElement?.matches("#pins .pin:focus-visible");
+  groupItems = group.items;
+  zoom = Math.min(zoom * 1.5, maxScale());
+  chooseMapItem(representative(groupItems));
+  if (keyboard) mapList.focus({ preventScroll: true });
 }
 mapList.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-step]");
-  if (!btn || !mapItems.length) return;
-  const index = mapItems.findIndex((e) => e.id === focusId);
-  chooseMapItem(mapItems[(index + Number(btn.dataset.step) + mapItems.length) % mapItems.length]);
+  const rows = groupItems || mapItems;
+  if (!btn || !rows.length) return;
+  const index = rows.findIndex((e) => e.id === focusId);
+  chooseMapItem(rows[(index + Number(btn.dataset.step) + rows.length) % rows.length]);
   if (event.detail === 0)
     mapList.querySelector('[data-step="' + btn.dataset.step + '"]')?.focus({ preventScroll: true });
 });
@@ -1479,7 +1398,7 @@ function resetMap() {
   renderMap();
 }
 function scaleMap(delta) {
-  zoom = clamp(Math.round((zoom + delta * 0.3) * 10) / 10, 0.7, 3);
+  zoom = clamp(zoom * 1.5 ** delta, minScale(), maxScale());
   paintPins();
 }
 new ResizeObserver(queuePins).observe(viewport);
@@ -1498,27 +1417,64 @@ viewport.addEventListener("keydown", (e) => {
   center[1] += y / transform.H;
   paintPins();
 });
+
+// Keep normal vertical page scrolling outside full-screen mode. A drag may
+// start on a pin, but must never open the link on release.
+const pointers = new Map();
+let gesture;
+function pointerState() {
+  const [a, b = a] = pointers.values();
+  const box = viewport.getBoundingClientRect();
+  return {
+    x: (a.x + b.x) / 2 - box.left - box.width / 2,
+    y: (a.y + b.y) / 2 - box.top - box.height / 2,
+    distance: Math.hypot(a.x - b.x, a.y - b.y),
+  };
+}
+function startGesture() {
+  const state = pointerState();
+  gesture = {
+    ...state, zoom, W: transform.W, H: transform.H,
+    u: center[0] + state.x / transform.W,
+    v: center[1] + state.y / transform.H,
+    dragging: pointers.size > 1,
+  };
+}
 viewport.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("button,a") || e.button !== 0 || !e.isPrimary) return;
-  pan = { id: e.pointerId, x: e.clientX, y: e.clientY, start: [...center] };
-  viewport.setPointerCapture(e.pointerId);
+  if (e.button !== 0 || e.target.closest(".zoom,.reset-view,.credit,#map-hint") || pointers.size >= 2) return;
+  pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  startGesture();
+  if (pointers.size > 1 || !e.target.closest(".pin")) viewport.setPointerCapture(e.pointerId);
 });
 viewport.addEventListener("pointermove", (e) => {
-  if (!pan || e.pointerId !== pan.id) return;
-  let dx = e.clientX - pan.x,
-    dy = e.clientY - pan.y;
-  if (Math.abs(dx) + Math.abs(dy) < 5) return;
-  maskClick = true;
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  const state = pointerState();
+  if (!gesture.dragging && Math.hypot(state.x - gesture.x, state.y - gesture.y) < 6) return;
+  if (!gesture.dragging || pointers.size > 1) {
+    for (const id of pointers.keys()) viewport.setPointerCapture(id);
+    gesture.dragging = true;
+  }
   follow = false;
-  center = [pan.start[0] - dx / transform.W, pan.start[1] - dy / transform.H];
+  if (gesture.distance) zoom = clamp(gesture.zoom * state.distance / gesture.distance, minScale(), maxScale());
+  const ratio = gesture.zoom / zoom;
+  center = [gesture.u - state.x * ratio / gesture.W, gesture.v - state.y * ratio / gesture.H];
   queuePins();
 });
-viewport.addEventListener("lostpointercapture", () => {
-  pan = null;
-  setTimeout(() => {
-    maskClick = false;
-  }, 100);
+function endGesture(e) {
+  if (!pointers.delete(e.pointerId)) return;
+  if (pointers.size) startGesture();
+}
+viewport.addEventListener("pointercancel", endGesture);
+viewport.addEventListener("pointerup", endGesture);
+viewport.addEventListener("pointerleave", (e) => {
+  if (!viewport.hasPointerCapture(e.pointerId)) endGesture(e);
 });
+viewport.addEventListener("wheel", (e) => {
+  if (!$("#map").classList.contains("full") || !e.deltaY) return;
+  e.preventDefault();
+  scaleMap(-clamp(e.deltaY * (e.deltaMode ? 0.15 : 0.008), -1, 1));
+}, { passive: false });
 let gripStart = 0,
   skipGrip = false;
 $("#grip").addEventListener("pointerdown", (e) => {
@@ -1548,26 +1504,8 @@ function pick(n) {
   if (!prefersReduced.matches) next.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 280 });
 }
 function explore() {
-  if (slide === 1) return go("dates");
-  if (slide === 4) return go("clubs");
-  focusId = "";
-  if (slide === 3) {
-    layer = "places";
-    cf = cleanCafes();
-    cf.type = "کافه";
-    moreCafe = true;
-    refresh();
-    go("cafes");
-    return;
-  }
-  layer = "events";
-  ef = cleanEvents();
-  searching = false;
-  if (slide === 0) ef.kind = "hands";
-  else ef.cat = "6";
-  limit = 10;
-  refresh();
-  go("experiences");
+  const destinations = ["group=hands", "page=date", "group=games", "page=cafe", "group=club"];
+  location.assign(HG_ORIGIN + "/?" + destinations[slide]);
 }
 let touchStart = null,
   ignored = 0;
@@ -1652,7 +1590,6 @@ const actions = {
   area: chooseArea,
   "area-apply": applyArea,
   saved: showSaved,
-  share: share,
   "all-events": () => {
     limit = limit === 5 ? 15 : 5;
     renderEvents();
@@ -1668,20 +1605,11 @@ const actions = {
     moreCafe = !moreCafe;
     refresh();
   },
-  "all-clubs": () => {
-    layer = "events";
-    ef = cleanEvents();
-    ef.kind = "club";
-    limit = 15;
-    searching = false;
-    focusId = "";
-    refresh();
-    go("experiences");
-  },
+  "all-clubs": () => location.assign(HG_ORIGIN + "/?group=club"),
   surprise: () => {
     let id = (lastPlan + 1 + Math.floor(Math.random() * (lastPlan === -1 ? 4 : 3))) % 4;
     lastPlan = id;
-    detail(plans[id]);
+    location.assign(itemUrl(plans[id]));
   },
   search: () => {
     searching = true;
@@ -1733,7 +1661,6 @@ document.addEventListener("click", (e) => {
   if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.action) return actions[d.action]?.();
-  if (d.item) return detail(record(d.item));
   if (d.link) return go(d.link);
   if (d.save) return toggleSaved(d.save);
   if (d.slide !== undefined) {
@@ -1800,7 +1727,7 @@ async function start() {
   if (id) await ready;
   renderOther();
   refresh();
-  if (record(id)) detail(record(id));
+  if (record(id)) return location.replace(itemUrl(record(id)));
   if (h.startsWith("#topic-")) go(h === "#topic-coffee" ? "cafes" : "experiences");
   if (h.startsWith("#place-")) go("places");
   markSection();
@@ -1828,6 +1755,6 @@ window.addEventListener("popstate", () => {
   }
   let id = decode();
   refresh();
-  if (record(id)) detail(record(id));
+  if (record(id)) return location.replace(itemUrl(record(id)));
 });
 start();

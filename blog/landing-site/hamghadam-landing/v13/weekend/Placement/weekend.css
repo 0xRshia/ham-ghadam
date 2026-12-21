@@ -1,0 +1,83 @@
+/* Optional rules for the v13 homepage only.
+   Place this file next to the WebP folder's parent as Placement/weekend.css.
+   Load after landing.css and journal-covers.css. Add data-fandogh="weekend" to <html>.
+   The sources for the fifteen slots are listed in placements.csv. */
+[data-fandogh="weekend"] #fan .polaroid span {
+  aspect-ratio: 6 / 5;
+  height: auto;
+  flex: none;
+  background: #ffedc5;
+}
+[data-fandogh="weekend"] #fan .polaroid img {
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  display: block;
+}
+[data-fandogh="weekend"] #date-grid .card-main:hover .cover img {
+  transform: none;
+}
+/* Art 10 keeps the invitation live on its left wall. */
+[data-fandogh="weekend"] .home-issues .artwork.letter .letter-text {
+  left: 3.8%;
+  width: 36.5%;
+  top: 21%;
+  transform: none;
+  font-size: 11.6cqw;
+  line-height: 1.14;
+}
+[data-fandogh="weekend"] .home-issues .issue-cover:has(.letter)::before {
+  background-image: url("../WebP/small/10-invitation.webp");
+}
+/* The poster is a second image. Its native 9:16 ratio leaves a cream mat all around. */
+[data-fandogh="weekend"] .home-issues .artwork.stage .hung {
+  left: 58.16%;
+  top: 18.18%;
+  width: 32.84%;
+  height: 58.38%;
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  box-shadow: none;
+}
+[data-fandogh="weekend"] .home-issues .issue-cover:has(.stage)::before {
+  background-image: url("../WebP/small/11-theatre.webp");
+}
+[data-fandogh="weekend"] .home-issues .issue-cover:has(.clay) {
+  background: #b6d2a3;
+}
+[data-fandogh="weekend"] .home-issues .issue a:hover .artwork {
+  transform: none;
+}
+[data-fandogh="weekend"] .club-hero img {
+  width: min(65%, calc(100% - 225px));
+  bottom: 3%;
+  left: 2%;
+}
+@media (min-width: 791px) and (max-width: 1120px) {
+  [data-fandogh="weekend"] .club-hero img {
+    width: min(74%, 270px);
+  }
+}
+@media (min-width: 591px) and (max-width: 790px) {
+  [data-fandogh="weekend"] .club-hero img {
+    width: 48%;
+  }
+}
+@media (max-width: 590px) {
+  [data-fandogh="weekend"] .club-hero img {
+    width: min(65%, 238px);
+  }
+}
+[data-fandogh="weekend"] .host img {
+  align-self: center;
+  margin-block: 8px;
+}
+@media (max-width: 740px) {
+  [data-fandogh="weekend"] .home-issues .issue-cover:has(.letter,.stage) {
+    aspect-ratio: 1;
+  }
+  [data-fandogh="weekend"] .home-issues .issue-cover:has(.clay) {
+    aspect-ratio: 3 / 2;
+  }
+}

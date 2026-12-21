@@ -3,25 +3,28 @@
 
   const shelf = document.getElementById("archive-results");
   const row = document.getElementById("archive-stories");
-  const cards = Array.from(row.querySelectorAll("[data-post]"));
-  if (!cards.length) return;
   const feature = document.getElementById("archive-feature");
   const tools = document.getElementById("archive-tools");
   const form = tools.querySelector("form");
   const input = document.getElementById("journal-query");
   const clear = tools.querySelector(".clear-query");
-  const topics = Array.from(tools.querySelectorAll("[data-topic]"));
+  let topics = [];
   const heading = document.getElementById("archive-heading");
   const count = document.getElementById("archive-count");
   const empty = document.getElementById("archive-empty");
   const status = document.getElementById("archive-status");
   const reset = document.getElementById("reset-archive");
   const index = JSON.parse(document.getElementById("archive-search-index").textContent);
-  const entries = cards.map((card) => {
-    const words = normalizeText(index[card.dataset.post] || card.textContent);
-    return { card, words, compact: words.replaceAll(" ", "") };
-  });
-  const featuredCard = cards.find((card) => card.hidden);
+  let entries = [];
+  function refreshIndex() {
+    topics = Array.from(tools.querySelectorAll("[data-topic]"));
+    entries = Array.from(row.querySelectorAll("[data-post]"), (card) => {
+      const bundled = Object.hasOwn(index, card.dataset.post) ? index[card.dataset.post] : "";
+      const words = normalizeText([card.dataset.search || card.textContent, bundled].join(" "));
+      return { card, words, compact: words.replaceAll(" ", "") };
+    });
+    readAddress();
+  }
   let category = "";
   let savedOnly = false;
   const library = document.querySelector(".library-toggle");
@@ -57,7 +60,7 @@
       const inSearch =
         !query || (terms.length > 0 && terms.every((t) => words.includes(t) || compact.includes(t)));
       const keep = !savedOnly || card.querySelector(".journal-save").getAttribute("aria-pressed") === "true";
-      const show = filtered ? inCategory && inSearch && keep : card !== featuredCard;
+      const show = filtered ? inCategory && inSearch && keep : card.dataset.post !== feature.dataset.post;
       card.hidden = !show;
       if (show) matches++;
     }
@@ -146,15 +149,14 @@
     updateAddress();
     input.focus();
   });
-  for (const link of topics) {
-    link.addEventListener("click", (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      typing = false;
-      category = link.dataset.topic;
-      updateAddress();
-    });
-  }
+  tools.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-topic]");
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    typing = false;
+    category = link.dataset.topic;
+    updateAddress();
+  });
   reset.addEventListener("click", (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -169,7 +171,8 @@
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) readAddress(true);
   });
-  readAddress();
+  refreshIndex();
+  document.addEventListener("journalfeed", refreshIndex);
   form.hidden = false;
   document.addEventListener("journalchange", () => {
     if (savedOnly) render(true);

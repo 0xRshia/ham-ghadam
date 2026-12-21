@@ -56,3 +56,14 @@
  :is(.home-issues,.next-reading) .issue h3{font-size:.97rem}
  .next-reading .issue{gap:4px}
 }
+.artwork.magazine-photo>img:first-child{object-fit:cover}
+.issue h3,.issue-info>span{overflow-wrap:anywhere}
+.issue-info>span:last-child{flex-shrink:0}
+
+/* Show the latest CMS report alongside the three illustrated guides. */
+@media (min-width:741px) {
+ .home-issues:has(>.issue:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:1000px) {
+ .home-issues:has(>.issue:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-fandogh="weekend">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -20,8 +20,10 @@
   <link rel="stylesheet" href="/hamghadam-landing/v13/landing.css">
   <link rel="stylesheet" href="/hamghadam-landing/v13/phone-nav.css">
   <link rel="stylesheet" href="/hamghadam-landing/v13/journal-covers.css">
+  <link rel="stylesheet" href="/hamghadam-landing/v13/weekend/Placement/weekend.css">
   <script src="/hamghadam-landing/v13/phone-nav.js" defer></script>
   <script src="/hamghadam-landing/v13/site-ui.js" defer></script>
+  <script src="/hamghadam-landing/v13/journal-feed.js" defer></script>
   <script src="/hamghadam-landing/v13/app.js" type="module"></script>
   <script>
     (() => {
@@ -73,7 +75,7 @@
     <div class="tools">
       <button class="bare" id="theme-toggle" aria-label="تغییر به حالت تیره" hidden><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <button class="bare saved" data-action="saved" aria-label="ذخیره‌شده‌ها" title="ذخیره‌شده‌ها"><i data-icon="bookmark"></i></button>
-      <a class="button app-link" href="https://web.hmghadam.app/" target="_blank" rel="noopener"><i data-icon="enter"></i>ورود به وب‌اپ</a>
+      <a class="button app-link" href="https://web.hmghadam.app/"><i data-icon="enter"></i>ورود به وب‌اپ</a>
     </div>
   </div>
 </header>
@@ -100,11 +102,11 @@
     <p class="intro">جاهای تازه، آدم‌های تازه</p>
     <div class="gallery" aria-label="پیشنهادهای فندق" role="region" aria-roledescription="پوسترهای ورق‌زدنی">
       <div id="fan">
-        <button class="polaroid fly" data-slide="0" data-at="0" aria-pressed="true" data-go="دیدن کارگاه‌ها"><span><img src="/hamghadam-landing/v13/assets/paper_flight.webp" fetchpriority="high" alt="فندق روی هواپیمای کاغذی بر فراز تهران" draggable="false"></span><b>یه تجربه تازه</b></button>
-        <button class="polaroid duo" data-slide="1" data-at="-1" aria-pressed="false" data-go="دیدن قرارها"><span><img src="/hamghadam-landing/v13/assets/date3.webp" alt="فندق و همراهش در حال خوردن یک رشته اسپاگتی" draggable="false"></span><b>دونفره</b></button>
-        <button class="polaroid game" data-slide="2" data-at="-2" aria-pressed="false" data-go="بازی و دورهمی"><span><img src="/hamghadam-landing/v13/assets/paper_games.webp" alt="فندق پشت مهرهٔ اسب شطرنج" draggable="false"></span><b>با رفقا</b></button>
-        <button class="polaroid coffee" data-slide="3" data-at="2" aria-pressed="false" data-go="دیدن کافه‌ها"><span><img src="/hamghadam-landing/v13/assets/screen_cafe.webp" alt="فندق و یک فنجان قهوهٔ بزرگ" draggable="false"></span><b>کافه‌گردی</b></button>
-        <button class="polaroid books" data-slide="4" data-at="1" aria-pressed="false" data-go="دیدن دورهمی‌ها"><span><img src="/hamghadam-landing/v13/assets/screen_book.webp" alt="فندق لای یک کتاب باز" draggable="false"></span><b>جمع‌های تازه</b></button>
+        <button class="polaroid fly" data-slide="0" data-at="0" aria-pressed="true" data-go="دیدن کارگاه‌ها"><span><img src="/hamghadam-landing/v13/weekend/WebP/small/01-ticket.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/01-ticket.webp 720w, /hamghadam-landing/v13/weekend/WebP/01-ticket.webp 1374w" sizes="(max-width: 600px) 58vw, 340px" fetchpriority="high" alt="فندق از دروازه‌ای به شکل بلیت وارد تهران می‌شود." draggable="false"></span><b>یه تجربه تازه</b></button>
+        <button class="polaroid duo" data-slide="1" data-at="-1" aria-pressed="false" data-go="دیدن قرارها"><span><img src="/hamghadam-landing/v13/weekend/WebP/small/02-cinema.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/02-cinema.webp 720w, /hamghadam-landing/v13/weekend/WebP/02-cinema.webp 1374w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق و همراهش در سینمای روباز هم‌زمان دست به سمت پاپ‌کورن می‌برند." draggable="false"></span><b>دونفره</b></button>
+        <button class="polaroid game" data-slide="2" data-at="-2" aria-pressed="false" data-go="بازی و دورهمی"><span><img src="/hamghadam-landing/v13/weekend/WebP/small/03-tower.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/03-tower.webp 720w, /hamghadam-landing/v13/weekend/WebP/03-tower.webp 1374w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق با احتیاط یک قطعه از برج بازی بیرون می‌کشد." draggable="false"></span><b>با رفقا</b></button>
+        <button class="polaroid coffee" data-slide="3" data-at="2" aria-pressed="false" data-go="دیدن کافه‌ها"><span><img src="/hamghadam-landing/v13/weekend/WebP/small/04-cafe.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/04-cafe.webp 720w, /hamghadam-landing/v13/weekend/WebP/04-cafe.webp 1374w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق کنار نقشهٔ تاخورده‌اش در یک کافهٔ محلی قهوه می‌خورد." draggable="false"></span><b>کافه‌گردی</b></button>
+        <button class="polaroid books" data-slide="4" data-at="1" aria-pressed="false" data-go="دیدن دورهمی‌ها"><span><img src="/hamghadam-landing/v13/weekend/WebP/small/05-bookcircle.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/05-bookcircle.webp 720w, /hamghadam-landing/v13/weekend/WebP/05-bookcircle.webp 1374w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق در جمع کتاب‌خوانی پارک یک صندلی خالی نشان می‌دهد." draggable="false"></span><b>جمع‌های تازه</b></button>
       </div>
       <button class="round turn prev" data-action="prev" aria-label="پوستر قبلی"><i data-icon="right"></i></button>
       <button class="round turn next" data-action="next" aria-label="پوستر بعدی"><i data-icon="left"></i></button>
@@ -185,14 +187,14 @@
         </aside>
       </div>
     </div>
-    <p class="map-note">جای نشان‌ها تقریبیه. برای مسیر دقیق، «مسیریابی» رو بزن.</p>
+    <p class="map-note">برای دیدن جزئیات روی عکس بزن. عدد روی عکس تعداد برنامه‌های نزدیک به هم رو نشون می‌ده.</p>
   </section>
   <section class="wrap block club" id="clubs" aria-labelledby="club-heading">
     <div class="club-hero">
       <h2 id="club-heading">تنها میای؟ چه بهتر!</h2>
       <p>با یه بازی سرِ صحبت رو باز کن.</p>
       <button class="button" data-action="all-clubs">دیدن دورهمی‌ها</button>
-      <img src="/hamghadam-landing/v13/assets/leap.webp" alt="فندق در حال پریدن" loading="lazy">
+      <img src="/hamghadam-landing/v13/weekend/WebP/small/13-meetup.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/13-meetup.webp 900w, /hamghadam-landing/v13/weekend/WebP/13-meetup.webp 1858w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق برای زدن توپ پینگ‌پنگ خیز برداشته است." loading="lazy">
     </div>
     <div class="club-cards" id="clublist"></div>
   </section>
@@ -201,7 +203,7 @@
     <div class="press-grid home-issues">
 <article class="issue" data-post="first-meetup" data-category="راهنمای تجربه">
   <a href="/magazine/first-meetup/" aria-labelledby="story-first-meetup">
-    <span class="issue-cover"><span class="artwork letter"><img src="/hamghadam-landing/v13/assets/journal-letter.webp" alt="فندق با دعوت‌نامه‌ای در پاکت آبی" loading="lazy" decoding="async"><span class="letter-text" aria-hidden="true">تو هم<br>بیا!<svg viewBox="0 0 140 65"><path d="M8 9Q55 1 126 14Q68 9 14 14Z" fill="#ff752d"/><path d="M72 56C30 38 61 15 71 34C83 15 107 35 72 56Z" fill="#f66022"/></svg></span></span></span>
+    <span class="issue-cover"><span class="artwork letter"><img src="/hamghadam-landing/v13/weekend/WebP/small/10-invitation.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/10-invitation.webp 720w, /hamghadam-landing/v13/weekend/WebP/10-invitation.webp 1254w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق درِ آبی را باز کرده و به مهمان تازه خوشامد می‌گوید." loading="lazy" decoding="async"><span class="letter-text" aria-hidden="true">تو هم<br>بیا!<svg viewBox="0 0 140 65"><path d="M8 9Q55 1 126 14Q68 9 14 14Z" fill="#ff752d"/><path d="M72 56C30 38 61 15 71 34C83 15 107 35 72 56Z" fill="#f66022"/></svg></span></span></span>
     <span class="issue-info"><span>راهنمای تجربه</span><i></i><span>۲ دقیقه</span></span>
     <h3 id="story-first-meetup">تنهایی برم دورهمی؟</h3>
   </a>
@@ -209,7 +211,7 @@
 </article>
 <article class="issue" data-post="first-event-origin-of-ghosts" data-category="ایونت">
   <a href="/magazine/first-event-origin-of-ghosts/" aria-labelledby="story-first-event-origin-of-ghosts">
-    <span class="issue-cover"><span class="artwork stage"><img src="/hamghadam-landing/v13/assets/journal-stage.webp" alt="فندق کنار پوستر منشأ ارواح در تماشاخانه" loading="lazy" decoding="async"><img class="hung" src="/hamghadam-landing/v13/assets/journal-mansha-poster.webp" alt="" loading="lazy"></span></span>
+    <span class="issue-cover"><span class="artwork stage"><img src="/hamghadam-landing/v13/weekend/WebP/small/11-theatre.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/11-theatre.webp 720w, /hamghadam-landing/v13/weekend/WebP/11-theatre.webp 1254w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق با دو بلیت در دست به قاب پوستر نمایش اشاره می‌کند." loading="lazy" decoding="async"><img class="hung" src="/hamghadam-landing/v13/assets/journal-mansha-poster.webp" alt="" loading="lazy"></span></span>
     <span class="issue-info"><span>گزارش رویداد</span><i></i><span>۵ دقیقه</span></span>
     <h3 id="story-first-event-origin-of-ghosts">شب «منشأ ارواح» در عمارت منشا</h3>
   </a>
@@ -217,7 +219,7 @@
 </article>
 <article class="issue" data-post="event-etiquette-art-workshops" data-category="راهنمای تجربه">
   <a href="/magazine/event-etiquette-art-workshops/" aria-labelledby="story-event-etiquette-art-workshops">
-    <span class="issue-cover"><span class="artwork clay"><img src="/hamghadam-landing/v13/assets/guide-workshop.webp" alt="فندق با قلم‌مو در کارگاه نقاشی روی سفال" loading="lazy" decoding="async"></span></span>
+    <span class="issue-cover"><span class="artwork clay"><img src="/hamghadam-landing/v13/weekend/WebP/small/12-pottery.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/12-pottery.webp 720w, /hamghadam-landing/v13/weekend/WebP/12-pottery.webp 1536w" sizes="(max-width: 600px) 58vw, 340px" alt="فندق پشت چرخ سفالگری اولین کاسه‌اش را شکل می‌دهد." loading="lazy" decoding="async"></span></span>
     <span class="issue-info"><span>راهنمای تجربه</span><i></i><span>۳ دقیقه</span></span>
     <h3 id="story-event-etiquette-art-workshops">راهنمای اولین کارگاه هنری</h3>
   </a>
@@ -226,7 +228,7 @@
     </div>
   </section>
   <section class="wrap block host" id="hosts">
-    <img alt="" src="/hamghadam-landing/v13/assets/hello.webp" loading="lazy">
+    <img src="/hamghadam-landing/v13/weekend/WebP/small/14-host.webp" srcset="/hamghadam-landing/v13/weekend/WebP/small/14-host.webp 630w, /hamghadam-landing/v13/weekend/WebP/14-host.webp 1536w" sizes="(max-width: 600px) 58vw, 340px" alt="" loading="lazy">
     <div><h2>رویداد برگزار می‌کنی؟</h2><p>اسم، زمان و مکان رویداد رو بفرست.</p></div>
     <a class="button" href="https://www.instagram.com/hmghadam.app/" target="_blank" rel="noopener"><i data-icon="instagram"></i>پیام در اینستاگرام</a>
   </section>
@@ -235,7 +237,7 @@
     <div>
       <details><summary>باید اپ نصب کنم؟</summary><p>نه، <a href="#experiences">رویدادها</a> رو همین‌جا توی مرورگر ببین.</p></details>
       <details><summary>نزدیکم چی هست؟</summary><p>اسم محله‌ت رو روی <a href="#places">نقشه</a> جست‌وجو کن و روی نشان‌ها بزن.</p></details>
-      <details><summary>چطور شرکت کنم؟</summary><p>پوستر رو باز کن و «شرکت در رویداد» رو بزن. ساعت، هزینه و ظرفیت رو در وب‌اپ چک کن.</p></details>
+      <details><summary>چطور شرکت کنم؟</summary><p>روی پوستر بزن تا صفحهٔ رویداد در وب‌اپ باز بشه. همون‌جا زمان، هزینه و شرایط شرکت رو ببین.</p></details>
       <details><summary>ذخیره‌هام کجان؟</summary><p>روی نشانک بالای صفحه بزن. برنامه‌ها فقط در همین مرورگر ذخیره می‌شن.</p></details>
     </div>
   </section>

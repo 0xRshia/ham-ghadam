@@ -1,7 +1,6 @@
 (() => {
   "use strict";
   const key = "hmghadam.journal.bookmarks";
-  const marks = Array.from(document.querySelectorAll("[data-save-story]"));
   const library = document.querySelector(".library-toggle");
   const message = document.getElementById("notice");
   let timer;
@@ -23,7 +22,7 @@
   function update() {
     library.classList.toggle("has", ids.size > 0);
     library.hidden = false;
-    marks.forEach((b) => {
+    document.querySelectorAll("[data-save-story]").forEach((b) => {
       b.hidden = false;
       const active = ids.has(b.dataset.saveStory);
       b.setAttribute("aria-pressed", String(active));
@@ -32,24 +31,25 @@
     });
     document.dispatchEvent(new Event("journalchange"));
   }
-  marks.forEach((b) =>
-    b.addEventListener("click", () => {
-      const slug = b.dataset.saveStory,
-        added = !ids.has(slug);
-      if (added) ids.add(slug);
-      else ids.delete(slug);
-      try {
-        localStorage.setItem(key, JSON.stringify(Array.from(ids)));
-      } catch {
-        if (added) ids.delete(slug);
-        else ids.add(slug);
-        note("ذخیره در این مرورگر ممکن نیست.");
-        return;
-      }
-      update();
-      note(added ? "در همین مرورگر ذخیره شد." : "از ذخیره‌شده‌ها حذف شد.");
-    }),
-  );
+  document.addEventListener("journalfeed", update);
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-save-story]");
+    if (!button) return;
+    const slug = button.dataset.saveStory;
+    const added = !ids.has(slug);
+    if (added) ids.add(slug);
+    else ids.delete(slug);
+    try {
+      localStorage.setItem(key, JSON.stringify(Array.from(ids)));
+    } catch {
+      if (added) ids.delete(slug);
+      else ids.add(slug);
+      note("ذخیره در این مرورگر ممکن نیست.");
+      return;
+    }
+    update();
+    note(added ? "در همین مرورگر ذخیره شد." : "از ذخیره‌شده‌ها حذف شد.");
+  });
   window.addEventListener("storage", (e) => {
     if (!e.key || e.key === key) {
       ids = load();
