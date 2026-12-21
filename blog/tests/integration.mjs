@@ -97,7 +97,9 @@ try {
   assert.equal((await call(media.url)).status,200);
   assert.equal((await call('/api/admin/media',{method:'POST',raw:Buffer.from('<svg/>'),type:'image/svg+xml'})).status,415);
   const inlineMedia = await ok('/api/admin/media', {method:'POST',raw:bytes,type:'image/png'});
-  post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,coverImage:media.url,coverAlt:'تصویر نارنجی آزمون',body:post.body+'\n\n![تصویر داخل متن آزمون]('+inlineMedia.url+')'}}})).post;
+  const pastedPhoto = '![h[اجرای زنده کومر](' + inlineMedia.url + ')';
+  post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,coverImage:media.url,coverAlt:'تصویر نارنجی آزمون',body:post.body+'\n\n![تصویر داخل متن آزمون]('+inlineMedia.url+')\n\n'+pastedPhoto}}})).post;
+  assert.ok(post.body.includes(pastedPhoto), 'the original draft is unchanged');
   assert.equal(post.status,'draft');
   const savedPreview = await call('/admin/preview/'+post.id);
   assert.equal(savedPreview.status,200);
@@ -116,6 +118,10 @@ try {
   assert.equal((await call('/blog/'+post.slug,{auth:false})).status,404);
   post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,status:'published'}}})).post;
   const magazine = await call('/api/magazine?view=home', {auth:false});
+  const [entry] = (await ok('/api/magazine', {auth:false})).posts;
+  assert.match(entry.searchTerms, /کومر/);
+  assert.ok(!entry.searchTerms.includes(inlineMedia.url.split('/').pop().split('-')[0]));
+  assert.ok(!('body' in entry));
   assert.match(magazine.headers.get('cache-control'), /no-store/);
   assert.deepEqual((await magazine.json()).posts, [{
     slug: post.slug, href: '/blog/' + post.slug, title: post.title, category: post.category, author: post.author,
@@ -165,6 +171,7 @@ try {
   assert.ok(html.includes('lang="fa" dir="rtl"'));
   assert.ok(!html.includes('<script>window.injection=true</script>'));
   assert.ok(html.includes('src="'+inlineMedia.url+'"'), 'published article retains the inline image from its saved draft');
+  assert.ok(html.includes('alt="اجرای زنده کومر"'), 'a damaged local photo opener renders as an image');
   const structured = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(match=>JSON.parse(match[1]));
   assert.ok(structured.some(item => item['@graph']?.some(node => node['@type']==='BlogPosting' && node.headline === post.title)));
   assert.equal((await call(media.url,{auth:false})).status,200);

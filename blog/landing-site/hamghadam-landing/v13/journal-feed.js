@@ -44,7 +44,7 @@
     const label = category === "ایونت" ? "گزارش رویداد" : category;
     const topic = topics.get(label);
     card.dataset.category = topic?.dataset.topic || category;
-    card.dataset.search = [post.slug, post.title, post.author, category, label, post.excerpt, post.coverAlt].join(" ");
+    card.dataset.search = [post.slug, post.title, post.author, category, label, post.excerpt, post.coverAlt, post.searchTerms].join(" ");
     const link = card.querySelector("a");
     link.href = post.href;
     const title = card.querySelector("h3");
