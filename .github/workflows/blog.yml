@@ -100,9 +100,20 @@ jobs:
           trap 'rm -rf "$key_dir"' EXIT
           printf '%s\n' "${DEPLOY_KEY:?Missing deploy key}" > "$key_dir/key"
           printf '%s\n' "${KNOWN_HOSTS:?Missing known hosts}" > "$key_dir/known_hosts"
-          ssh -T -i "$key_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$key_dir/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=15 \
-            "${DEPLOY_USER:?}@${DEPLOY_HOST:?}" "deploy-blog $GITHUB_SHA $IMAGE_ARTIFACT" < "$RUNNER_TEMP/blog-release/blog-image.tar.gz"
+          image="$RUNNER_TEMP/blog-release/blog-image.tar.gz"
+          release=(ssh -T -i "$key_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$key_dir/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=15
+            "${DEPLOY_USER:?}@${DEPLOY_HOST:?}" "deploy-blog $GITHUB_SHA $IMAGE_ARTIFACT")
+          if [[ "$GITHUB_REF_NAME" == stage ]]; then
+            # Reserve time for one fresh connection. The host locks releases and verifies repeat deployments.
+            status=0
+            timeout --kill-after=30s 12m "${release[@]}" < "$image" || status=$?
+            case "$status" in
+              124|255) echo "Staging SSH release interrupted (exit $status), retrying once" ;;
+              *) exit "$status" ;;
+            esac
+          fi
+          "${release[@]}" < "$image"
       - name: Verify the public blog revision
         env:
           BLOG_ORIGIN: ${{ github.ref_name == 'main' && 'https://hmghadam.app' || 'https://blog-stage.hmghadam.app' }}
