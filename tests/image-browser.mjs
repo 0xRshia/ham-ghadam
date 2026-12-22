@@ -198,6 +198,16 @@ try {
     await page.locator(".savedPlans").waitFor();
   }
   console.log("PASS guest profile, leftmost mobile and desktop navigation, orange search and saved plans");
+
+  const settings = await page.goto(origin + "/settings");
+  const initiallyDisabled = await page.evaluate(html => new DOMParser().parseFromString(html, "text/html")
+    .querySelector('input[role="switch"]')?.disabled, await settings.text());
+  assert.equal(initiallyDisabled, true, "The contrast switch must not accept changes before hydration");
+  await page.getByRole("switch").check();
+  await page.goto(origin + "/?page=home");
+  assert.equal(await page.locator("html").getAttribute("data-contrast"), "more");
+  console.log("PASS contrast becomes interactive after hydration and persists in discovery");
+
   // Exercise the same discovery document and API with external tiles blocked.
   db.prepare("UPDATE events SET city = 'شیراز', lat = 29.59, lng = 52.58 WHERE id = ?").run(portrait.id);
   await page.setViewportSize({ width: 390, height: 844 });

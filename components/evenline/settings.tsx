@@ -26,7 +26,7 @@ function readContrast() {
 }
 
 function DiscoveryContrast() {
-  const enabled = useSyncExternalStore(subscribeContrast, readContrast, () => false);
+  const enabled = useSyncExternalStore<boolean | null>(subscribeContrast, readContrast, () => null);
   const [failed, setFailed] = useState(false);
   function change(checked: boolean) {
     try {
@@ -39,7 +39,8 @@ function DiscoveryContrast() {
     <label className="el-setting">
       <span className="el-setting-icon"><Contrast size={20} aria-hidden="true" /></span>
       <strong>{copy.discoveryContrast}</strong>
-      <input type="checkbox" role="switch" className="el-toggle" checked={enabled} onChange={event => change(event.target.checked)} />
+      <input type="checkbox" role="switch" className="el-toggle" disabled={enabled === null}
+        checked={enabled ?? false} onChange={event => change(event.target.checked)} />
     </label>
     {failed && <p role="alert">{copy.saveFailed}</p>}
   </>;
