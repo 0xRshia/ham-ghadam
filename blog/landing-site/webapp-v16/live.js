@@ -192,8 +192,8 @@ function tehranCalendar(now) {
     months.push({ first, length: end - first, name: month + " " + year });
     first = end;
   }
-  function occurs(item, from, to = from) {
-    if (item.venue || (!item.first && !item.last && !item.weekdays.length)) return false;
+  function nextOccurrence(item, from, to) {
+    if (item.venue || (!item.first && !item.last && !item.weekdays.length)) return null;
     const end = Math.min(to, item.last ?? to);
     for (let day = Math.max(from, item.first ?? from); day <= end; day++) {
       const dow = dayOfWeek(day);
@@ -211,11 +211,23 @@ function tehranCalendar(now) {
         )
       )
         continue;
-      return true;
+      return day;
     }
-    return false;
+    return null;
   }
-  return { today, dayOf, dayOfWeek, parts, short, label, months, occurs, time: (ms) => timeFormat.format(ms) };
+  const occurs = (item, from, to = from) => nextOccurrence(item, from, to) !== null;
+  return {
+    today,
+    dayOf,
+    dayOfWeek,
+    parts,
+    short,
+    label,
+    months,
+    occurs,
+    nextOccurrence,
+    time: (ms) => timeFormat.format(ms),
+  };
 }
 
 function toLiveEvent(row, calendar) {
@@ -277,8 +289,11 @@ function toLiveEvent(row, calendar) {
     (first ? calendar.short(first) + (last && last !== first ? " تا " + calendar.short(last) : "") : "");
   const hours = schedule.time_text || (row.starts_at ? calendar.time(row.starts_at) : "");
   const startTime = hours.match(/[۰-۹0-9]{1,2}:[۰-۹0-9]{2}/)?.[0] || "";
-  return {
+  const created = calendar.dayOf(row.created_at);
+  const event = {
     id: row.id,
+    createdAt: row.created_at,
+    isNew: created !== null && created <= calendar.today && created > calendar.today - 7,
     name: title,
     full: title,
     link: "/events/" + row.id,
@@ -308,6 +323,8 @@ function toLiveEvent(row, calendar) {
     manual: schedule.source === "manual",
     sessions: schedule.sessions || [],
   };
+  event.nextDay = calendar.nextOccurrence(event, calendar.today, calendar.today + 13);
+  return event;
 }
 
 async function readLiveData(path, timeout = 12000) {

@@ -111,11 +111,7 @@ async function start() {
     ["date", "دیت نایت"],
     ["map", "نقشه"],
   ];
-  const banners = [
-    ["tehran", "این هفته کجا بریم؟", "برنامه‌های این هفته", "week"],
-    ["yalda", "امشب چی ببینیم؟", "تئاتر و سینما", "play"],
-    ["workshop", "چی بسازیم؟", "دیدن کارگاه‌ها", "hands"],
-  ];
+  let banners = [];
   const ideas = [
     ["قهوه و قدم‌زدن", "یک قهوه در کافهٔ سکوی ۹ و سه‌چهارم", "قدم‌زدن در محله و گرفتن یک عکس یادگاری", "c1"],
     ["گالری و کافه", "گشت‌وگذار در گالری‌های مرکز شهر", "صحبت دربارهٔ نمایشگاه در خانه ۱۳۰۷", "c0"],
@@ -145,11 +141,13 @@ async function start() {
         .map((e) => e.id),
     ],
     week: ["هفت روز آینده", []],
+    schedule: ["برنامه‌ی ۱۴ روز آینده", []],
     all: ["همهٔ رویدادها", []],
     hearts: ["ذخیره‌شده‌ها", []],
   };
 
-  const loc = read("city", "تهران");
+  const loc = read("city", "");
+  let showWelcome = !cities.includes(loc) && loc !== "همهٔ شهرها";
   const readList = (key) => {
     const value = read(key, []);
     return Array.isArray(value) ? value : [];
@@ -169,10 +167,15 @@ async function start() {
     ),
     slide = 0;
   let highContrast = read("contrast", matchMedia("(prefers-contrast: more)").matches);
+  const pageSize = 24;
   let current = "home",
     group = "",
     selectedDay = 0,
-    selectedCat = -1,
+    selectedCat = "",
+    filterPrice = "",
+    filterRating = "",
+    sort = "",
+    limit = pageSize,
     filterTime = "",
     query = "",
     mode = "all",
@@ -186,14 +189,18 @@ async function start() {
   const datesAhead = (n) =>
     Array.from({ length: n }, (_, i) => [calendar.today + i, calendar.label(calendar.today + i)]);
 
+  function inTopic(e, key) {
+    return key.startsWith("cat") ? e.cats.includes(Number(key.slice(3))) : e.kind === key;
+  }
   function groupItems(g) {
     if (g === "hearts") return ordered([...liked].reverse());
-    let pool = order.filter(atCity);
+    const pool = order.filter(atCity);
     if (g === "soon" || g === "all") return pool.filter((e) => !e.venue);
-    if (g === "week") return pool.filter((e) => calendar.occurs(e, calendar.today, calendar.today + 6));
-    if (g.startsWith("cat")) return pool.filter((e) => e.cats.includes(+g.slice(3)));
+    if (g === "week") return pool.filter((e) => Number.isInteger(e.nextDay) && e.nextDay < calendar.today + 7);
+    if (g === "schedule") return pool.filter((e) => Number.isInteger(e.nextDay)).sort((a, b) => a.nextDay - b.nextDay);
+    if (g.startsWith("cat")) return pool.filter((e) => inTopic(e, g));
     if (g === "search") return pool;
-    let set = ordered(sections[g][1]).filter(atCity);
+    const set = ordered(sections[g][1]).filter(atCity);
     if (g === "picks" && !set.length) return pool.filter((e) => !e.venue);
     return set;
   }
@@ -295,35 +302,75 @@ async function start() {
  <div class="searchbox">${ico("search", 22)}<input type="search" id="q" autocomplete="off" aria-label="جست‌وجو" placeholder="جست‌وجوی رویداد یا کافه…" value="${esc(query)}"><button class="adjust" data-do="filters" aria-label="فیلترها">${ico("filter", 21)}</button></div>`;
     MotionUI.fadeMark(header, headMark);
   }
+  function cityWelcome() {
+    const counts = new Map();
+    for (const e of events) counts.set(e.city, (counts.get(e.city) || 0) + 1);
+    const places = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fa"));
+    const steps = [
+      ["pin", "شهرت را انتخاب کن", "هر وقت خواستی از بالای صفحه شهر دیگری را انتخاب کن."],
+      ["calendar", "برنامه‌ی این هفته را ببین", "با دسته‌بندی و تاریخ جست‌وجو کن یا رویدادهای تهران را روی نقشه ببین."],
+      ["heart", "برنامه‌ات را ذخیره کن", "روی قلب بزن تا رویداد را در ذخیره‌شده‌های پروفایلت پیدا کنی."],
+    ];
+    return `<section class="cityWelcome">
+      <h1>حوصله‌ت سر رفته؟</h1>
+      <p>ببین اطرافت چه خبره؛ کنسرت، تئاتر، نمایشگاه، کارگاه و تجربه‌های شهری</p>
+      <form id="cityLookup">
+        <label>${ico("search", 19)}<input type="search" aria-label="جست‌وجوی شهر یا رویداد" autocomplete="off" maxlength="160" placeholder="شهر یا رویداد مورد نظرت رو بنویس"></label>
+        <div id="matches" aria-live="polite" hidden></div>
+      </form>
+      <div class="cityChoices" id="cityChoices">${places
+        .map(
+          ([name, count]) =>
+            `<button data-do="setCity:${esc(name)}"><b>${esc(name)}</b><small>${fa(count)} رویداد</small></button>`,
+        )
+        .join("")}</div>
+      ${places.length > 6 ? `<button class="moreCities" data-do="moreCities" aria-expanded="false" aria-controls="cityChoices"><span>نمایش همه شهرها</span>${ico("down", 16)}</button>` : ""}
+      ${!places.length ? '<p role="status">فعلاً رویدادی برای نمایش نداریم.</p>' : ""}
+    </section>
+    <section class="cityGuide"><h2>هم‌قدم چطور کار می‌کند</h2>
+      <div>${steps.map(([icon, title, copy], i) => `<article><span>${ico(icon)}</span><h3>${fa(i + 1)}. ${title}</h3><p>${copy}</p></article>`).join("")}</div>
+    </section>`;
+  }
+  function lookup(value) {
+    const term = norm(value);
+    const results = $("#matches");
+    results.hidden = !term;
+    if (!term) return;
+    const locations = cities
+      .filter((name) => norm(name).includes(term))
+      .map((name) => `<button type="button" data-do="setCity:${esc(name)}">${ico("pin", 16)}${esc(name)}</button>`);
+    const listings = events
+      .filter((e) => matchesQuery(e, term))
+      .slice(0, 8)
+      .map(
+        (e) =>
+          `<a href="${eventLink(e.link)}">${esc(e.name)}<small>${esc([rowTopic(e), e.city].filter(Boolean).join(" · "))}</small></a>`,
+      );
+    results.innerHTML = locations.join("") + listings.join("") || "<p>شهر یا رویدادی با این اسم پیدا نشد.</p>";
+  }
+
   function hero() {
-    const [img, title, cta, g] = banners[slide];
-    let where = city === "همهٔ شهرها" ? "شهرهای ایران" : city;
-    const sub = [
-      `از موسیقی زنده تا کارگاه‌های هنری در ${esc(where)}`,
-      "از اجرای روی صحنه تا نمایش فیلم",
-      "از ساخت زیورآلات تا طراحی روی سفال",
-    ][slide];
+    const [img, title, g] = banners[slide];
     return `<div class="hero slide${slide}" aria-label="پیشنهاد ویژه" aria-roledescription="اسلایدر" role="region">
- <button class="heroTap" data-slide="${slide}" data-do="browse:${g}"><img src="assets/${img}.webp" alt="" loading="lazy"><span class="copy"><span class="kicker">${ico(slide === 2 ? "star" : "calendar", 19)}${["هفت روز آینده", "تئاتر و سینما", "پیشنهاد فندق"][slide]}</span><strong>${title}</strong><span class="subline">${sub}</span><span class="heroCta">${cta}${ico("left", 16)}</span></span></button></div>
- <div class="dots" aria-label="انتخاب بنر">${banners.map((it, i) => `<button aria-pressed="${i === slide}" aria-label="${it[1]}" data-do="slide:${i}"></button>`).join("")}</div>`;
+      <button class="heroTap" data-art="${img}" aria-label="${title}" data-do="browse:${g}">
+        <img src="assets/${img}.webp" alt="" fetchpriority="high"><strong>${title}</strong>
+      </button></div>
+      <div class="dots" aria-label="انتخاب بنر">${banners.map(([, label], i) => `<button aria-pressed="${i === slide}" aria-label="${label}" data-do="slide:${i}"></button>`).join("")}</div>`;
   }
   function switchSlide(n) {
-    const dest = (n + banners.length) % banners.length;
     const sec = $("#banner");
-    if (dest === slide || !sec) return;
+    if (!sec) return;
+    const dest = (n + banners.length) % banners.length;
+    if (dest === slide) return;
     slide = dest;
     MotionUI.banner(sec, hero());
   }
+  main.addEventListener("animationiteration", (e) => {
+    if (e.animationName !== "bannerProgress" || MotionUI.off() || sheet.open) return;
+    if (e.target.getBoundingClientRect().bottom > 0) switchSlide(slide + 1);
+  });
   function heading(title, g = "", stars = false, slider = false) {
     return `<div class="heading"><h2>${stars ? ico("star", 24) : ""}${title}</h2><div class="more">${g ? `<button class="see" data-do="${g.includes(":") ? g : "browse:" + g}">${g === "all" ? "همهٔ رویدادها" : g === "go:date" ? "دیت نایت" : "مشاهدهٔ همه"}${ico("left", 15)}</button>` : ""}${slider ? `<div class="arrows">${ib("right", "موارد قبلی", "rail:1")}${ib("left", "موارد بعدی", "rail:-1")}</div>` : ""}</div></div>`;
-  }
-  function categoryGrid() {
-    let tiles = [0, 1, 3, 6, 4, 5, 2, 7].map((n) => {
-      const cafe = n === 5,
-        count = groupItems(cafe ? "cafes" : "cat" + n).length;
-      return `<button class="category" aria-label="${cats[n]}، ${fa(count)} ${cafe ? "مکان" : "رویداد"}" data-do="${cafe ? "go:cafe" : "browse:cat" + n}"><span><img src="assets/type${n}.webp" alt=""></span><b class="catName">${cats[n]}</b>${[3, 6].includes(n) ? '<b aria-hidden="true" class="briefName">' + (n === 3 ? "کتاب" : "بازی") + "</b>" : ""}<small>${fa(count)} ${cafe ? "مکان" : "رویداد"}</small></button>`;
-    });
-    return `<section class="discover">${heading("کشف", "all")}<div class="categories">${tiles.join("")}</div></section>`;
   }
   function likeButton(e) {
     return `<button class="like" data-do="like:${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="ذخیرهٔ ${esc(e.name)}">${ico("heart", 19)}${ico("heart", 19)}</button>`;
@@ -438,75 +485,82 @@ async function start() {
       })
       .join("")}</div></section>`;
   }
-  let topic = "live",
-    calendarDay = calendar.today;
-  function topics() {
-    const options = ["live", "hands", "play", "show", "club", "city"].filter((k) => groupItems(k).length);
-    if (!options.length) return "";
-    if (!options.includes(topic)) topic = options[0];
-    const list = groupItems(topic);
-    const chips = options
+  const topics = ["hands", "show", "cat0", "cat2", "cat1", "cat3", "cat6", "cat7", "cat4", "cat5"];
+  function availableTopics() {
+    return topics.filter((key) => groupItems(key).length);
+  }
+  function categoryGrid() {
+    return `<section class="topicIndex"><h2>دسته‌بندی‌ها</h2><div>${availableTopics()
       .map(
-        (k) =>
-          `<button aria-pressed="${topic === k}" data-do="topic:${k}">${{ live: "موسیقی", hands: "کارگاه", play: "تئاتر", show: "گالری", club: "دورهمی", city: "شهرگردی" }[k]}</button>`,
+        (key) => `<a href="/?group=${key}"><strong>${groupName(key)}</strong><small>دیدن در ${esc(city)}</small></a>`,
       )
-      .join("");
-    return `<section class="section topics">${heading("بر اساس علاقه‌ات", topic, false, list.length > 3)}<div class="chips">${chips}</div><div class="rail">${list
-      .slice(0, 12)
-      .map((e) => card(e))
       .join("")}</div></section>`;
   }
+  function eventTile(e, compact = false, day = 0) {
+    const where = [e.city !== city && e.place !== e.city ? e.city : "", e.place].filter(Boolean).join("، ");
+    const date = day
+      ? calendar.short(day)
+      : e.first && e.first === e.last
+        ? calendar.parts(e.first).weekday + " " + calendar.short(e.first)
+        : e.date;
+    const when = [date, e.time].filter(Boolean).join(" · ");
+    const charge = priceText(e);
+    const rating = reviewStats(e);
+    const topic = e.isNew ? "جدید" : rowTopic(e);
+    const details = compact
+      ? `<span class="listingInfo"><span>${esc(topic)}</span>${rating ? `<span class="listingScore" dir="ltr" aria-label="${rating.label}">${ico("reviewStar", 13)} ${rating.score} (${rating.votes})</span>` : ""}</span>
+         <h3>${esc(e.name)}</h3><p>${esc([when, where].filter(Boolean).join(" · "))}</p>
+         <strong>${esc(charge || "جزئیات")}</strong>`
+      : `<h3>${esc(e.name)}</h3><p>${esc(where)}</p><p>${esc(when)}</p>`;
+    return `<article class="listing${compact ? " listingRow" : ""}">
+      <a href="${eventLink(e.link)}" data-do="detail:${e.id}">
+        ${Poster.frame(e)}<div class="listingBody">${details}</div>
+      </a>${likeButton(e)}</article>`;
+  }
+  function collection(key, items) {
+    if (!items.length) return "";
+    const arrows = ib("right", "موارد قبلی", "rail:1") + ib("left", "موارد بعدی", "rail:-1");
+    return `<section class="collection">
+      <div class="collectionTitle"><h2>${groupName(key)}</h2>
+        <a href="/?group=${key}">دیدن همه${ico("left", 14)}</a><div class="arrows">${arrows}</div>
+      </div>
+      <div class="rail">${items
+        .slice(0, 12)
+        .map((e) => eventTile(e))
+        .join("")}</div>
+    </section>`;
+  }
   function home() {
-    const local = ["تهران", "همهٔ شهرها"].includes(city);
-    const soon = groupItems("soon").slice(0, local ? 8 : 5);
-    const picks = groupItems("picks")
-      .filter((e) => !soon.includes(e))
-      .slice(0, 3);
-    const rec = picks.length
-      ? `<section class="section">${heading("پیشنهاد برای تو", "picks")}<div class="picks">${picks.map((e) => card(e, false, true)).join("")}</div></section>`
-      : "";
-    const week = `<section class="calendarRow">${heading("تقویم هفت روز آینده", "week")}${dayGrid()}<div class="agenda"></div></section>`;
-    const upcoming = soon.length
-      ? rail("soon", false, "", soon)
-      : empty("فعلاً رویدادی در این شهر نداریم", "انتخاب شهر", "city");
-    return (
-      categoryGrid() +
-      upcoming +
-      rec +
-      (local ? `<section id="banner">${hero()}</section>` : "") +
-      (groupItems("week").length ? week : "") +
-      (local ? dateRow(true) + topics() + rail("cafes") + people() : topics())
+    if (showWelcome) return cityWelcome();
+    const local = groupItems("all");
+    if (!local.length) return empty("فعلاً رویدادی در این شهر نداریم", "انتخاب شهر", "city");
+    const weekly = groupItems("week");
+    const pool = weekly.length ? weekly : local;
+    banners = [
+      ["tehran", "برنامه‌ی ۱۴ روز آینده", "schedule"],
+      ["yalda", "تئاتر و سینما", "play"],
+      ["workshop", "کارگاه و تجربه", "hands"],
+    ].filter(([, , key]) => groupItems(key).length);
+    if (!banners.length) banners.push(["tehran", "رویدادهای شهر", "all"]);
+    if (slide >= banners.length) slide = 0;
+    const shelves = eventTypes.map((key) =>
+      collection(
+        key,
+        pool.filter((e) => e.kind === key),
+      ),
     );
-  }
-  function dayGrid() {
-    return `<div class="days">${datesAhead(7)
-      .map(([n, label]) => {
-        const { day, weekday, month } = calendar.parts(n);
-        return `<button data-do="day:${n}" aria-label="${weekday} ${label}"><span>${weekday}</span><span class="shortDay" aria-hidden="true">${weekday[0]}</span><b>${day}</b><small>${month}</small></button>`;
-      })
-      .join("")}</div>`;
-  }
-
-  function agenda(d = calendarDay) {
-    const prior = MotionUI.boxes($(".agenda")),
-      was = MotionUI.mark($(".days"));
-    calendarDay = d;
-    const groups = groupItems("week")
-      .filter((e) => onDay(e, d))
-      .sort((a, b) => a.date.length - b.date.length || (a.time || "").localeCompare(b.time || ""))
-      .slice(0, 3);
-    $$(".days button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.do === "day:" + d));
-    MotionUI.fadeMark($(".days"), was);
-    if (!groups.length) {
-      $(".agenda").innerHTML =
-        `<button class="allDay" data-do="browse:week">برای این روز برنامه‌ای نداریم. دیدن برنامه‌های هفت روز آینده ${ico("left", 17)}</button>`;
-      return;
-    }
-    $(".agenda").classList.add("printAgenda");
-    $(".agenda").innerHTML =
-      groups.map((e) => illustratedEvent(e, "agenda")).join("") +
-      `<button data-do="showDay:${d}" class="allDay">همهٔ برنامه‌های ${calendar.short(d)} ${ico("left", 16)}</button>`;
-    if (prior.size) MotionUI.list($(".agenda"), prior);
+    const other = pool.filter((e) => !e.kind);
+    return `<div class="weekly">
+      <section id="banner">${hero()}</section>
+      <div class="weeklyTitle"><h1>${weekly.length ? "این هفته چه خبر؟" : "رویدادهای پیش رو"}</h1>
+        <a href="/?group=${weekly.length ? "week" : "all"}">${fa(pool.length)} رویداد و تجربه</a>
+      </div>
+      ${shelves.join("")}${collection("soon", other)}
+      <div class="browseLinks"><a href="/?group=all">مشاهده رویدادهای بیشتر</a>
+        <a href="/?group=schedule">${ico("calendar", 18)} برنامه‌ی ۱۴ روز آینده</a></div>
+      ${categoryGrid()}
+      ${["تهران", "همهٔ شهرها"].includes(city) ? people() : ""}
+    </div>`;
   }
   function titleBar(t, actions = profileButton()) {
     return `<div class="pageTitle">${ib("arrow", "بازگشت", "back")}<h1>${t}</h1><div>${actions}</div></div>`;
@@ -557,65 +611,171 @@ async function start() {
             : empty("برای این شهر هنوز کافه‌ای ثبت نشده", "انتخاب شهر", "city");
     MotionUI.list($("#results"), prev);
   }
+  const sortOptions = [
+    ["", "پیشنهادی"],
+    ["recent", "جدیدترین"],
+    ["price", "کمترین قیمت"],
+  ];
   function browsePage() {
-    return (
-      titleBar(groupName(group), group === "hearts" ? "" : ib("heart", "ذخیره‌شده‌ها", "browse:hearts")) +
-      `<div id="browseTools"></div><div id="results"></div>`
-    );
+    return '<div class="catalogPage"><div id="browseTools"></div><div id="results"></div></div>';
+  }
+  function matchesQuery(e, term) {
+    return norm(
+      [e.name, e.place, e.addr, e.city, sections[e.kind]?.[0], ...e.cats.map((n) => cats[n])].join(" "),
+    ).includes(term);
   }
   function filtered() {
-    let list = groupItems(group);
-    if (query)
-      list = list.filter((e) =>
-        norm([e.name, e.full, e.place, e.addr, e.city, e.kind, ...e.cats.map((n) => cats[n])].join(" ")).includes(
-          norm(query),
-        ),
-      );
-    if (selectedCat >= 0) list = list.filter((e) => e.cats.includes(selectedCat));
-    if (selectedDay) list = list.filter((e) => onDay(e, selectedDay));
-    if (filterTime)
-      list = list.filter(
-        (e) => e.time && (filterTime === "early" ? +en(e.time).slice(0, 2) < 18 : +en(e.time).slice(0, 2) >= 18),
-      );
+    const term = norm(query);
+    const list = groupItems(group).filter((e) => {
+      if (term && !matchesQuery(e, term)) return false;
+      if (selectedCat && !inTopic(e, selectedCat)) return false;
+      if (selectedDay && !onDay(e, selectedDay)) return false;
+      if (filterTime && (!e.time || parseInt(en(e.time), 10) < 18 !== (filterTime === "early"))) return false;
+      if (filterRating === "high" && !(reviewStats(e) && e.rating >= 4)) return false;
+      if (filterRating === "new" && !e.isNew) return false;
+      return matchTicketPrice(e.priceToman, { price: filterPrice });
+    });
+    if (sort === "recent") list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (sort === "price")
+      list.sort((a, b) => (a.priceToman ?? Number.MAX_SAFE_INTEGER) - (b.priceToman ?? Number.MAX_SAFE_INTEGER));
     return list;
   }
+  function scheduleStrip() {
+    const days = datesAhead(14).map(([n, label], i) => {
+      const { weekday, day, month } = calendar.parts(n);
+      return `<button data-do="day:${n}" aria-pressed="${selectedDay === n}" aria-label="${weekday} ${label}">
+        ${["امروز", "فردا"][i] || weekday}<b>${day}</b><small>${month}</small></button>`;
+    });
+    return `<div class="dayStrip" aria-label="برنامه‌ی ۱۴ روز آینده"><button data-do="day:0" aria-pressed="${!selectedDay}"><b>همه</b>۱۴ روز پیش رو</button>${days.join("")}</div>`;
+  }
+  function resultToolbar(count, active, category) {
+    const options = topicOptions(category);
+    const chips = options.map(
+      (key) => `<button data-do="narrow:${key}" aria-pressed="${key === category}">${groupName(key)}</button>`,
+    );
+    return `<div class="resultControls">
+        <div class="topicStrip">
+          <button data-do="filters">${ico("filter", 16)}فیلتر${active ? `<b>${fa(active)}</b>` : ""}</button>
+          ${chips.join("")}
+        </div>
+        <div class="matchCount" role="status">${fa(count)} نتیجه
+          ${active || query ? '<button data-do="reset">پاک کردن</button>' : ""}
+        </div>
+        <label class="sortBy">${ico("filter", 14)}<select aria-label="مرتب‌سازی" id="sortBy">
+          ${sortOptions.map(([key, title]) => `<option value="${key}" ${key === sort ? "selected" : ""}>${title}</option>`).join("")}
+        </select>${ico("down", 14)}</label>
+      </div>`;
+  }
+  function appendListings(list) {
+    const results = $("#results");
+    const grid = results.querySelector(".resultGrid");
+    if (group !== "schedule") {
+      (grid || results.querySelector(".resultRows")).insertAdjacentHTML(
+        "beforeend",
+        list.map((e) => eventTile(e, !grid)).join(""),
+      );
+      return;
+    }
+    // A long day can continue on the next page. Keep its heading and lead poster.
+    for (const e of list) {
+      const day = selectedDay || e.nextDay;
+      const id = "schedule-" + day;
+      if (!$("#" + id))
+        results.insertAdjacentHTML(
+          "beforeend",
+          `<section class="scheduleGroup"><h2>${calendar.short(day)}</h2><div class="resultRows" id="${id}"></div></section>`,
+        );
+      $("#" + id).insertAdjacentHTML("beforeend", eventTile(e, true, day));
+    }
+  }
+  function renderPage(list, offset) {
+    $(".moreResults")?.remove();
+    appendListings(list.slice(offset, limit));
+    if (list.length > limit)
+      $("#results").insertAdjacentHTML(
+        "beforeend",
+        '<button class="moreResults" data-do="moreResults">دیدن پیشنهادهای بیشتر</button>',
+      );
+    writeBrowseRoute();
+  }
+  const inCategory = () => topics.includes(group) || eventTypes.includes(group);
+  function topicOptions(category) {
+    const options = availableTopics();
+    if (category && !options.includes(category)) options.unshift(category);
+    return options;
+  }
   function showResults() {
-    const prev = MotionUI.boxes($("#results")),
-      scrolled = $("#browseTools .chips")?.scrollLeft || 0;
-    let list = filtered(),
-      canReset = query || selectedDay || selectedCat >= 0 || filterTime;
-    const chips =
-      group === "all" || group === "search" || group === "hearts"
-        ? `<div class="chips">${["همه", ...cats].map((v, i) => `<button aria-pressed="${selectedCat === i - 1}" data-do="narrow:${i - 1}">${v}</button>`).join("")}</div>`
-        : "";
+    const strip = group === "schedule" ? ".dayStrip" : ".topicStrip";
+    const scrolled = $(strip)?.scrollLeft || 0;
+    const category = inCategory() ? group : selectedCat;
+    const active = [category, selectedDay, filterTime, filterPrice, filterRating].filter(Boolean).length;
+    const schedule = group === "schedule";
+    const startSearch = group === "search" && !query && !active;
+    const list = startSearch ? groupItems("picks").slice(0, 6) : filtered();
+    const grid = group === "all" && !category;
+    let title = groupName(group);
+    if (startSearch) title = "دنبال چه می‌گردی؟";
+    else if (schedule) title = "رویدادهای " + city;
+    else if (group === "search" && query) title = "جست‌وجوی «" + query + "»";
+    else if (category) title = groupName(category) + " در " + city;
+    else if (group === "all") title = "همه پیشنهادهای " + city;
     $("#browseTools").innerHTML =
-      chips +
-      `<div class="resultHeader" role="status"><span>${fa(list.length)} نتیجه${selectedDay ? " · " + calendar.short(selectedDay) : ""}${filterTime === "early" ? " · پیش از ۱۸" : filterTime === "late" ? " · از ۱۸ به بعد" : ""}</span>${canReset ? '<button class="see" data-do="reset">پاک کردن فیلترها</button>' : ""}</div>`;
-    let missing;
-    if (group === "hearts" && !liked.size)
-      missing = empty("هنوز چیزی ذخیره نکردی", "کشف رویدادها", "go:home", "tearful");
-    else if (canReset) missing = empty("نتیجه‌ای با این مشخصات پیدا نشد", "پاک کردن فیلترها", "reset");
-    else if (group === "cat4" && city === "تهران")
-      missing = empty("فعلاً رویداد ورزشی در تهران نداریم", "ورزش در شهرهای دیگر", "sport");
-    else missing = empty("فعلاً در این دسته برنامه‌ای برای این شهر نداریم", "دیدن همهٔ شهرها", "everywhere");
-    $("#results").innerHTML = list.length
-      ? `<div class="grid scanList">${list.map((e) => (e.venue ? card(e) : illustratedEvent(e, "row"))).join("")}</div>`
-      : missing;
-    if ($("#browseTools .chips")) $("#browseTools .chips").scrollLeft = scrolled;
-    MotionUI.list($("#results"), prev);
+      `<div class="browseTitle"><div>
+      <small>${schedule ? "برنامه‌ی شهر" : startSearch ? "جست‌وجوی سراسری در " + esc(city) : "نتیجه‌های " + esc(city)}</small>
+      <h1>${esc(title)}</h1></div>
+      ${group === "hearts" ? "" : ib("heart", "ذخیره‌شده‌ها", "browse:hearts")}${ib("arrow", "بازگشت", "back")}</div>` +
+      (schedule
+        ? scheduleStrip()
+        : startSearch
+          ? categoryGrid() + `<h2 class="suggestions">${ico("star", 18)} پیشنهاد برای شروع</h2>`
+          : resultToolbar(list.length, active, category));
+    document.title = "هم‌قدم | " + groupName(group);
+    let html;
+    if (group === "hearts" && !liked.size) html = empty("هنوز چیزی ذخیره نکردی", "کشف رویدادها", "go:home", "tearful");
+    else if (!list.length)
+      html =
+        active || query
+          ? empty("نتیجه‌ای با این مشخصات پیدا نشد", "پاک کردن فیلترها", "reset")
+          : empty("فعلاً در این شهر برنامه‌ای نداریم", "انتخاب شهر", "city");
+    else
+      html = schedule
+        ? ""
+        : `<div class="${grid ? "resultGrid" : "resultRows"}${startSearch ? " starterList" : ""}"></div>`;
+    $("#results").innerHTML = html;
+    if ($(strip)) $(strip).scrollLeft = scrolled;
+    if (list.length) renderPage(list, 0);
+    else writeBrowseRoute();
+  }
+  function writeBrowseRoute() {
+    const params = new URLSearchParams();
+    if (group === "search") params.set("q", query);
+    else params.set("group", group);
+    if (selectedCat) params.set("category", selectedCat);
+    if (selectedDay) params.set("day", selectedDay);
+    if (filterTime) params.set("time", filterTime);
+    if (filterPrice) params.set("price", filterPrice);
+    if (filterRating) params.set("rating", filterRating);
+    if (sort) params.set("sort", sort);
+    if (limit > pageSize) params.set("pages", limit / pageSize);
+    history.replaceState(null, "", "/?" + params);
   }
   function resetFilters() {
     query = "";
-    selectedCat = -1;
+    selectedCat = "";
     selectedDay = 0;
-    filterTime = "";
+    filterTime = filterPrice = filterRating = sort = "";
+    limit = pageSize;
   }
-  function browse(g, d = 0) {
+  function chooseTopic(key) {
+    if (inCategory() || group === "all") group = key || "all";
+    else selectedCat = key;
+    limit = pageSize;
+  }
+  function browse(g) {
     if (current !== "browse") lastPage = current;
     current = "browse";
     group = g;
     resetFilters();
-    selectedDay = d;
     render();
   }
   function openDialog(title, html) {
@@ -666,22 +826,43 @@ async function start() {
     return `<label class="field">${label}<span><select name="${name}">${options.map(([k, v]) => `<option value="${esc(k)}" ${String(chosen) === String(k) ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>${ico("down", 18)}</span></label>`;
   }
   function filters() {
+    const category = current === "browse" && inCategory() ? group : selectedCat;
+    const keys = topicOptions(category);
+    const choices = (title, name, values, active) =>
+      `<fieldset><legend>${title}</legend>${values
+        .map(
+          ([value, label]) =>
+            `<label><input type="radio" name="${name}" value="${value}" ${active === value ? "checked" : ""}><span>${label}</span></label>`,
+        )
+        .join("")}</fieldset>`;
     openDialog(
-      "فیلترها",
+      "فیلتر نتیجه‌ها",
       `<form id="filters">
- ${selectField("دسته‌بندی", "cat", [[-1, "همه"], ...cats.map((c, i) => [i, c])], current === "browse" && group.startsWith("cat") ? +group.slice(3) : selectedCat)}
- ${selectField("تاریخ", "day", [[0, "همهٔ تاریخ‌ها"], ...datesAhead(60)], selectedDay)}
- ${selectField(
-   "زمان شروع",
-   "time",
-   [
-     ["", "همهٔ ساعت‌ها"],
-     ["early", "پیش از ساعت ۱۸"],
-     ["late", "از ساعت ۱۸ به بعد"],
-   ],
-   filterTime,
- )}
- <div class="actions"><button class="primary" type="submit">نمایش نتایج</button><button type="button" class="secondary" data-do="reset">پاک کردن</button></div></form>`,
+      ${choices("دسته‌بندی", "cat", [["", "همه"], ...keys.map((key) => [key, groupName(key)])], category)}
+      ${choices("قیمت", "price", priceChoices.slice(0, 3), filterPrice)}
+      ${choices(
+        "امتیاز",
+        "rating",
+        [
+          ["", "همه"],
+          ["high", "۴ به بالا"],
+          ["new", "تازه‌ها"],
+        ],
+        filterRating,
+      )}
+      ${selectField("تاریخ", "day", [[0, "همهٔ تاریخ‌ها"], ...datesAhead(group === "schedule" ? 14 : 60)], selectedDay)}
+      ${selectField(
+        "زمان شروع",
+        "time",
+        [
+          ["", "همهٔ ساعت‌ها"],
+          ["early", "پیش از ساعت ۱۸"],
+          ["late", "از ساعت ۱۸ به بعد"],
+        ],
+        filterTime,
+      )}
+      <div class="actions"><button class="primary" type="submit">دیدن نتیجه‌ها</button><button type="button" class="secondary" data-do="reset">پاک کردن همه</button></div>
+    </form>`,
     );
   }
   function plan(i = "new", id = "", edit = -1) {
@@ -1420,17 +1601,8 @@ async function start() {
   }
   let shownPage;
   function render(toTop = true) {
-    if (shownPage) {
-      const route =
-        current === "browse"
-          ? group === "search"
-            ? "?q=" + encodeURIComponent(query)
-            : "?group=" + group
-          : current === "map"
-            ? "?map=" + mapMode
-            : current === "home"
-              ? ""
-              : "?page=" + current;
+    if (shownPage && current !== "browse") {
+      const route = current === "map" ? "?map=" + mapMode : current === "home" ? "" : "?page=" + current;
       history.replaceState(null, "", "/" + route);
     }
 
@@ -1442,7 +1614,7 @@ async function start() {
     renderHeader();
     navBar();
     main.innerHTML = { home, cafe: cafePage, date: datePage, map: mapPage, browse: browsePage }[current]();
-    if (current === "home" && $(".agenda")) agenda();
+    main.classList.toggle("discovery", current === "home" || current === "browse");
     if (current === "browse") showResults();
     if (current === "cafe") cafeList();
     if (current === "map") mountMap();
@@ -1458,6 +1630,7 @@ async function start() {
     mapQuery = "";
     mapOrigin = "home";
     if (page === "home") slide = 0;
+    group = "";
     resetFilters();
     current = page;
     mode = "all";
@@ -1499,22 +1672,25 @@ async function start() {
     mode = "all";
     city = c;
     save("city", c);
+    showWelcome = false;
+    limit = pageSize;
     if (current === "map" || current === "date") go("home");
     else render();
   }
   document.addEventListener("click", (e) => {
+    if (e.target.id === "q" && current === "home") searchInput(e.target.value);
+    if (e.target.form?.id === "cityLookup" && e.target.type === "search") lookup(e.target.value);
+    else if ($("#matches") && !e.target.closest("#cityLookup")) $("#matches").hidden = true;
     let btn = e.target.closest("[data-do]");
     if (!btn) return;
     let [a, k] = btn.dataset.do.split(":");
     if (a !== "detail" && a !== "close") MotionUI.cancelFade();
     const selector = {
-      topic: ".topics .chips",
-      narrow: "#browseTools .chips",
       kind: "#main>.chips",
       layer: ".map-tools .chips",
     }[a];
     const start = selector && MotionUI.mark($(selector));
-    if (current === "home" && ["browse", "showDay"].includes(a)) priorY = scrollY;
+    if (current === "home" && a === "browse") priorY = scrollY;
     switch (a) {
       case "venueMap":
         mapMode = "places";
@@ -1611,15 +1787,17 @@ async function start() {
         $("#placeQ").value = "";
         cafeList();
         break;
-      case "topic": {
-        const prev = MotionUI.boxes($(".topics"));
-        topic = k;
-        const old = $(".topics .chips").scrollLeft;
-        $(".topics").outerHTML = topics();
-        $(".topics .chips").scrollLeft = old;
-        $(".topics [aria-pressed=true]").focus({ preventScroll: true });
-        syncRails();
-        MotionUI.list($(".topics"), prev);
+      case "moreCities": {
+        const open = $("#cityChoices").classList.toggle("expanded");
+        btn.setAttribute("aria-expanded", open);
+        btn.querySelector("span").textContent = open ? "نمایش کمتر" : "نمایش همه شهرها";
+        break;
+      }
+      case "moreResults": {
+        const firstNew = limit;
+        limit += pageSize;
+        renderPage(filtered(), firstNew);
+        $$("#results .listing a")[firstNew]?.focus({ preventScroll: true });
         break;
       }
       case "follow":
@@ -1683,10 +1861,10 @@ async function start() {
         setCity("همهٔ شهرها");
         break;
       case "day":
-        agenda(+k);
-        break;
-      case "showDay":
-        browse("week", +k);
+        selectedDay = +k;
+        limit = pageSize;
+        showResults();
+        $(`.dayStrip [data-do="day:${k}"]`).focus({ preventScroll: true });
         break;
       case "profile":
         profile();
@@ -1698,15 +1876,13 @@ async function start() {
         filters();
         break;
       case "narrow":
-        selectedCat = +k;
-        {
-          const old = $(".chips").scrollLeft;
-          showResults();
-          $(".chips").scrollLeft = old;
-        }
+        chooseTopic(btn.getAttribute("aria-pressed") === "true" ? "" : k);
+        showResults();
+        $(`.topicStrip [data-do="narrow:${k}"]`)?.focus({ preventScroll: true });
         break;
       case "reset":
         resetFilters();
+        if (inCategory()) group = "all";
         if (current === "browse") render();
         else closeDialog();
         break;
@@ -1782,7 +1958,18 @@ async function start() {
       if (!btn.isConnected) group?.querySelector("button[aria-pressed=true]")?.focus({ preventScroll: true });
     }
   });
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "sortBy") return;
+    sort = e.target.value;
+    limit = pageSize;
+    showResults();
+    $("#sortBy").focus({ preventScroll: true });
+  });
   document.addEventListener("input", (e) => {
+    if (e.target.form?.id === "cityLookup") {
+      lookup(e.target.value);
+      return;
+    }
     if (e.target.id === "mapQ") {
       mapQuery = e.target.value;
       refreshMap();
@@ -1798,8 +1985,10 @@ async function start() {
       cafeList();
       return;
     }
-    if (e.target.id !== "q") return;
-    query = e.target.value;
+    if (e.target.id === "q") searchInput(e.target.value);
+  });
+  function searchInput(value) {
+    limit = pageSize;
     if (current !== "browse" || group !== "search") {
       if (current !== "browse") {
         lastPage = current;
@@ -1807,23 +1996,23 @@ async function start() {
       }
       current = "browse";
       group = "search";
-      selectedDay = 0;
-      selectedCat = -1;
-      filterTime = "";
+      resetFilters();
       main.innerHTML = browsePage();
       document.title = "هم‌قدم | جست‌وجو";
       header.dataset.page = "browse";
-      $(".deskBar nav button").forEach((el) =>
+      $$(".deskBar nav button").forEach((el) =>
         el.setAttribute("aria-current", el.dataset.do === "deskSearch" ? "page" : "false"),
       );
       navBar();
     }
+    query = value;
     showResults();
     window.scrollTo(0, 0);
-  });
+  }
   document.addEventListener("keydown", (e) => {
     if (sheet.open) return;
     if (e.key === "Escape" && current !== "home") back();
+    if (e.key === "Escape" && $("#matches")) $("#matches").hidden = true;
     if (e.target.id === "q" && e.key === "Enter") {
       e.target.blur();
       if (current !== "browse") {
@@ -1841,7 +2030,9 @@ async function start() {
     e.preventDefault();
     const f = e.target,
       q = Object.fromEntries(new FormData(f));
-    if (f.id === "eventOptions") {
+    if (f.id === "cityLookup") {
+      $("#matches:not([hidden]) :is(button,a)")?.click();
+    } else if (f.id === "eventOptions") {
       syncEventOptions();
       if (!eventPriceError(eventDraft)) applyEventFilters(eventDraft);
     } else if (f.id === "filters") {
@@ -1851,9 +2042,10 @@ async function start() {
         group = "search";
         current = "browse";
       }
-      if (group.startsWith("cat")) group = +q.cat < 0 ? "search" : "cat" + q.cat;
+      chooseTopic(q.cat);
       selectedDay = +q.day;
-      selectedCat = group.startsWith("cat") ? -1 : +q.cat;
+      filterPrice = q.price;
+      filterRating = q.rating;
       filterTime = q.time;
       render();
     } else if (f.id === "planner") {
@@ -1902,6 +2094,22 @@ async function start() {
     group = requested;
   } else if (tabs.some(([key]) => key === page)) {
     current = lastPage = page;
+  }
+  if (page === "cities") showWelcome = true;
+  if (page === "home") showWelcome = false;
+  if (current === "browse") {
+    const category = initial.get("category");
+    if (topics.includes(category) && !inCategory()) chooseTopic(category);
+    const day = Number(initial.get("day"));
+    if (Number.isInteger(day) && day >= calendar.today && day < calendar.today + (group === "schedule" ? 14 : 60))
+      selectedDay = day;
+    if (["early", "late"].includes(initial.get("time"))) filterTime = initial.get("time");
+    if (["paid", "unknown"].includes(initial.get("price"))) filterPrice = initial.get("price");
+    if (["high", "new"].includes(initial.get("rating"))) filterRating = initial.get("rating");
+    if (group !== "schedule" && ["recent", "price"].includes(initial.get("sort"))) sort = initial.get("sort");
+    const pages = Number(initial.get("pages"));
+    if (Number.isSafeInteger(pages) && pages > 1)
+      limit = Math.min(pages, Math.ceil(order.length / pageSize)) * pageSize;
   }
   render();
   if (/^[0-3]$/.test(idea)) plan(idea);

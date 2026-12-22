@@ -46,6 +46,33 @@ test("discovery reads current listings, original and cover art, and the viewer's
   assert.equal(calendar.months[0].length, 31);
   assert.equal(calendar.occurs(events[0], calendar.today), true);
   assert.equal(calendar.occurs(events[0], calendar.today + 1), false);
+  assert.equal(events[0].nextDay, calendar.today);
+  assert.equal(events[0].isNew, false, "Missing publication time does not imply a new listing");
+});
+
+test("the fortnight schedule skips excluded dates, includes day fourteen and respects Tehran day boundaries", () => {
+  const { tehranCalendar, toLiveEvent } = runInNewContext(source + "\n({ tehranCalendar, toLiveEvent })", {
+    window: {}, en: (s: string) => s.replace(/[۰-۹]/g, c => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))),
+  });
+  const now = Date.UTC(2026, 2, 20, 21);
+  const day = 86400000;
+  const calendar = tehranCalendar(now);
+  const { today } = calendar;
+  const excluded = calendar.dayOfWeek(today);
+  const event = toLiveEvent({
+    id: "series-1", published: true, title: "کارگاه", created_at: now - 6 * day,
+    schedule: { dates: [now, now + 13 * day, now + 14 * day], excluded_weekdays: [excluded] },
+  }, calendar);
+  assert.equal(event.nextDay, today + 13);
+  assert.equal(calendar.nextOccurrence(event, today, today + 6), null);
+  assert.equal(calendar.occurs(event, today + 13), true);
+  assert.equal(event.isNew, true);
+  const later = toLiveEvent({
+    id: "later-1", published: true, title: "نمایش", created_at: now - 7 * day,
+    starts_at: now + 14 * day, ends_at: now + 14 * day + 3600000,
+  }, calendar);
+  assert.equal(later.nextDay, null);
+  assert.equal(later.isNew, false);
 });
 
 test("posters fill their frame and use the crop saved by an admin", () => {
