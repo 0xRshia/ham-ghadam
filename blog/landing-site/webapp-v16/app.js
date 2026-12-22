@@ -47,7 +47,6 @@ const icons = {
   ticket:
     '<path d="M4 5h16q1 0 1 1v3a3 3 0 0 0 0 6v3q0 1-1 1H3V15a3 3 0 0 0 0-6V6q0-1 1-1Z"/><path d="M15 5v2m0 4v2m0 4v2"/>',
   enlarge: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
-  contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
   arrow: '<path d="M2 12h19m-8-7 8 7-8 7"/>',
   home: '<path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/>',
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/>',
@@ -109,8 +108,8 @@ async function start() {
   const tabs = [
     ["go:home", pageTitles.home, "home"],
     ["search", "جست‌وجو", "search"],
-    ["profile", "پروفایل", "user"],
     ["go:map", pageTitles.map, "map"],
+    ["profile", "پروفایل", "user"],
   ];
   let banners = [];
   const ideas = [
@@ -154,7 +153,7 @@ async function start() {
     return Array.isArray(value) ? value : [];
   };
   let city = cities.includes(loc) || loc === "همهٔ شهرها" ? loc : "تهران",
-    dark = read("night", false),
+    dark = document.documentElement.dataset.theme === "night",
     liked = new Set([
       ...favorites,
       ...readList("likes").filter((id) => catalog[id]?.venue || (!signedIn && catalog[id])),
@@ -167,7 +166,6 @@ async function start() {
         /^(new|[0-3])$/.test(p.i),
     ),
     slide = 0;
-  let highContrast = read("contrast", matchMedia("(prefers-contrast: more)").matches);
   const pageSize = 24;
   let current = "home",
     group = "",
@@ -217,7 +215,6 @@ async function start() {
   }
   function theme() {
     document.documentElement.dataset.theme = dark ? "night" : "day";
-    document.documentElement.dataset.contrast = highContrast ? "more" : "standard";
     $('meta[name="theme-color"]').content = dark ? "#111827" : "#ffffff";
   }
   // Ignore elastic overscroll, minute reversals and horizontal carousels.
@@ -260,7 +257,6 @@ async function start() {
   window.addEventListener("pageshow", revealNav);
   function activeTab() {
     if (sheet.open && $("#eventSearch")) return "search";
-    if (sheet.open && $("#profileMenu")) return "profile";
     if (current === "browse" && group === "search") return "search";
     return "go:" + (current === "browse" ? lastPage : current);
   }
@@ -967,12 +963,6 @@ async function start() {
       "فهرست‌های من",
       `<div class="savedPlans">${plans.length ? plans.map((p, i) => `<div class="planned"><button data-do="edit:${i}">${ideas[p.i] ? `<img src="assets/idea${esc(p.i)}.webp" alt="">` : ico("date", 32)}<span><b>${esc(p.name)}</b><small>${esc(p.place)}</small><small>${p.day ? calendar.label(Number(p.day)) : "روز نامشخص"} ${p.time ? " · " + esc(fa(p.time)) : ""}</small></span></button>${ib("trash", "حذف قرار", "remove:" + i)}</div>`).join("") : "<p>هنوز قراری ذخیره نکردی.</p>"}</div>
  <button class="primary full" data-do="plan:new">${ico("plus", 20)}ساخت قرار</button><button class="secondary full" data-do="browse:hearts">${ico("heart", 20)}رویدادها و مکان‌های ذخیره‌شده (${fa(liked.size)})</button><small class="note">قرارها در همین مرورگر ذخیره می‌شوند.</small>`,
-    );
-  }
-  function profile() {
-    openDialog(
-      "پروفایل من",
-      `<div id="profileMenu" class="menu"><button data-do="browse:hearts">${ico("heart")}ذخیره‌شده‌ها (${fa(liked.size)})</button><button data-do="lists">${ico("date")}قرارهای من (${fa(plans.length)})</button><button data-do="notices">${ico("bell")}اعلان‌ها</button><button data-do="contrast" aria-pressed="${highContrast}">${ico("contrast")}کنتراست بیشتر${highContrast ? ico("tick", 20) : ""}</button><button data-do="theme">${ico(dark ? "sun" : "moon")}${dark ? "حالت روشن" : "حالت تیره"}</button><a href="${serviceOrigin}/wallet">${ico("wallet")}کیف پول</a><a href="${serviceOrigin}/account">${ico("user")}حساب کاربری هم‌قدم</a></div>`,
     );
   }
   function notices() {
@@ -1886,21 +1876,12 @@ async function start() {
       case "close":
         closeDialog();
         break;
-      case "contrast": {
-        highContrast = !highContrast;
-        save("contrast", highContrast);
-        theme();
-        profile();
-        sheet.querySelector('[data-do="contrast"]').focus({ preventScroll: true });
-        break;
-      }
       case "theme": {
         dark = !dark;
-        save("night", dark);
+        try { localStorage.setItem("hg_theme", dark ? "dark" : "light"); } catch { /* Session only. */ }
         theme();
         renderHeader();
         if (current === "map") render(false);
-        if (sheet.open) profile();
         break;
       }
       case "slide":
@@ -1929,7 +1910,7 @@ async function start() {
         $(`.dayStrip [data-do="day:${k}"]`).focus({ preventScroll: true });
         break;
       case "profile":
-        profile();
+        location.assign("/account");
         break;
       case "notices":
         notices();
@@ -2132,6 +2113,8 @@ async function start() {
   } else if (Object.hasOwn(sections, requested) || /^cat[0-7]$/.test(requested)) {
     current = "browse";
     group = requested;
+  } else if (page === "plans") {
+    current = lastPage = "date";
   } else if (Object.hasOwn(pageTitles, page)) {
     current = lastPage = page;
   }
@@ -2159,7 +2142,10 @@ async function start() {
   }
   render();
   if (startSearch) openSearch();
-  else if (/^[0-3]$/.test(idea)) plan(idea);
+  else if (page === "plans") {
+    history.replaceState(null, "", "/?page=date");
+    lists();
+  } else if (/^[0-3]$/.test(idea)) plan(idea);
 
   // Drag the active glass highlight between destinations, with native taps as a fallback.
   let dragNav = null,

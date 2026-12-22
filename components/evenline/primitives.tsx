@@ -1,6 +1,6 @@
 "use client";
 
-import { type ButtonHTMLAttributes, type ReactNode } from "react";
+import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AppLink } from "@/components/event/app-navigation";
 import { usePathname } from "next/navigation";
 import sourceIcons from "./source-icons.json";
@@ -44,11 +44,17 @@ export function ProfileLink() {
   </AppLink>;
 }
 
+// The reverse proxy serves discovery separately from the app router.
+export function DestinationLink({ href, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  if (href === "/" || href.startsWith("/?")) return <a href={href} {...props} />;
+  return <AppLink href={href} {...props} />;
+}
+
 const navigation = [
   { href: "/", label: copy.home, icon: "home-2" },
   { href: "/?q=", label: copy.searchTab, icon: "search" },
-  { href: "/account", label: copy.profile, icon: "profile" },
   { href: "/map", label: copy.mapTab, icon: "map" },
+  { href: "/account", label: copy.profile, icon: "profile" },
 ];
 
 const navigationIcons: Record<string, { active: string; inactive: string }> = {
@@ -66,12 +72,10 @@ export function EvenlineFrame({ children }: { children: ReactNode }) {
     {showNavigation && <nav className="el-navigation" aria-label={copy.navigation}>{navigation.map(item => {
       const selected = item.href === path || (item.href === "/" && path === "/events");
       const iconSrc = navigationIcons[item.icon][selected ? "active" : "inactive"];
-      // The reverse proxy serves discovery separately from the app router.
-      const TabLink = item.href === "/" || item.href === "/?q=" ? "a" : AppLink;
-      return <TabLink key={item.href} href={item.href} aria-current={selected ? "page" : undefined}>
+      return <DestinationLink key={item.href} href={item.href} aria-current={selected ? "page" : undefined}>
         <span className="el-icon el-navigation-icon" aria-hidden="true" style={{ maskImage: `url("${iconSrc}")`, WebkitMaskImage: `url("${iconSrc}")` }} />
         <span>{item.label}</span>
-      </TabLink>;
+      </DestinationLink>;
     })}</nav>}
   </div>;
 }

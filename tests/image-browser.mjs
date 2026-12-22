@@ -131,7 +131,7 @@ try {
   const profile = page.locator("header").getByRole("link", { name: "پروفایل", exact: true });
   assert.equal(await profile.getAttribute("href"), "/account");
   assert.deepEqual(await page.locator(".el-navigation a").evaluateAll(links => links.map(link => link.getAttribute("href"))),
-    ["/", "/?q=", "/account", "/map"]);
+    ["/", "/?q=", "/map", "/account"]);
   for (const width of [1280, 720, 375, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const layout = await tiles.evaluateAll(buttons => ({
@@ -169,6 +169,35 @@ try {
   await profile.click();
   await page.waitForURL(origin + "/account");
   await page.locator('.el-navigation a[href="/account"][aria-current="page"]').waitFor();
+  await page.locator('.el-profile-identity').waitFor();
+  assert.ok(await page.locator(".el-navigation a").evaluateAll(links =>
+    links.every(link => link.getBoundingClientRect().left >= links.at(-1).getBoundingClientRect().left)));
+  assert.equal(await page.getByRole("link", { name: "ورود / ثبت‌نام" }).getAttribute("href"), "/login?next=%2Faccount");
+
+  // Serve the same static files as the discovery proxy while keeping the local Node API.
+  await page.route(origin + "/webapp-v16/**", route =>
+    route.fulfill({ path: "blog/landing-site" + new URL(route.request().url()).pathname }));
+  await page.route(url => url.origin === origin && url.pathname === "/", route =>
+    route.fulfill({ path: "blog/landing-site/webapp-v16/index.html" }));
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(origin + "/?page=home");
+    const nav = page.locator(width < 960 ? "#nav" : ".deskBar nav");
+    await nav.locator("button").first().waitFor();
+    assert.deepEqual(await nav.locator("button").allTextContents(), ["خانه", "جست‌وجو", "نقشه", "پروفایل"]);
+    assert.ok(await nav.locator("button").evaluateAll(buttons =>
+      buttons.every(button => button.getBoundingClientRect().left >= buttons.at(-1).getBoundingClientRect().left)));
+    await nav.locator('[data-do="search"]').click();
+    await page.locator("#searchTopics").waitFor();
+    assert.equal(await page.locator(".suggestions svg").first().evaluate(svg => getComputedStyle(svg).color), "rgb(181, 68, 12)");
+    await page.keyboard.press("Escape");
+    await nav.locator('[data-do="profile"]').click();
+    await page.waitForURL(origin + "/account");
+    await page.locator('.el-profile-identity').waitFor();
+    await page.locator('a[href="/?page=plans"]').click();
+    await page.locator(".savedPlans").waitFor();
+  }
+  console.log("PASS guest profile, leftmost mobile and desktop navigation, orange search and saved plans");
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");

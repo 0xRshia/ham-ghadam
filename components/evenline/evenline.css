@@ -474,17 +474,9 @@ html:has(.el-with-navigation) { scroll-padding-block-end: calc(var(--el-nav-heig
 .el-avatar { display: inline-flex; flex: none; inline-size: var(--el-space-48); block-size: var(--el-space-48); align-items: center; justify-content: center; overflow: hidden; border-radius: var(--el-radius-1000); background: var(--el-price-bg); color: var(--el-accent); font-size: var(--el-font-18); }
 .el-avatar img { inline-size: 100%; block-size: 100%; object-fit: cover; }
 .el-avatar-large { inline-size: 88px; block-size: 88px; font-size: var(--el-font-32); }
-.el-profile-identity { display: flex; flex-direction: column; align-items: center; padding-block-start: var(--el-space-24); text-align: center; }
-.el-profile-identity h2 { margin-block-start: var(--el-space-16); font-size: var(--el-font-18); font-weight: var(--weight-bold); }
-.el-profile-identity p { margin-block-start: var(--el-space-4); color: var(--el-muted); font-size: var(--el-font-12); }
-.el-profile-stats { display: flex; gap: var(--el-space-8); padding: var(--el-space-16); margin: var(--el-space-24) 37px var(--el-space-48); border-radius: var(--el-radius-16); }
-.el-profile-stats a { display: flex; flex: 1; flex-direction: column; align-items: center; gap: var(--el-space-4); min-inline-size: 0; }
-.el-profile-stats strong { font-size: var(--el-font-18); }
-.el-profile-stats span { font-size: var(--el-font-12); color: var(--el-muted); white-space: nowrap; }
-/* The balance can reach eight digits; give it more of the row than the counters. */
-.el-profile-stats .el-profile-wallet { flex: 1.5 1 0; }
-.el-profile-stats .el-profile-wallet strong { font-size: var(--el-font-16); line-height: 27px; white-space: nowrap; }
-.el-profile-panel { padding-block-start: var(--el-space-16); background: var(--el-inset); min-block-size: 350px; }
+.el-app:has(.el-account-page, .el-tickets-page) { --el-page-width: 580px; --el-gutter: clamp(14px, 4.5vw, 20px); }
+.el-profile-panel { margin-block-start: var(--el-space-24); padding-block-start: var(--el-space-8); border-block-start: 1px solid var(--el-border); }
+.el-profile-panel .el-list-stack { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .el-profile-tabs { display: flex; gap: var(--el-space-12); margin-inline: var(--el-gutter); }
 .el-profile-tabs button { flex: 1; min-inline-size: 0; block-size: var(--el-space-48); border: 0; border-block-end: 2px solid transparent; background: transparent; color: var(--el-muted); }
 .el-profile-tabs button[aria-selected=true] { border-block-end-color: var(--el-accent); color: var(--el-accent); font-weight: var(--weight-bold); }
@@ -641,9 +633,10 @@ html:has(.el-with-navigation) { scroll-padding-block-end: calc(var(--el-nav-heig
 .el-otp-field:focus-within .el-otp-cells > span[data-active] { outline: 1px solid var(--el-muted); }
 .el-auth-verification > .el-text-action { align-self: center; margin-block-start: var(--el-space-8); }
 /* Ticket history and entry-code templates: 608:61–63 and 608:77. */
-.el-tickets-page { background: var(--el-inset); min-block-size: calc(100dvh - var(--el-nav-height)); }
-.dark .el-tickets-page { --el-selected: var(--el-secondary-400); }
-.el-tickets-page > .el-header { background: var(--el-bg); }
+.el-tickets-page > .el-header { block-size: 76px; gap: 12px; }
+.el-tickets-page .el-header h1 { position: static; font-size: 22px; font-weight: 720; }
+.el-tickets-page .el-header .el-icon-button { inline-size: 40px; border: 1px solid var(--el-greyscale-200); border-radius: 50%; }
+.el-tickets-page .el-header .el-icon { scale: .8; }
 .el-ticket-calendar { padding: var(--el-space-16) var(--el-gutter) var(--el-space-12); border-end-start-radius: var(--el-radius-24); border-end-end-radius: var(--el-radius-24); background: var(--el-bg); }
 .el-ticket-calendar > div:first-child { display: flex; justify-content: space-between; align-items: center; block-size: var(--el-space-24); }
 .el-calendar-month { display: flex; gap: var(--el-space-8); align-items: center; }
@@ -655,26 +648,7 @@ html:has(.el-with-navigation) { scroll-padding-block-end: calc(var(--el-nav-heig
 .el-calendar-dates span { color: var(--el-muted); font-size: var(--el-font-10); }
 .el-calendar-dates button[aria-pressed=true] { background: var(--el-selected); color: var(--el-on-accent); }
 .el-calendar-dates button[aria-pressed=true] span { color: inherit; }
-.el-calendar-handle { display: block; inline-size: var(--el-space-32); block-size: var(--el-space-6); background: var(--el-border); border-radius: var(--el-radius-1000); margin: var(--el-space-24) auto 0; }
 .el-date-selection { display: grid; gap: var(--el-space-16); }
-.el-tickets-page .el-segmented { margin-block-start: var(--el-space-16); background: var(--el-surface); }
-.dark .el-tickets-page .el-segmented { background: var(--el-bg); }
-.el-booking-list { padding-block-start: 0; }
-.el-booking-card { block-size: var(--el-booking-height); padding: var(--el-space-18) var(--el-space-20) var(--el-space-20); border-radius: var(--el-radius-16); background: var(--el-surface); position: relative; }
-.dark .el-booking-card { background: var(--el-bg); }
-.el-booking-card::before,.el-booking-card::after { content: ''; position: absolute; block-size: 28px; inline-size: 28px; border-radius: var(--el-radius-1000); background: var(--el-inset); inset-block-start: var(--el-space-64); pointer-events: none; }
-.el-booking-card::before { inset-inline-start: -16px; }
-.el-booking-card::after { inset-inline-end: -16px; }
-.el-booking-top { display: flex; gap: var(--el-space-40); justify-content: space-between; align-items: flex-start; block-size: 44px; }
-.el-booking-top h2 { flex: 1; min-inline-size: 0; font-size: var(--el-font-14); font-weight: var(--weight-bold); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.el-booking-category { inline-size: 44px; block-size: 44px; border-radius: var(--el-radius-12); background: var(--el-accent); display: grid; place-items: center; flex: none; }
-.el-app .el-booking-category .el-icon img { filter: brightness(0) invert(1); }
-.el-booking-bottom { display: flex; gap: var(--el-space-16); align-items: center; justify-content: space-between; margin-block-start: var(--el-space-16); padding-block-start: var(--el-space-16); border-block-start: 1px dashed var(--el-border); }
-.el-booking-bottom dl { display: flex; gap: var(--el-space-16); margin: 0; flex: 1; min-inline-size: 0; }
-.el-booking-bottom dt { font-size: var(--el-font-10); color: var(--el-muted); }
-.el-booking-bottom dd { margin: var(--el-space-2) 0 0; font-size: var(--el-font-14); font-weight: var(--weight-medium); white-space: nowrap; }
-.el-booking-tier { max-inline-size: 111px; block-size: var(--el-space-32); padding: var(--el-space-8) var(--el-space-12); border-radius: var(--el-radius-8); background: var(--el-inset); color: var(--el-text); font-size: var(--el-font-10); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.el-booking-past .el-booking-tier { color: var(--el-muted); background: var(--el-inset); }
 .el-ticket-content { padding: var(--el-space-24) var(--el-gutter); display: grid; gap: var(--el-space-32); }
 .el-ticket-content > .el-text-action { text-align: center; }
 /* Ticket detail 1444:11296 is the same orange/white artwork in both themes. */
@@ -707,8 +681,6 @@ html:has(.el-with-navigation) { scroll-padding-block-end: calc(var(--el-nav-heig
 .el-qr-code { inline-size: 180px; block-size: 180px; margin: var(--el-space-40) auto var(--el-space-32); background: white; }
 .el-qr-hint { min-block-size: var(--el-space-72); display: flex; align-items: center; gap: var(--el-space-16); padding: var(--el-space-16); border-radius: var(--el-radius-16); background: var(--el-inset); font-size: var(--el-font-12); }
 
-.el-booking-category[data-category="art"] { background: var(--el-accent); }
-.el-booking-category[data-category="music"] { background: var(--el-others-teal); }
 .el-auth-form.el-auth-signup,.el-auth-form.el-auth-verification { padding-block-start: var(--el-space-16); }
 /* Informational templates: source 49, 51 and 52 share a 64px app bar. */
 .el-content-page > .el-header { block-size: var(--el-space-64); border-block-end: 1px solid var(--el-border); }
