@@ -284,8 +284,6 @@ function toLiveEvent(row, calendar) {
   const validCoordinates =
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
-    lat !== 0 &&
-    lng !== 0 &&
     Math.abs(lat) <= 90 &&
     Math.abs(lng) <= 180;
   const date =
@@ -343,11 +341,16 @@ async function readLiveData(path, timeout = 12000) {
   }
 }
 
-window.liveCatalog = async function () {
-  const organizerRequest = readLiveData("/api/organizers", 3600).catch(() => null);
+async function readEventFeed() {
   const feed = await readLiveData("/api/events");
   const calendar = tehranCalendar(feed.serverNow || Date.now());
   const events = feed.events.map((row) => toLiveEvent(row, calendar)).filter(Boolean);
+  return { feed, calendar, events };
+}
+
+window.liveCatalog = async function () {
+  const organizerRequest = readLiveData("/api/organizers", 3600).catch(() => null);
+  const { feed, calendar, events } = await readEventFeed();
   const catalog = Object.assign(Object.create(null), illustratedVenues);
   for (const event of events) catalog[event.id] = event;
   for (const venue of Object.values(illustratedVenues))

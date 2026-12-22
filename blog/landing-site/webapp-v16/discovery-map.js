@@ -1,0 +1,396 @@
+"use strict";
+
+// The vector layer, posters and bundled Tehran image share one Web Mercator
+// camera. Keep pan, pinch and poster selection available while tiles load.
+window.DiscoveryMap = (() => {
+  const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+  const degrees = 180 / Math.PI;
+  function project([lat, lng]) {
+    const y = Math.asinh(Math.tan(clamp(lat, -85.051129, 85.051129) / degrees));
+    return { x: lng / 360, y: -y / (2 * Math.PI) };
+  }
+  function coordinates({ x, y }) {
+    return [degrees * Math.atan(Math.sinh(-y * 2 * Math.PI)), x * 360];
+  }
+  const tehran = project([35.711, 51.395]);
+  const imageScale = 3950 * 360;
+  const world = (zoom) => 512 * 2 ** zoom;
+
+  function frame(points, width, height, overview) {
+    if (!points.length) return { ...tehran, zoom: 12 };
+    const xs = points.map((p) => p.x).sort((a, b) => a - b);
+    const ys = points.map((p) => p.y).sort((a, b) => a - b);
+    const scale = Math.min(width / (xs.at(-1) - xs[0]), height / (ys.at(-1) - ys[0]));
+    const zoom = clamp(Math.log2(scale / 512), 1, 15);
+    // A remote outlier can collapse an entire city's posters into one pin.
+    // Open dense cities near the median event, with a separate fit-all action.
+    const cityZoom = height < 105 ? 11 : 12.75;
+    if (!overview && zoom < cityZoom && points.length > 12) {
+      const mid = Math.floor(points.length / 2);
+      const distance = (p) => Math.hypot(p.x - xs[mid], p.y - ys[mid]);
+      const nearest = points.reduce((a, b) => distance(a) < distance(b) ? a : b);
+      return { x: nearest.x, y: nearest.y, zoom: cityZoom, lead: nearest.item };
+    }
+    return { x: (xs[0] + xs.at(-1)) / 2, y: (ys[0] + ys.at(-1)) / 2, zoom };
+  }
+
+  function groupPosters(points, selected) {
+    const groups = [];
+    for (const { x, y, item } of points) {
+      const group = { x, y, items: [item] };
+      // A centroid shift can create another collision. Keep the full weight
+      // of previously merged groups, including identical venue coordinates.
+      let index;
+      while ((index = groups.findIndex((g) => Math.abs(g.x - group.x) < 65 && Math.abs(g.y - group.y) < 80)) >= 0) {
+        const [other] = groups.splice(index, 1);
+        const ratio = other.items.length / (other.items.length + group.items.length);
+        group.x += (other.x - group.x) * ratio;
+        group.y += (other.y - group.y) * ratio;
+        group.items.unshift(...other.items);
+      }
+      groups.push(group);
+    }
+    for (const group of groups) {
+      group.cover = group.items.find((e) => e.id === selected) || group.items.find((e) => e.thumbSrc) || group.items[0];
+    }
+    return groups;
+  }
+
+  let sdkReady;
+  function loadSdk() {
+    sdkReady ??= import("./assets/vendor/maplibre-gl-5.24.0.js").then(async () => {
+      const sdk = window.maplibregl;
+      await sdk.setRTLTextPlugin(new URL("assets/vendor/mapbox-gl-rtl-text-0.3.0.js", document.baseURI).href, false);
+      return sdk;
+    });
+    return sdkReady;
+  }
+
+  function mount(surface, { dark, select, explore, describe }) {
+    const panel = surface.parentElement;
+    const paper = surface.querySelector(".map-art");
+    const layer = surface.querySelector("#mapPins");
+    const base = surface.querySelector(".map-base");
+    const near = panel.querySelector("#near");
+    const plus = panel.querySelector('[data-do="zoom:1"]');
+    const minus = panel.querySelector('[data-do="zoom:-1"]');
+    const fit = panel.querySelector('.mapSearch [data-do="recenter"]');
+    const hint = panel.querySelector(".mapHint");
+    const pins = new Map();
+    const pointers = new Map();
+    let camera = { ...tehran, zoom: 12 };
+    let items = [], selected = "", visible = [], box, gesture, map, ready = false;
+    let animation, pending, settle, timeout, destroyed = false;
+
+    function measure() {
+      const w = surface.clientWidth, h = surface.clientHeight;
+      const side = w >= 820;
+      const search = panel.querySelector(".mapSearch"), zoom = panel.querySelector(".zoom");
+      const top = search.offsetTop + search.offsetHeight;
+      const controls = zoom.offsetTop + zoom.offsetHeight + 78;
+      const sheetTop = Math.round(near.getBoundingClientRect().top - surface.getBoundingClientRect().top);
+      const bottom = side ? h - 24 : sheetTop - (near.parentElement === panel ? 6 : 24);
+      const right = w - (side ? near.offsetWidth + 26 : 0);
+      // Reserve space above each anchor for the entire poster and its badge.
+      const left = 58;
+      const x = (left + right) / 2, y = (top + bottom + 76) / 2;
+      box = {
+        w, h, top, bottom, right, controls, x, y,
+        width: Math.max(12, right - left - 88),
+        height: Math.max(12, bottom - top - 102),
+      };
+    }
+    function mapView() {
+      const scale = world(camera.zoom);
+      const center = coordinates({
+        x: camera.x + (box.w / 2 - box.x) / scale,
+        y: camera.y + (box.h / 2 - box.y) / scale,
+      });
+      return { center: center.reverse(), zoom: camera.zoom };
+    }
+    function unavailable() {
+      clearTimeout(timeout);
+      ready = false;
+      panel.classList.remove("live-map");
+      panel.classList.add("map-unavailable");
+      const instance = map;
+      map = null;
+      instance?.remove();
+      draw();
+    }
+    async function startBase() {
+      try {
+        const sdk = await loadSdk();
+        if (destroyed) return;
+        map = new sdk.Map({
+          container: base, ...mapView(), interactive: false, attributionControl: false, renderWorldCopies: false,
+          style: "https://tiles.openfreemap.org/styles/" + (dark ? "dark" : "positron"),
+        });
+        map.on("style.load", () => {
+          for (const layer of map.getStyle().layers) {
+            if (layer.type === "symbol" && (/shield/i.test(layer.id) || layer.id === "highway_name_motorway"))
+              map.setLayoutProperty(layer.id, "visibility", "none");
+          }
+        });
+        let tiles = 0, failed = 0;
+        map.on("sourcedata", ({ tile }) => { if (tile?.state === "loaded") tiles++; });
+        map.on("error", ({ tile }) => {
+          if (tile) failed++;
+          else if (!ready && map) unavailable();
+        });
+        map.once("webglcontextlost", unavailable);
+        map.once("load", () => {
+          if (!map || destroyed) return;
+          if (!tiles && failed) return unavailable();
+          clearTimeout(timeout);
+          ready = true;
+          panel.classList.add("live-map");
+          draw();
+        });
+        timeout = setTimeout(unavailable, 16000);
+      } catch {
+        if (!destroyed) unavailable();
+      }
+    }
+
+    function syncPins(groups) {
+      const keep = new Set();
+      const focused = layer.contains(document.activeElement);
+      for (const group of groups) {
+        const e = group.cover;
+        let pin = pins.get(e.id);
+        if (!pin) {
+          pin = document.createElement("button");
+          pin.className = "pin " + (e.venue ? "loc" : "posterPin");
+          pin.innerHTML = '<img alt="" draggable="false"><b></b>';
+          layer.append(pin);
+          pins.set(e.id, pin);
+        }
+        keep.add(e.id);
+        pin.onclick = () => select(e, group.items);
+        pin.style.left = group.x + "px";
+        pin.style.top = group.y + "px";
+        pin.setAttribute("aria-pressed", e.id === selected);
+        if (pin.item === e && pin.count === group.items.length) continue;
+        pin.item = e;
+        pin.count = group.items.length;
+        const { label, badge, icon } = describe(e, pin.count);
+        pin.title = label;
+        pin.setAttribute("aria-label", label);
+        const photo = pin.firstElementChild;
+        const src = e.thumbSrc || e.src;
+        if (photo.getAttribute("src") !== src) {
+          pin.querySelector("svg")?.remove();
+          photo.hidden = false;
+          photo.onerror = () => {
+            photo.hidden = true;
+            photo.insertAdjacentHTML("afterend", icon);
+          };
+          photo.src = src;
+        }
+        photo.style.cssText = Poster.cropCss(e, false);
+        pin.lastElementChild.textContent = badge;
+      }
+      for (const [id, pin] of pins) {
+        if (keep.has(id)) continue;
+        pin.remove();
+        pins.delete(id);
+      }
+      if (focused && !layer.contains(document.activeElement)) (pins.get(selected) || surface).focus({ preventScroll: true });
+    }
+
+    function draw() {
+      if (destroyed) return;
+      const scale = world(camera.zoom);
+      const { x, y, w, h, right, top, bottom } = box;
+      camera.x = clamp(camera.x, -0.5, 0.5);
+      camera.y = clamp(camera.y, -0.5, 0.5);
+      if (ready) map.jumpTo(mapView());
+      else {
+        const ratio = scale / imageScale;
+        const left = x + (tehran.x - camera.x) * scale - 312 * ratio;
+        const up = y + (tehran.y - camera.y) * scale - 333 * ratio;
+        paper.style.transform = `translate(${left}px,${up}px) scale(${ratio})`;
+        paper.hidden = left >= w || up >= h || left + 850 * ratio <= 0 || up + 486 * ratio <= 0;
+      }
+      const points = [];
+      for (const point of items) {
+        const px = x + (point.x - camera.x) * scale, py = y + (point.y - camera.y) * scale;
+        if (px < 30 || px > right - 38 || py < top + 78 || py > bottom) continue;
+        if (px < 88 && py < box.controls) continue;
+        points.push({ x: px, y: py, item: point.item });
+      }
+      visible = points.map((p) => p.item);
+      syncPins(groupPosters(points, selected));
+      minus.disabled = camera.zoom <= 1;
+      plus.disabled = camera.zoom >= 18;
+      fit.disabled = !items.length;
+      hint.hidden = !items.length || !!visible.length;
+      const count = panel.querySelector(".areaCount");
+      if (count) count.textContent = items.length ? fa(visible.length) + " در این محدوده" : "بدون مختصات";
+    }
+    function queue() {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(draw);
+    }
+    function stop() {
+      cancelAnimationFrame(animation);
+      clearTimeout(settle);
+    }
+    function move(next, animate = true) {
+      stop();
+      // Avoid requesting streets along the entire journey between distant cities.
+      const travel = Math.hypot(next.x - camera.x, next.y - camera.y) * world(Math.min(next.zoom, camera.zoom));
+      if (!animate || MotionUI.off() || travel > 2 * Math.max(box.w, box.h)) {
+        camera = next;
+        draw();
+        return;
+      }
+      const start = performance.now(), from = camera;
+      function tick(now) {
+        const t = clamp((now - start) / MotionUI.ms.move, 0, 1);
+        const k = t * t * (3 - 2 * t);
+        const between = (a, b) => a + (b - a) * k;
+        camera = { x: between(from.x, next.x), y: between(from.y, next.y), zoom: between(from.zoom, next.zoom) };
+        draw();
+        if (t < 1) animation = requestAnimationFrame(tick);
+      }
+      animation = requestAnimationFrame(tick);
+    }
+    function overview(animate = true, all = true) {
+      if (!items.length) return draw();
+      const next = frame(items, box.width, box.height, all);
+      if (next.lead && next.lead.id !== selected) {
+        selected = next.lead.id;
+        explore([next.lead]);
+      }
+      move(next, animate);
+    }
+    function focus(item, zoomIn = false) {
+      selected = item.id;
+      stop();
+      if (!item.coordinates) return draw();
+      const zoom = zoomIn ? Math.min(camera.zoom + 1.5, 18) : Math.max(camera.zoom, 13);
+      move({ ...project(item.coordinates), zoom });
+    }
+    function exploreArea() {
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        if (pointers.size || !visible.length) return;
+        const distance = (item) => {
+          const p = project(item.coordinates);
+          return Math.hypot(p.x - camera.x, p.y - camera.y);
+        };
+        const rows = visible.slice().sort((a, b) => distance(a) - distance(b));
+        if (explore(rows)) {
+          selected = rows[0].id;
+          draw();
+        }
+      }, 180);
+    }
+    function zoomBy(delta, x = box.x, y = box.y) {
+      stop();
+      const zoom = clamp(camera.zoom + delta, 1, 18);
+      const shift = 1 / world(camera.zoom) - 1 / world(zoom);
+      camera = { x: camera.x + (x - box.x) * shift, y: camera.y + (y - box.y) * shift, zoom };
+      queue();
+      exploreArea();
+    }
+    surface.addEventListener("wheel", (event) => {
+      if (!event.deltaY) return;
+      event.preventDefault();
+      const rect = surface.getBoundingClientRect();
+      zoomBy(-clamp(event.deltaY * (event.deltaMode ? 0.15 : 0.006), -1, 1), event.clientX - rect.left, event.clientY - rect.top);
+    }, { passive: false });
+    surface.onkeydown = (event) => {
+      const direction = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
+      if (direction) {
+        event.preventDefault();
+        stop();
+        camera.x += direction[0] * 64 / world(camera.zoom);
+        camera.y += direction[1] * 64 / world(camera.zoom);
+        queue();
+        exploreArea();
+      } else if (event.key === "+" || event.key === "-") {
+        event.preventDefault();
+        zoomBy(event.key === "+" ? 1 : -1);
+      }
+    };
+
+    function pointerState() {
+      const [a, b = a] = pointers.values();
+      const rect = surface.getBoundingClientRect();
+      return {
+        x: (a.clientX + b.clientX) / 2 - rect.left - box.x,
+        y: (a.clientY + b.clientY) / 2 - rect.top - box.y,
+        distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+      };
+    }
+    function begin(dragging) {
+      const p = pointerState();
+      gesture = {
+        ...p, dragging, zoom: camera.zoom,
+        anchorX: camera.x + p.x / world(camera.zoom),
+        anchorY: camera.y + p.y / world(camera.zoom),
+      };
+    }
+    surface.onpointerdown = (event) => {
+      if (event.button !== 0 || pointers.size >= 2) return;
+      stop();
+      pointers.set(event.pointerId, event);
+      begin(pointers.size > 1);
+      if (gesture.dragging || !event.target.closest(".pin")) surface.setPointerCapture(event.pointerId);
+    };
+    surface.onpointermove = (event) => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, event);
+      const p = pointerState();
+      if (!gesture.dragging && Math.hypot(p.x - gesture.x, p.y - gesture.y) < 5) return;
+      gesture.dragging = true;
+      for (const id of pointers.keys()) surface.setPointerCapture(id);
+      const zoom = gesture.distance ? clamp(gesture.zoom + Math.log2(p.distance / gesture.distance), 1, 18) : gesture.zoom;
+      camera = { x: gesture.anchorX - p.x / world(zoom), y: gesture.anchorY - p.y / world(zoom), zoom };
+      queue();
+    };
+    surface.onpointerup = surface.onpointercancel = (event) => {
+      if (!pointers.delete(event.pointerId)) return;
+      if (pointers.size) begin(true);
+      else if (gesture.dragging) exploreArea();
+    };
+    surface.onpointerleave = (event) => {
+      if (!surface.hasPointerCapture(event.pointerId)) surface.onpointercancel(event);
+    };
+    const resize = new ResizeObserver(() => {
+      measure();
+      map?.resize();
+      queue();
+    });
+    resize.observe(surface);
+    resize.observe(near);
+    measure();
+    startBase();
+    return {
+      center: () => coordinates(camera),
+      overview, focus, zoomBy,
+      update(rows, id, { preserve = false, all = true, animate = false } = {}) {
+        stop();
+        const initial = !items.length;
+        items = rows.filter((item) => item.coordinates).map((item) => ({ item, ...project(item.coordinates) }));
+        selected = id;
+        measure();
+        if (preserve && !initial) draw();
+        else overview(animate, all);
+      },
+      destroy() {
+        destroyed = true;
+        stop();
+        clearTimeout(timeout);
+        cancelAnimationFrame(pending);
+        resize.disconnect();
+        map?.remove();
+        pins.clear();
+      },
+    };
+  }
+  return { mount, project, coordinates, frame, groupPosters };
+})();

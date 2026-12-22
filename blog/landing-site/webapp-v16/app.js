@@ -307,7 +307,7 @@ async function start() {
     const places = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fa"));
     const steps = [
       ["pin", "شهرت را انتخاب کن", "هر وقت خواستی از بالای صفحه شهر دیگری را انتخاب کن."],
-      ["calendar", "برنامه‌ی این هفته را ببین", "با دسته‌بندی و تاریخ جست‌وجو کن یا رویدادهای تهران را روی نقشه ببین."],
+      ["calendar", "برنامه‌ی این هفته را ببین", "با دسته‌بندی و تاریخ جست‌وجو کن یا رویدادهای شهرت را روی نقشه ببین."],
       ["heart", "برنامه‌ات را ذخیره کن", "روی قلب بزن تا رویداد را در ذخیره‌شده‌های پروفایلت پیدا کنی."],
     ];
     return `<section class="cityWelcome">
@@ -862,7 +862,8 @@ async function start() {
     }
   });
   function cityItems() {
-    return ["همهٔ شهرها", ...cities]
+    const options = current === "map" ? new Set([...cities, ...mapEvents.map((e) => e.city)]) : cities;
+    return ["همهٔ شهرها", ...options]
       .map(
         (c) =>
           `<button data-do="setCity:${esc(c)}" aria-current="${c === city}">${ico("pin", 19)}${esc(c)}${c === city ? ico("tick", 20) : ""}</button>`,
@@ -1028,15 +1029,11 @@ async function start() {
     optimistic("likes", liked, id);
   }
   let mapPick = "",
-    mapZoom = 1,
     mapMode = "events",
     mapQuery = "",
     mapOrigin = "home";
-  let mapRows = [],
-    clusters = [],
-    mapSize,
-    mapHeight,
-    panFrame;
+  let mapRows = [], mapView, mapEvents = events, mapCalendar = calendar;
+  let lastFeed = Date.now(), readingFeed = false;
 
   const features = {
     outdoor_space_available: "فضای باز",
@@ -1136,8 +1133,7 @@ async function start() {
     ["unknown", "قیمت اعلام نشده"],
     ["range", "بازهٔ دلخواه"],
   ];
-  const mappedEvents = order.filter((e) => !e.venue && e.city === "تهران" && geo(e));
-  const mappedCategories = cats.map((_, i) => i).filter((i) => mappedEvents.some((e) => e.cats.includes(i)));
+  const cityEvents = () => mapEvents.filter(atCity);
   const cleanEventFilter = () => ({ from: null, to: null, cat: -1, price: "", min: null, max: null, kind: "" });
   let eventFilter = cleanEventFilter();
   function eventFilterCount(f) {
@@ -1153,11 +1149,11 @@ async function start() {
   }
   function eventMapResults(f) {
     const search = norm(mapQuery);
-    return mappedEvents.filter((e) => {
+    return cityEvents().filter((e) => {
       if (f.cat !== -1 && !e.cats.includes(f.cat)) return false;
       if (f.kind && e.kind !== f.kind) return false;
       if (!matchTicketPrice(e.priceToman, f)) return false;
-      if (f.from !== null && !calendar.occurs(e, f.from, f.to ?? f.from)) return false;
+      if (f.from !== null && !mapCalendar.occurs(e, f.from, f.to ?? f.from)) return false;
       return !search || norm([e.name, e.full, e.addr, e.place].join(" ")).includes(search);
     });
   }
@@ -1187,21 +1183,20 @@ async function start() {
     button.setAttribute("aria-label", button.title);
     refreshMap(true);
   }
-  const mapMonths = calendar.months;
-  const monthOf = (n) => mapMonths.findIndex((m) => n >= m.first && n < m.first + m.length);
+  const monthOf = (n) => mapCalendar.months.findIndex((m) => n >= m.first && n < m.first + m.length);
   function rangeLabel({ from, to }) {
     if (from === null) return "همهٔ تاریخ‌ها";
-    return calendar.label(from) + (to !== null && to !== from ? " تا " + calendar.label(to) : "");
+    return mapCalendar.label(from) + (to !== null && to !== from ? " تا " + mapCalendar.label(to) : "");
   }
   function chooseMapDay({ from, to }, n) {
     if (from === null || to !== null) return { from: n, to: null };
     return { from: Math.min(from, n), to: Math.max(from, n) };
   }
   function monthGrid(index, { from, to }) {
-    const { name, first, length } = mapMonths[index],
-      offset = (calendar.dayOfWeek(first) + 1) % 7;
+    const { name, first, length } = mapCalendar.months[index],
+      offset = (mapCalendar.dayOfWeek(first) + 1) % 7;
     const nav = (step, label, icon) =>
-      `<button type="button" data-do="eventMonth:${step}" aria-label="${label}" ${mapMonths[index + step] ? "" : "disabled"}>${ico(icon, 18)}</button>`;
+      `<button type="button" data-do="eventMonth:${step}" aria-label="${label}" ${mapCalendar.months[index + step] ? "" : "disabled"}>${ico(icon, 18)}</button>`;
     return `<div class="eventMonth">${nav(-1, "ماه قبل", "right")}<strong aria-live="polite">${name}</strong>${nav(1, "ماه بعد", "left")}</div>
  <div class="monthGrid">${["ش", "ی", "د", "س", "چ", "پ", "ج"].map((d) => `<span aria-hidden="true">${d}</span>`).join("")}
  ${Array.from({ length }, (_, i) => {
@@ -1209,7 +1204,7 @@ async function start() {
      label = fa(i + 1),
      edge = n === from || n === to;
    const between = to !== null && n > from && n < to;
-   return `<button type="button" ${n < calendar.today ? "disabled" : ""} data-do="eventDay:${n}" aria-label="${label} ${name}" aria-pressed="${edge || between}" ${i ? "" : `style="grid-column:${offset + 1}"`} class="${between ? "between" : ""}">${label}</button>`;
+   return `<button type="button" ${n < mapCalendar.today ? "disabled" : ""} data-do="eventDay:${n}" aria-label="${label} ${name}" aria-pressed="${edge || between}" ${i ? "" : `style="grid-column:${offset + 1}"`} class="${between ? "between" : ""}">${label}</button>`;
  }).join("")}</div>
  <div class="dateTip"><span>${from === null ? "یک روز یا بازه انتخاب کن" : to === null ? "برای بازه، روز پایان را بزن" : "برای تغییر، روز شروع را بزن"}</span><button type="button" class="eventLink" data-do="clearDates">همهٔ تاریخ‌ها</button></div>`;
   }
@@ -1226,6 +1221,8 @@ async function start() {
     return f.min !== null && f.max !== null && f.max < f.min ? "حداکثر قیمت از حداقل کمتر است." : "";
   }
   function eventCategoryRows(selected) {
+    const local = cityEvents();
+    const mappedCategories = cats.map((_, i) => i).filter((i) => i === selected || local.some((e) => e.cats.includes(i)));
     return [-1, ...mappedCategories]
       .map(
         (i) => `<label class="eventCategory">
@@ -1238,7 +1235,7 @@ async function start() {
   let eventDraft, calendarMonth;
   function openEventFilters(f = eventFilter) {
     eventDraft = { ...f };
-    calendarMonth = monthOf(f.from ?? calendar.today);
+    calendarMonth = Math.max(0, monthOf(f.from ?? mapCalendar.today));
     const budget = (name, label) =>
       `<label class="field">${label}<input name="${name}" inputmode="numeric" autocomplete="off" placeholder="${name === "min" ? "۰" : "بدون سقف"}" aria-describedby="ticketError" value="${f[name]?.toLocaleString("fa-IR") ?? ""}"></label>`;
     openDialog(
@@ -1315,95 +1312,40 @@ async function start() {
     ).focus({ preventScroll: true });
     cal.scrollIntoView({ block: "nearest" });
   }
-  function project([lat, lon]) {
-    return [(312 + (lon - 51.395) * 3950) / 850, (333 - (lat - 35.711) * 4870) / 486];
-  }
-  function mapPoints(rows, w, h) {
-    const points = [];
-    for (const e of rows) {
-      const [u, v] = project(geo(e));
-      // Off-sheet locations use directional edge markers, never invented street positions.
-      const edge = v < 0 ? "شمال" : u < 0 ? "غرب" : v > 1 ? "جنوب" : u > 1 ? "شرق" : "";
-      const x = Math.min(w - 52, Math.max(52, u * w)),
-        y = Math.min(h - 20, Math.max(174, v * h));
-      const overlaps = (a, b) => points.find((p) => Math.abs(p.x - a) < 73 && Math.abs(p.y - b) < (e.venue ? 80 : 88));
-      let p = overlaps(x, y);
-      if (p && !e.venue) {
-        // A mixed group no longer lies in a single direction outside the map.
-        if (p.edge !== edge) p.edge = "";
-        p.items.push(e);
-        continue;
-      }
-      let dx = 0,
-        dy = 0;
-      if (p) {
-        // Keep independent venue photos tappable and connect offset pins to their anchors.
-        outer: for (let d = 8; d < 300; d += 8)
-          for (const [i, j] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-            [1, 1],
-            [-1, 1],
-            [1, -1],
-            [-1, -1],
-          ]) {
-            if (
-              x + i * d < 48 ||
-              x + i * d > w - 48 ||
-              y + j * d < 160 ||
-              y + j * d > h - 8 ||
-              overlaps(x + i * d, y + j * d)
-            )
-              continue;
-            dx = i * d;
-            dy = j * d;
-            break outer;
-          }
-      }
-      points.push({ x: x + dx, y: y + dy, dx, dy, edge, items: [e] });
-    }
-    return points;
-  }
   function mapPage() {
     const places = mapMode === "places",
       hint = places
         ? { saved: "جست‌وجو در ذخیره‌شده‌ها…", کافه: "نام کافه یا محله…", رستوران: "نام رستوران یا محله…" }[mode] ||
           "نام کافه، رستوران یا محله…"
         : "نام رویداد یا محله…";
-    const credit = '<a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
+    const label = "نقشهٔ " + esc(places ? "تهران" : city);
+    const title = places ? label : `<button class="mapCity" data-do="city">${label}${ico("down", 18)}</button>`;
+    const credit = `<div class="credit"><small dir="rtl" role="status">نقشهٔ خیابان‌ها در دسترس نیست</small><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>`;
     const results = places
       ? '<div id="near" aria-live="polite"></div>' + credit
       : `<div class="eventDock"><section id="near" aria-label="رویدادهای روی نقشه"></section><span class="mapStatus" role="status"></span>${credit}</div>`;
     return (
-      titleBar("نقشهٔ تهران") +
+      titleBar(title) +
       `<div class="map-tools layers"><div class="chips"><button aria-pressed="${!places}" data-do="layer:events">رویدادها</button><button aria-pressed="${places}" data-do="layer:places">کافه و رستوران</button></div><a href="${serviceOrigin}/map${places ? "?layer=places" : ""}" class="see">نقشهٔ کامل ${ico("left", 14)}</a></div>
  <div class="mapPanel${places ? "" : " eventMap"}">
- <div id="surface" tabindex="0" aria-label="نقشهٔ تهران"><div class="map-art" style="--zoom:${mapZoom};background-image:url('assets/tehran-map-${dark ? "dark" : "light"}.webp')"><div id="mapPins"></div></div></div>
- <div class="mapSearch"><label class="searchbox">${ico("search", 20)}<input type="search" id="mapQ" aria-label="جست‌وجو روی نقشه" autocomplete="off" placeholder="${hint}" value="${esc(mapQuery)}"></label>${places ? cafeButton() : eventFilterButton()}${ib("target", "مرکز نقشه", "recenter")}</div>
+ <div id="surface" tabindex="0" role="region" aria-label="${label}">
+  <div class="map-art" style="background-image:url('assets/tehran-map-${dark ? "dark" : "light"}.webp')"></div>
+  <div class="map-base" aria-hidden="true"></div><div id="mapPins"></div>
+ </div>
+ <div class="mapSearch"><label class="searchbox">${ico("search", 20)}<input type="search" id="mapQ" aria-label="جست‌وجو روی نقشه" autocomplete="off" placeholder="${hint}" value="${esc(mapQuery)}"></label>${places ? cafeButton() : eventFilterButton()}${ib("enlarge", "نمایش همه روی نقشه", "recenter")}</div>
  <div class="zoom">${ib("plus", "بزرگ‌نمایی", "zoom:1")}${ib("minus", "کوچک‌نمایی", "zoom:-1")}</div>
- ${results}</div>
- <p class="mapNote">نقشه تقریبی است. مسیر دقیق را در جزئیات ببین.</p>`
+ <button class="mapHint" data-do="recenter" hidden>بازگشت به نتایج ${ico("target", 18)}</button>
+ ${results}
+ </div>`
     );
   }
-  function pinMarkup(p) {
-    const active = p.items.some((e) => e.id === mapPick),
-      e = active ? catalog[mapPick] : p.items[0];
-    const n = p.items.length,
-      badge = e.venue && e.rate ? fa(approval(e)[0]) + "٪" : n > 1 ? fa(n) : "";
-    const label =
-      e.name +
-      (e.venue && e.rate ? "، " + e.rate : "") +
-      (n > 1 ? "، " + fa(n) + " رویداد" : "") +
-      (p.edge ? "، " + p.edge + " محدوده" : "");
-    const leader =
-      p.dx || p.dy
-        ? `<i style="width:${Math.hypot(p.dx, p.dy)}px;transform:rotate(${Math.atan2(-p.dy, -p.dx)}rad)"></i>`
-        : "";
-    return `<button class="pin ${e.venue ? "loc" : "posterPin"}" style="left:${p.x}px;top:${p.y}px" data-do="pin:${p.items[0].id}" aria-label="${esc(label)}" aria-pressed="${active}" title="${esc(label)}">${leader}<img src="${esc(e.thumbSrc || e.src)}" alt="" draggable="false"${Poster.crop(e, false)}>${badge ? `<b>${badge}</b>` : ""}${p.edge ? `<em>${{ غرب: "←", شمال: "↑", جنوب: "↓", شرق: "→" }[p.edge]} ${p.edge}</em>` : ""}</button>`;
+  function describePin(e, count) {
+    const multiple = count > 1;
+    const badge = multiple ? fa(count) : e.venue ? fa(approval(e)[0]) + "٪" : "";
+    const label = [e.name, multiple ? badge + (e.venue ? " مکان" : " رویداد") : e.rate || e.date].filter(Boolean).join("، ");
+    return { badge, label, icon: ico(e.venue ? "cafe" : categoryIcons[e.cats[0]] || "calendar") };
   }
-  function venueMapCard(e, p) {
+  function venueMapCard(e) {
     const count = mapRows.length,
       index = mapRows.indexOf(e);
     const meta = [e.kind, e.place, features[e.tags.find((tag) => features[tag])]];
@@ -1416,36 +1358,33 @@ async function start() {
  <div class="mapTags">${meta
    .filter(Boolean)
    .map((a) => `<span>${esc(a)}</span>`)
-   .join("")}${p.edge ? `<span>${p.edge} محدوده</span>` : ""}</div>
+   .join("")}</div>
  <div class="mapFacts"><span>${fact}</span>${pager}</div>
  <a href="${eventLink(e.link)}" class="primary" data-do="detail:${e.id}">اطلاعات بیشتر</a></article>`;
   }
   function eventMapRow(e, index) {
-    const name = esc(e.full || e.name),
-      place = e.place || e.addr || e.city;
-    const label = esc([e.full || e.name, e.date, e.time, place].filter(Boolean).join("، "));
-    return `<li class="mapEventRow">
-  <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}" aria-label="${label}">
-   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}>${dateBadge(e.date)}</span>
-   <strong title="${name}">${esc(e.name)}</strong>
+    const name = esc(e.full || e.name);
+    const place = [e.city !== city && e.place !== e.city ? e.city : "", e.place || e.addr || e.city].filter(Boolean).join("، ");
+    const when = [e.date, e.time].filter(Boolean).join(" · ");
+    return `<li class="mapEventRow" data-event="${e.id}" aria-current="${e.id === mapPick}">
+  <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}">
+   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}></span>
+   <strong title="${name}">${name}</strong>
+   <span class="mapWhen">${esc(when)}</span>
    <span class="mapEventPlace" title="${esc(e.addr || place)}">${ico("pinSolid", 16)}<span>${esc(place)}</span></span>
   </a>
-  <a class="mapJoin" href="${eventLink(e.link)}" aria-label="شرکت در ${name}، باز کردن صفحهٔ رویداد">شرکت</a>
+  ${geo(e) ? `<button class="mapLocate" data-do="locate:${e.id}" aria-label="نمایش ${name} روی نقشه">${ico("target", 21)}</button>` : '<small>بدون مختصات</small>'}
  </li>`;
   }
-  // The selected poster leads its group. Keep neighboring pins together as the list scrolls.
-  function eventsFromPin(p, e) {
-    const distance = (q) => Math.hypot(q.x - p.x, q.y - p.y);
-    const other = clusters.filter((q) => q !== p).sort((a, b) => distance(a) - distance(b));
-    return [e, ...p.items.filter((item) => item.id !== e.id), ...other.flatMap((q) => q.items)];
-  }
-  function eventMapSheet(rows) {
+  function eventMapSheet(rows, collapsed) {
     return `<div class="mapEventSheet">
-  <button type="button" class="mapGrip" aria-expanded="true" aria-controls="mapEvents" aria-label="فهرست رویدادها"></button>
-  <div class="mapEventBody"><ol id="mapEvents" aria-label="${fa(rows.length)} رویداد" tabindex="0">${rows.map(eventMapRow).join("")}</ol></div>
+  <button type="button" class="mapGrip" aria-expanded="${!collapsed}" aria-controls="mapEvents">
+   <span>${fa(rows.length)} رویداد</span><span class="areaCount"></span>
+  </button>
+  <div class="mapEventBody" ${collapsed ? "inert" : ""}><ol id="mapEvents" aria-label="فهرست رویدادها" tabindex="0">${rows.map(eventMapRow).join("")}</ol></div>
  </div>`;
   }
-  function connectEventSheet(rows) {
+  function connectEventSheet() {
     const list = $("#mapEvents"),
       grip = $(".mapGrip"),
       body = list.parentElement;
@@ -1457,8 +1396,6 @@ async function start() {
       body.inert = !open;
       body.style.removeProperty("height");
       body.classList.remove("dragging");
-      const point = activePoint();
-      if (point) focusMap(point, true);
     }
     grip.onclick = (ev) => {
       if (ev.detail && skipClick) return;
@@ -1490,10 +1427,10 @@ async function start() {
         };
     // Update the map only after the list settles. Never rebuild the list under a finger.
     const settle = () => {
-      if (!list.isConnected || body.inert || sheet.open || rows.length < 2) return;
-      const stride = list.children[1].getBoundingClientRect().top - list.children[0].getBoundingClientRect().top;
-      const e = rows[Math.round(list.scrollTop / stride)];
-      if (e && e.id !== mapPick) selectPin(e.id, { fromList: true });
+      if (!list.isConnected || body.inert || sheet.open || list.children.length < 2) return;
+      const stride = list.children[1].offsetTop - list.children[0].offsetTop;
+      const row = list.children[Math.round(list.scrollTop / stride)];
+      if (row && row.dataset.event !== mapPick) locateRow(row.dataset.event);
     };
     if ("onscrollend" in list) list.onscrollend = settle;
     else
@@ -1502,147 +1439,88 @@ async function start() {
         scrollTimer = setTimeout(settle, 150);
       };
   }
-  function activePoint() {
-    return clusters.find((p) => p.items.some((e) => e.id === mapPick));
+  function markEvent(e) {
+    mapPick = e.id;
+    $('#mapEvents [aria-current="true"]')?.setAttribute("aria-current", false);
+    $(`#mapEvents [data-event="${e.id}"]`)?.setAttribute("aria-current", true);
+    $(".mapStatus").textContent = e.name;
   }
-  function selectPin(id, { animate = true, fromList = false } = {}) {
-    mapPick = id;
-    const p = activePoint(),
-      e = catalog[id];
-    if (!p || !e) return;
-    for (const [i, b] of $$("#mapPins .pin").entries()) {
-      const match = clusters[i] === p;
-      b.setAttribute("aria-pressed", match);
-      const group = clusters[i];
-      if (group.items.length > 1) {
-        const cover = match ? e : group.items[0];
-        const photo = b.querySelector("img"),
-          src = cover.thumbSrc || cover.src;
-        if (photo.getAttribute("src") !== src) photo.src = src;
-        photo.style.cssText = Poster.cropCss(cover, false);
-        b.title =
-          cover.name + "، " + fa(group.items.length) + " رویداد" + (group.edge ? "، " + group.edge + " محدوده" : "");
-        b.setAttribute("aria-label", b.title);
-      }
-    }
+  function locateRow(id) {
+    const e = mapRows.find((row) => row.id === id);
+    if (!e) return;
+    markEvent(e);
+    mapView.focus(e);
+  }
+  function leadWith(rows) {
+    const list = $("#mapEvents");
+    const nodes = new Map([...list.children].map((node) => [node.dataset.event, node]));
+    list.prepend(...rows.map((e) => nodes.get(e.id)));
+    list.scrollTop = 0;
+    markEvent(rows[0]);
+  }
+  function selectPin(e, group = [e]) {
+    const samePlace = group.length > 1 && group.every((row) => geo(row)[0] === geo(e)[0] && geo(row)[1] === geo(e)[1]);
+    if (samePlace && mapPick === e.id) e = group[(group.indexOf(e) + 1) % group.length];
+    mapPick = e.id;
     if (e.venue) {
-      $("#near").innerHTML = venueMapCard(e, p);
-      if (animate) MotionUI.enter($(".mapCard"), 12, MotionUI.ms.move);
-    } else if (!fromList) {
-      const rows = eventsFromPin(p, e);
-      $("#near").innerHTML = eventMapSheet(rows);
-      $(".mapStatus").textContent = fa(rows.length) + " رویداد، " + e.name;
-      connectEventSheet(rows);
-      if (animate) MotionUI.enter($("#mapEvents"), 8, MotionUI.ms.card);
+      $("#near").innerHTML = venueMapCard(e);
+      MotionUI.enter($(".mapCard"), 12, MotionUI.ms.move);
+    } else {
+      if ($(".mapEventBody").inert) $(".mapGrip").click();
+      leadWith([e, ...group.filter((row) => row !== e)]);
+      MotionUI.enter($("#mapEvents"), 8, MotionUI.ms.card);
     }
-    focusMap(p, animate);
+    mapView.focus(e, group.length > 1 && !samePlace);
   }
-  function focusMap(p, animate) {
-    const s = $("#surface"),
-      art = $(".map-art"),
-      card = $("#near");
-    const side = s.clientWidth >= 820;
-    const grip = card.querySelector(".mapGrip");
-    const height = grip
-      ? grip.offsetHeight + (grip.getAttribute("aria-expanded") === "true" ? $("#mapEvents").offsetHeight : 0)
-      : card.offsetHeight;
-    const offsetX = side ? card.offsetWidth / 2 : 0,
-      offsetY = side ? 0 : height / 2;
-    const room = s.clientHeight - (side ? 0 : height) - 24;
-    // Keep the whole local group in view while moving between its photos.
-    const ring = $(".mapRing"),
-      rx = ring.offsetLeft,
-      ry = ring.offsetTop;
-    const lift =
-      mapMode === "places" &&
-      room >= 230 &&
-      Math.abs(p.x - rx) < s.clientWidth * 0.33 &&
-      Math.abs(p.y - ry) < room * 0.34;
-    const shift = lift ? p.x - rx : 0;
-    const left = art.offsetLeft + p.x - s.clientWidth / 2 + offsetX - shift;
-    const pinOffset = grip && !side ? Math.min(74, (s.clientHeight - height) / 2 - 3) : 54;
-    const top = art.offsetTop + (lift ? ry - (room < 310 ? 16 : 26) : p.y - pinOffset) - s.clientHeight / 2 + offsetY;
-    if (panFrame) cancelAnimationFrame(panFrame);
-    const x = s.scrollLeft,
-      y = s.scrollTop,
-      start = performance.now();
-    if (Math.abs(x - left) + Math.abs(y - top) < 1) return;
-    if (!animate || MotionUI.off()) {
-      s.scrollTo(left, top);
-      return;
-    }
-    const tick = (now) => {
-      if (!s.isConnected) return;
-      if (MotionUI.off()) {
-        s.scrollTo(left, top);
-        return;
-      }
-      const t = Math.min(1, Math.max(0, (now - start) / MotionUI.ms.move)),
-        k = t * t * (3 - 2 * t);
-      s.scrollTo(x + (left - x) * k, y + (top - y) * k);
-      if (t < 1) panFrame = requestAnimationFrame(tick);
-    };
-    panFrame = requestAnimationFrame(tick);
+  function exploreMap(rows) {
+    if (mapMode !== "events" || sheet.open || $("#mapEvents")?.contains(document.activeElement)) return;
+    leadWith(rows);
+    return true;
   }
-  function mapCenter() {
-    const s = $("#surface"),
-      art = $(".map-art");
-    const side = s.clientWidth >= 820;
-    const u =
-      (s.scrollLeft + (s.clientWidth - (side ? $("#near").offsetWidth : 0)) / 2 - art.offsetLeft) / art.offsetWidth;
-    const v =
-      (s.scrollTop + (s.clientHeight - (side ? 0 : $("#near").offsetHeight)) / 2 + 25 - art.offsetTop) /
-      art.offsetHeight;
-    return [35.711 - (486 * v - 333) / 4870, 51.395 + (850 * u - 312) / 3950];
-  }
-  function refreshMap(animate = false) {
-    const art = $(".map-art");
-    if (!art) return;
-    cancelAnimationFrame(panFrame);
-    art.style.setProperty("--zoom", mapZoom);
+  function refreshMap(animate = false, preserve = false) {
+    if (!mapView) return;
+    const near = $("#near");
+    const collapsed = !!near.querySelector(".mapEventBody")?.inert;
     mapRows = mapItems();
-    clusters = mapPoints(mapRows, art.offsetWidth, art.offsetHeight);
-    if (!activePoint()) mapPick = mapRows[0]?.id || "";
-    const [u, v] = project([35.7122, 51.4114]);
-    $("#mapPins").innerHTML =
-      `<div class="mapRing" style="left:${u * 100}%;top:${v * 100}%"></div>` + clusters.map(pinMarkup).join("");
-    $('[data-do="zoom:-1"]').disabled = mapZoom <= 0.7;
-    $('[data-do="zoom:1"]').disabled = mapZoom >= 3;
-    if (mapPick) selectPin(mapPick, { animate });
-    else {
-      if (mapMode === "events") $(".mapStatus").textContent = "";
-      const clear =
-        mapMode === "places" || (eventFilterCount(eventFilter) && mapQuery)
-          ? "پاک کردن جست‌وجو و فیلتر"
-          : mapQuery
-            ? "پاک کردن جست‌وجو"
-            : "پاک کردن فیلترها";
-      $("#near").innerHTML =
-        `<div class="mapNone" role="status">موردی پیدا نشد<button class="secondary" data-do="clearMap">${clear}</button></div>`;
+    const first = mapRows.find((e) => e.id === mapPick) || mapRows.find(geo) || mapRows[0];
+    mapPick = first?.id || "";
+    if (!first) {
+      const filtered = mapMode === "places" || eventFilterCount(eventFilter) || mapQuery;
+      near.innerHTML = `<div class="mapNone" role="status">موردی پیدا نشد<button class="secondary" data-do="${filtered ? "clearMap" : "city"}">${filtered ? "پاک کردن جست‌وجو و فیلتر" : "انتخاب شهر"}</button></div>`;
+    } else if (first.venue) {
+      near.innerHTML = venueMapCard(first);
+    } else {
+      const rows = [first, ...mapRows.filter((e) => e !== first)];
+      near.innerHTML = eventMapSheet(rows, collapsed);
+      connectEventSheet();
+      $(".mapStatus").textContent = fa(rows.length) + " رویداد، " + first.name;
+    }
+    const all = mapMode === "places" || city === "همهٔ شهرها" || !!mapQuery || !!eventFilterCount(eventFilter);
+    mapView.update(mapRows, mapPick, { animate, preserve, all });
+  }
+
+  async function refreshMapFeed() {
+    if (document.hidden || !mapView || mapMode !== "events" || readingFeed || sheet.open) return;
+    readingFeed = true;
+    try {
+      const next = await readEventFeed();
+      lastFeed = Date.now();
+      if (next.calendar.today === mapCalendar.today && JSON.stringify(next.events) === JSON.stringify(mapEvents)) return;
+      mapEvents = next.events;
+      mapCalendar = next.calendar;
+      if (mapView && mapMode === "events") refreshMap(false, true);
+    } catch {
+      // Keep the last successful catalog until the next visible refresh.
+    } finally {
+      readingFeed = false;
     }
   }
+  document.addEventListener("visibilitychange", refreshMapFeed);
+  setInterval(refreshMapFeed, 60000);
   function mountMap() {
-    const s = $("#surface");
-    let drag = null;
-    const stop = () => cancelAnimationFrame(panFrame);
-    s.onwheel = stop;
-    s.onpointerdown = (e) => {
-      stop();
-      if (e.pointerType === "mouse" && e.button === 0)
-        drag = { x: e.clientX, y: e.clientY, l: s.scrollLeft, t: s.scrollTop };
-    };
-    s.onpointermove = (e) => {
-      if (!drag) return;
-      const x = e.clientX - drag.x,
-        y = e.clientY - drag.y;
-      if (!s.hasPointerCapture(e.pointerId) && Math.hypot(x, y) < 5) return;
-      s.setPointerCapture(e.pointerId);
-      s.scrollTo(drag.l - x, drag.t - y);
-    };
-    s.onpointerup = s.onpointercancel = s.onlostpointercapture = () => (drag = null);
+    mapView = DiscoveryMap.mount($("#surface"), { dark, describe: describePin, select: selectPin, explore: exploreMap });
     refreshMap();
-    mapSize = s.clientWidth;
-    mapHeight = s.clientHeight;
+    if (Date.now() - lastFeed > 60000) refreshMapFeed();
   }
   let shownPage;
   function render(toTop = true) {
@@ -1658,6 +1536,8 @@ async function start() {
     theme();
     renderHeader();
     navBar();
+    mapView?.destroy();
+    mapView = null;
     main.innerHTML = { home, cafe: cafePage, date: datePage, map: mapPage, browse: browsePage }[current]();
     main.classList.toggle("discovery", current === "home" || current === "browse");
     if (current === "browse") showResults();
@@ -1677,6 +1557,10 @@ async function start() {
     if (page === "home") slide = 0;
     group = "";
     resetFilters();
+    if (page === "map" && current !== "map") {
+      mapMode = "events";
+      mapPick = "";
+    }
     current = page;
     mode = "all";
     lastPage = page;
@@ -1719,7 +1603,12 @@ async function start() {
     save("city", c);
     showWelcome = false;
     limit = pageSize;
-    if (current === "map" || current === "date") go("home");
+    if (current === "map") {
+      mapMode = "events";
+      mapPick = mapQuery = "";
+      eventFilter = cleanEventFilter();
+      render();
+    } else if (current === "date") go("home");
     else render();
   }
   document.addEventListener("click", (e) => {
@@ -1764,7 +1653,7 @@ async function start() {
         syncCafeOptions();
         break;
       case "useCafe":
-        if (draft.sort === 4 && current === "map") sortCenter = mapCenter();
+        if (draft.sort === 4 && current === "map") sortCenter = mapView.center();
         applyCafe(draft);
         break;
       case "clearCafe":
@@ -1804,7 +1693,7 @@ async function start() {
       }
       case "clearDates":
         eventDraft.from = eventDraft.to = null;
-        calendarMonth = monthOf(calendar.today);
+        calendarMonth = monthOf(mapCalendar.today);
         syncEventOptions();
         showEventCalendar(false);
         break;
@@ -1818,13 +1707,15 @@ async function start() {
         break;
       case "stepMap": {
         const i = mapRows.findIndex((item) => item.id === mapPick);
-        selectPin(mapRows[(i + mapRows.length + Number(k)) % mapRows.length].id);
+        selectPin(mapRows[(i + mapRows.length + Number(k)) % mapRows.length]);
         $('#near [data-do="stepMap:' + k + '"]')?.focus({ preventScroll: true });
         break;
       }
+      case "locate":
+        locateRow(k);
+        break;
       case "recenter":
-        if (activePoint()) focusMap(activePoint(), true);
-        else focusMap({ x: $(".map-art").offsetWidth / 2, y: $(".map-art").offsetHeight / 2 }, true);
+        mapView.overview();
         break;
       case "clearPlace":
         placeQuery = "";
@@ -1981,15 +1872,8 @@ async function start() {
         });
         break;
       }
-      case "pin": {
-        const p = clusters.find((v) => v.items[0].id === k);
-        const index = p?.items.findIndex((item) => item.id === mapPick) ?? -1;
-        selectPin(index < 0 ? k : p.items[(index + 1) % p.items.length].id);
-        break;
-      }
       case "zoom":
-        mapZoom = Math.min(3, Math.max(0.7, Math.round((mapZoom + 0.3 * +k) * 10) / 10));
-        refreshMap();
+        mapView.zoomBy(Number(k));
         break;
       case "layer":
         if (k === mapMode) break;
@@ -2083,19 +1967,7 @@ async function start() {
     }
   });
   MotionUI.drag(main, (step) => switchSlide(slide + step));
-  window.addEventListener("resize", () => {
-    syncRails();
-    if (current !== "map") return;
-    const surface = $("#surface");
-    if (!surface) return;
-    const changed = surface.clientWidth !== mapSize;
-    if (mapMode === "events") {
-      // The projected street image has a fixed width at each zoom. Keep list scroll and focus.
-      if ((changed || surface.clientHeight !== mapHeight) && activePoint()) focusMap(activePoint(), false);
-    } else if (changed) refreshMap();
-    mapSize = surface.clientWidth;
-    mapHeight = surface.clientHeight;
-  });
+  window.addEventListener("resize", syncRails);
 
   const initial = new URLSearchParams(location.search);
   const requested = initial.get("group");

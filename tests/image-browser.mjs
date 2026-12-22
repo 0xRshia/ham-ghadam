@@ -198,6 +198,25 @@ try {
     await page.locator(".savedPlans").waitFor();
   }
   console.log("PASS guest profile, leftmost mobile and desktop navigation, orange search and saved plans");
+  // Exercise the same discovery document and API with external tiles blocked.
+  db.prepare("UPDATE events SET city = 'شیراز', lat = 29.59, lng = 52.58 WHERE id = ?").run(portrait.id);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/?map=events");
+  await page.locator('#mapEvents .mapEventRow small').waitFor();
+  assert.equal(await page.locator(".posterPin").count(), 0, "No invented coordinates");
+  await page.locator(".mapCity").click();
+  await page.locator('[data-do="setCity:شیراز"]').click();
+  const marker = page.locator(".posterPin[aria-pressed=true]");
+  await marker.waitFor();
+  assert.equal(await page.locator(".mapEventInfo").getAttribute("href"), "/events/" + portrait.id);
+  assert.ok(await marker.locator("img").evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+  db.prepare("UPDATE events SET city = 'شیراز', lat = 29.59, lng = 52.58 WHERE id = ?").run(landscape.id);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await marker.locator("b").filter({ hasText: "۲" }).waitFor();
+  await marker.tap();
+  await page.locator(`#mapEvents .mapEventRow[aria-current=true] a[href="/events/${landscape.id}"]`).waitFor();
+  assert.equal(await page.locator("#mapEvents .mapEventRow").count(), 2);
+  console.log("PASS discovery map: city switch, unlocated event, poster, catalog refresh and shared venue");
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");

@@ -110,17 +110,50 @@ test("posters fill their frame and use the crop saved by an admin", () => {
   assert.equal(poster.crop(plain), "");
 });
 
-test("crowded map events share a group instead of being moved away", () => {
-  const app = readFileSync(new URL("../landing-site/webapp-v16/app.js", import.meta.url), "utf8");
-  const code = app.slice(app.indexOf("  function project("), app.indexOf("  function mapPage("));
-  const mapPoints = runInNewContext(code + "\nmapPoints", { geo: (e: { at: number[] }) => e.at });
-  // A dense center plus places beyond every side of the map image.
-  const events = Array.from({ length: 300 }, (_, i) => ({ id: i, at: [35.62 + (i % 20) * .011, 51.2 + Math.floor(i / 20) * .026] }));
-  for (const [w, h] of [[850, 486], [1140, 652], [2550, 1458]]) {
-    const points = mapPoints(events, w, h);
-    assert.equal(points.flatMap((p: { items: unknown[] }) => p.items).length, events.length, "Every event stays on the map");
-    assert.ok(points.every((p: { dx: number; dy: number }) => !p.dx && !p.dy));
-    for (const [i, a] of points.entries()) for (const b of points.slice(i + 1))
-      assert.ok(Math.abs(a.x - b.x) >= 73 || Math.abs(a.y - b.y) >= 88, "Pins do not cover each other");
+const mapCode = readFileSync(new URL("../landing-site/webapp-v16/discovery-map.js", import.meta.url), "utf8");
+const { project, coordinates, frame, groupPosters } = runInNewContext(mapCode + "\nwindow.DiscoveryMap", { window: {} });
+
+test("map and catalog agree on valid coordinates, including zero and cities outside Tehran", () => {
+  const { tehranCalendar, toLiveEvent } = runInNewContext(source + "\n({ tehranCalendar, toLiveEvent })", { window: {}, en });
+  const calendar = tehranCalendar(Date.now());
+  const event = { id: "active-1", published: true, title: "کنسرت", city: "شیراز" };
+  for (const [lat, lng] of [[0, 0], [29.59, 52.58], [35.711, 51.395]]) {
+    const item = toLiveEvent({ ...event, lat, lng }, calendar);
+    assert.deepEqual([...item.coordinates], [lat, lng]);
+    const [y, x] = coordinates(project(item.coordinates));
+    assert.ok(Math.abs(lat - y) < 1e-8 && Math.abs(lng - x) < 1e-8);
   }
+  for (const [lat, lng] of [[NaN, 1], [1, null], [91, 54], [35, -181]]) {
+    assert.equal(toLiveEvent({ ...event, lat, lng }, calendar).coordinates, null);
+  }
+});
+
+test("fit-all retains outlying events and clusters keep their exact membership as the user zooms", () => {
+  const events = Array.from({ length: 300 }, (_, i) => ({
+    id: i, at: [35.62 + (i % 20) * .011, 51.2 + Math.floor(i / 20) * .026],
+  }));
+  const points = events.map((item) => ({ ...project(item.at), item }));
+  let previous = 0;
+  for (const [w, h] of [[160, 50], [850, 486], [2550, 1458]]) {
+    const view = frame(points, w, h, true);
+    const scale = 512 * 2 ** view.zoom;
+    const pixels = points.map(({ x, y, item }) => ({ x: (x - view.x) * scale, y: (y - view.y) * scale, item }));
+    assert.ok(pixels.every(({ x, y }) => Math.abs(x) <= w / 2 + 1e-6 && Math.abs(y) <= h / 2 + 1e-6));
+    const groups = groupPosters(pixels, 51);
+    assert.ok(groups.length > previous);
+    previous = groups.length;
+    const members = groups.flatMap((p: { items: unknown[] }) => p.items);
+    assert.equal(members.length, events.length);
+    assert.deepEqual(new Set(members), new Set(events));
+    assert.ok(groups.some((g: { cover: unknown }) => g.cover === events[51]));
+    for (const [i, a] of groups.entries()) for (const b of groups.slice(i + 1))
+      assert.ok(Math.abs(a.x - b.x) >= 65 || Math.abs(a.y - b.y) >= 80, "Posters do not cover each other");
+  }
+  const initial = frame(points, 160, 50, false);
+  assert.ok(events.includes(initial.lead), "A dense city opens on an event");
+  const shared = points.slice(0, 3).map((point) => ({ ...point, x: 70, y: 80 }));
+  const [pin] = groupPosters(shared, 1);
+  assert.equal(pin.items.length, 3);
+  assert.equal(pin.cover, events[1]);
+  assert.equal(frame(shared, 150, 150, true).zoom, 15);
 });
