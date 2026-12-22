@@ -340,6 +340,31 @@ try {
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   console.log("PASS informational edits preserve historic prices and retain optimistic concurrency protection");
+
+  const { seedSamples } = await load("lib/events.ts");
+  const previewTime = Date.UTC(2026, 11, 22);
+  const previewRows = () => db.prepare("SELECT * FROM events WHERE id GLOB 'temp-discovery-202612-*' ORDER BY starts_at").all();
+  process.env.APP_ORIGIN = "https://stage.hmghadam.app";
+  await seedSamples(previewTime);
+  assert.equal(previewRows().length, 0, "Sample mode must be enabled");
+  process.env.SEED_SAMPLE_EVENTS = "true";
+  process.env.APP_ORIGIN = "https://web.hmghadam.app";
+  await seedSamples(previewTime);
+  assert.equal(previewRows().length, 0, "Production must not receive the discovery preview");
+  process.env.APP_ORIGIN = "https://stage.hmghadam.app";
+  await seedSamples(Date.UTC(2027, 0, 5));
+  assert.equal(previewRows().length, 0, "Expired samples are never reissued");
+  await seedSamples(previewTime);
+  const preview = previewRows();
+  assert.equal(preview.length, 10);
+  for (const row of preview) {
+    assert.ok(row.sample && row.published && !eventPurchasable(row));
+    assert.ok(row.starts_at > previewTime && row.ends_at < Date.UTC(2027, 0, 5));
+    assert.ok(row.lat && row.lng && fs.existsSync("blog/landing-site" + row.image));
+  }
+  await seedSamples(previewTime + 86400000);
+  assert.deepEqual(previewRows(), preview);
+  console.log("PASS temporary discovery events are stage-only, dated, mapped and idempotent");
 } finally {
   adapter?.prepare("").connection.close();
   db.close();

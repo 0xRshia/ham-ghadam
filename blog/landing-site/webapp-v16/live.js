@@ -237,10 +237,14 @@ function toLiveEvent(row, calendar) {
     !/^[\w-]{5,120}$/.test(row.id) ||
     typeof row.title !== "string" ||
     !row.title.trim() ||
-    row.sample ||
     !row.published
   )
     return;
+  const sampleArt = row.sample && window.location?.origin === "https://stage.hmghadam.app" &&
+    row.id.startsWith("temp-discovery-202612-") && /^\/webapp-v16\/assets\/(?:type[0-7]|workshop|idea1)\.webp$/.test(row.image)
+      ? row.image
+      : null;
+  if (row.sample && !sampleArt) return;
   const { title, category } = row;
   const schedule = row.schedule || {};
   const dates = (schedule.dates || [])
@@ -301,7 +305,7 @@ function toLiveEvent(row, calendar) {
     place: row.venue || row.city || "",
     addr: row.address || "",
     coordinates: validCoordinates ? [lat, lng] : null,
-    src: file ? file + "?poster=1&w=640&v=1" : "assets/fandogh-face.webp",
+    src: file ? file + "?poster=1&w=640&v=1" : sampleArt || "assets/fandogh-face.webp",
     cardSrc: cover ? cover + "?poster=1&w=640&v=1" : null,
     thumbSrc: file ? (cover || file) + "?poster=1&w=384&v=1" : null,
     // A smaller rendition of the same poster, not separately prepared 3:4 art.

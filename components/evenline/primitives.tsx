@@ -46,16 +46,16 @@ export function ProfileLink() {
 
 const navigation = [
   { href: "/", label: copy.home, icon: "home-2" },
-  { href: "/cafes", label: copy.cafeHopping, icon: "coffee" },
-  { href: "/date-night", label: "دیت نایت", icon: "date" },
+  { href: "/?q=", label: copy.searchTab, icon: "search" },
+  { href: "/account", label: copy.profile, icon: "profile" },
   { href: "/map", label: copy.mapTab, icon: "map" },
 ];
 
 const navigationIcons: Record<string, { active: string; inactive: string }> = {
   "home-2": { active: sourceIcons["17"]["home-2"][0].light.src, inactive: sourceIcons["32"]["home-2"][0].light.src },
   map: { active: "/icons/map-navigation.svg", inactive: "/icons/map-navigation.svg" },
-  date: { active: "/icons/date-navigation.svg", inactive: "/icons/date-navigation.svg" },
-  coffee: { active: "/icons/coffee-navigation.svg", inactive: "/icons/coffee-navigation.svg" },
+  search: { active: "/icons/vuesax/search-normal.svg", inactive: "/icons/vuesax/search-normal.svg" },
+  profile: { active: sourceIcons["17"]["profile-circle"][0].light.src, inactive: sourceIcons["32"]["profile-circle"][0].light.src },
 };
 
 export function EvenlineFrame({ children }: { children: ReactNode }) {
@@ -66,10 +66,12 @@ export function EvenlineFrame({ children }: { children: ReactNode }) {
     {showNavigation && <nav className="el-navigation" aria-label={copy.navigation}>{navigation.map(item => {
       const selected = item.href === path || (item.href === "/" && path === "/events");
       const iconSrc = navigationIcons[item.icon][selected ? "active" : "inactive"];
-      return <AppLink key={item.href} href={item.href} aria-current={selected ? "page" : undefined}>
+      // The reverse proxy serves discovery separately from the app router.
+      const TabLink = item.href === "/" || item.href === "/?q=" ? "a" : AppLink;
+      return <TabLink key={item.href} href={item.href} aria-current={selected ? "page" : undefined}>
         <span className="el-icon el-navigation-icon" aria-hidden="true" style={{ maskImage: `url("${iconSrc}")`, WebkitMaskImage: `url("${iconSrc}")` }} />
         <span>{item.label}</span>
-      </AppLink>;
+      </TabLink>;
     })}</nav>}
   </div>;
 }

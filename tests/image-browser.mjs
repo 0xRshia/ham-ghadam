@@ -128,10 +128,10 @@ try {
   await page.locator(".el-event-feature").first().waitFor();
   const tiles = page.locator(".el-category-list button");
   assert.equal(await tiles.count(), 7);
-  const profile = page.getByRole("link", { name: "پروفایل", exact: true });
+  const profile = page.locator("header").getByRole("link", { name: "پروفایل", exact: true });
   assert.equal(await profile.getAttribute("href"), "/account");
   assert.deepEqual(await page.locator(".el-navigation a").evaluateAll(links => links.map(link => link.getAttribute("href"))),
-    ["/", "/cafes", "/date-night", "/map"]);
+    ["/", "/?q=", "/account", "/map"]);
   for (const width of [1280, 720, 375, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const layout = await tiles.evaluateAll(buttons => ({
@@ -168,6 +168,7 @@ try {
   await books.waitFor();
   await profile.click();
   await page.waitForURL(origin + "/account");
+  await page.locator('.el-navigation a[href="/account"][aria-current="page"]').waitFor();
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");

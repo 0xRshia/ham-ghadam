@@ -143,7 +143,7 @@ try {
     assert.equal(await pricedCard.locator('.el-event-image > img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
     if(width===320)await pricedCard.screenshot({path:'/tmp/hamghadam-price-card-mobile.png'});
   }
-  await page.getByRole('link',{name:'کافه‌گردی',exact:true}).click();
+  await page.goto(origin+'/cafes');
   const catalogResponse = await page.request.get(origin+'/data/venues.json',{headers:{'Accept-Encoding':'gzip'}});
   assert.equal(catalogResponse.headers()['content-encoding'],'gzip','Standalone serves the public venue snapshot compressed');
   const venueData = await catalogResponse.json();
@@ -187,8 +187,10 @@ try {
 
   assert.equal(await page.locator('.el-navigation a').count(),4);
   assert.equal(await page.locator('header a[aria-label="پروفایل"]').getAttribute('href'),'/account');
-  assert.equal(await page.getByRole('link',{name:'دیت نایت',exact:true}).getAttribute('href'),'/date-night');
-  assert.equal(await page.getByRole('link',{name:'کافه‌گردی',exact:true}).getAttribute('aria-current'),'page');
+  const navigation = page.locator('.el-navigation');
+  assert.equal(await navigation.getByRole('link',{name:copy.searchTab,exact:true}).getAttribute('href'),'/?q=');
+  assert.equal(await navigation.getByRole('link',{name:copy.profile,exact:true}).getAttribute('href'),'/account');
+  assert.equal(await navigation.locator('a[href="/cafes"], a[href="/date-night"]').count(),0);
   assert.equal(await page.getByRole('link',{name:'نقشهٔ کافه‌ها و رستوران‌ها',exact:true}).getAttribute('href'),'/map?layer=places');
   await page.getByRole('button',{name:'فیلترها',exact:true}).click();
   await page.getByRole('checkbox',{name:'فضای دنج و خلوت',exact:true}).check();

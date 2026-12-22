@@ -105,11 +105,12 @@ async function start() {
   const eventLink = (url) => esc(url);
   const all = Object.values(catalog),
     cities = [...new Set(all.map((e) => e.city))];
+  const pageTitles = { home: "خانه", cafe: "کافه‌گردی", date: "دیت نایت", map: "نقشه" };
   const tabs = [
-    ["home", "خانه"],
-    ["cafe", "کافه‌گردی"],
-    ["date", "دیت نایت"],
-    ["map", "نقشه"],
+    ["go:home", pageTitles.home, "home"],
+    ["search", "جست‌وجو", "search"],
+    ["profile", "پروفایل", "user"],
+    ["go:map", pageTitles.map, "map"],
   ];
   let banners = [];
   const ideas = [
@@ -257,49 +258,51 @@ async function start() {
     if (e.target.matches(":focus-visible")) revealNav();
   });
   window.addEventListener("pageshow", revealNav);
+  function activeTab() {
+    if (sheet.open && $("#eventSearch")) return "search";
+    if (sheet.open && $("#profileMenu")) return "profile";
+    if (current === "browse" && group === "search") return "search";
+    return "go:" + (current === "browse" ? lastPage : current);
+  }
   function navBar() {
     revealNav();
-    const tab = current === "browse" ? lastPage : current;
+    const active = activeTab();
     if (!nav.children.length)
       nav.innerHTML =
         '<span class="lens"></span>' +
         tabs
           .map(
-            ([key, title]) =>
-              `<button aria-label="${title}" data-do="go:${key}">${ico(key, 24)}<span>${title}</span></button>`,
+            ([action, title, icon]) =>
+              `<button aria-label="${title}" data-do="${action}">${ico(icon, 24)}<span>${title}</span></button>`,
           )
           .join("");
-    nav.style.setProperty(
-      "--active",
-      Math.max(
-        0,
-        tabs.findIndex((t) => t[0] === tab),
-      ),
-    );
-    $$("#nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.do === "go:" + tab ? "page" : "false"));
+    const index = tabs.findIndex(([action]) => action === active);
+    nav.querySelector(".lens").hidden = index < 0;
+    nav.style.setProperty("--active", index);
+    $$("#nav button, .deskBar nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.do === active ? "page" : "false"));
   }
   const profileButton = () => ib("user", "پروفایل", "profile", "avatar");
   function renderHeader() {
     cityMenu?.hide();
     const headMark = MotionUI.mark(header);
-    const active = current === "browse" ? (group === "search" ? "search" : lastPage) : current;
+    const active = activeTab();
     const logo = `<button class="wordmark" data-do="go:home"><img src="assets/logo.svg" alt="هم‌قدم"></button>`;
     const themeButton = ib(dark ? "sun" : "moon", dark ? "حالت روشن" : "حالت تیره", "theme", "circle theme-btn");
     const cityButton = `<button data-do="city" class="location"><small>قرار بعدی در</small><span>${esc(city)}${ico("down", 15)}</span></button>`;
-    const navLinks = [...tabs, ["search", "جست‌وجو"]]
+    const navLinks = tabs
       .map(
-        ([id, name]) =>
-          `<button data-do="${id === "search" ? "deskSearch" : "go:" + id}" ${active === id ? 'aria-current="page"' : ""}>${ico(id, 20)}${name}</button>`,
+        ([action, name, icon]) =>
+          `<button data-do="${action}" ${active === action ? 'aria-current="page"' : ""}>${ico(icon, 20)}${name}</button>`,
       )
       .join("");
     header.dataset.page = current;
     header.innerHTML = `<div class="deskBar">
    ${logo}<nav aria-label="منوی اصلی">${navLinks}</nav>
-   <div class="deskTools"><button data-do="city" class="deskCity" aria-expanded="false">${ico("pin", 18)}${esc(city)}${ico("down", 15)}</button>${themeButton}${profileButton()}</div>
+   <div class="deskTools"><button data-do="city" class="deskCity" aria-expanded="false">${ico("pin", 18)}${esc(city)}${ico("down", 15)}</button>${themeButton}</div>
  </div>
  <div class="identity">${logo}<span></span>${cityButton}</div>
- <div class="tools">${profileButton()}${ib("bell", "اعلان‌ها", "notices", "circle alert-btn")}${themeButton}<a href="${serviceOrigin}/wallet" aria-label="کیف پول" class="circle">${ico("wallet")}</a></div>
- <div class="searchbox">${ico("search", 22)}<input type="search" id="q" autocomplete="off" aria-label="جست‌وجو" placeholder="جست‌وجوی رویداد یا کافه…" value="${esc(query)}"><button class="adjust" data-do="filters" aria-label="فیلترها">${ico("filter", 21)}</button></div>`;
+ <div class="tools">${ib("bell", "اعلان‌ها", "notices", "circle alert-btn")}${themeButton}<a href="${serviceOrigin}/wallet" aria-label="کیف پول" class="circle">${ico("wallet")}</a></div>
+ <div class="searchbox"><button class="openSearch" data-do="search" aria-haspopup="dialog">${ico("search", 22)}<span>${esc(query || "نام برنامه، دسته‌بندی یا مکان")}</span></button><button class="adjust" data-do="filters" aria-label="فیلترها">${ico("filter", 21)}</button></div>`;
     MotionUI.fadeMark(header, headMark);
   }
   function cityWelcome() {
@@ -489,12 +492,15 @@ async function start() {
   function availableTopics() {
     return topics.filter((key) => groupItems(key).length);
   }
-  function categoryGrid() {
-    return `<section class="topicIndex"><h2>دسته‌بندی‌ها</h2><div>${availableTopics()
-      .map(
-        (key) => `<a href="/?group=${key}"><strong>${groupName(key)}</strong><small>دیدن در ${esc(city)}</small></a>`,
-      )
-      .join("")}</div></section>`;
+  function categoryGrid(illustrated = false) {
+    const categories = availableTopics().map((key) => {
+      const art = key === "hands" ? "workshop" : key === "show" ? "idea1" : "type" + key.slice(3);
+      const route = illustrated ? "q=&amp;category=" : "group=";
+      return `<a href="/?${route}${key}">${illustrated ? `<img src="assets/${art}.webp" alt="">` : ""}
+        <strong>${groupName(key)}</strong><small>دیدن در ${esc(city)}</small></a>`;
+    });
+    if (!categories.length) return "";
+    return `<section class="topicIndex"><h2>دسته‌بندی‌ها</h2><div>${categories.join("")}</div></section>`;
   }
   function eventTile(e, compact = false, day = 0) {
     const where = [e.city !== city && e.place !== e.city ? e.city : "", e.place].filter(Boolean).join("، ");
@@ -624,6 +630,58 @@ async function start() {
       [e.name, e.place, e.addr, e.city, sections[e.kind]?.[0], ...e.cats.map((n) => cats[n])].join(" "),
     ).includes(term);
   }
+  let recentSearches = [];
+  function openSearch(value = "") {
+    const recent = recentSearches.length
+      ? `<section class="recentSearches"><h2>${ico("time", 16)}جست‌وجوهای اخیر</h2>
+        <button data-do="clearRecent">پاک کردن</button><div>${recentSearches.map((text) =>
+          `<button data-do="repeatSearch">${esc(text)}</button>`).join("")}</div></section>`
+      : "";
+    openDialog(
+      "دنبال چه می‌گردی؟",
+      `<form id="eventSearch" role="search">
+        <label>${ico("search", 18)}<input type="search" id="q" name="q" maxlength="160" autocomplete="off" enterkeyhint="search"
+          aria-label="جست‌وجو" placeholder="نام برنامه، دسته‌بندی یا مکان" value="${esc(value)}"></label>
+        <button type="button" class="clearQuery" data-do="clearQuery" aria-label="پاک کردن جست‌وجو">${ico("x", 17)}</button>
+        <button type="submit">برو ${ico("left", 15)}</button>
+      </form>
+      <div class="searchContent">
+        <div id="searchTopics">${recent}${categoryGrid(true)}</div>
+        <div id="searchSuggestions" aria-live="polite"></div>
+      </div>`,
+      "جست‌وجوی سراسری در " + city,
+    );
+    searchSuggestions(value);
+    if (matchMedia("(pointer: fine)").matches) $("#q").focus({ preventScroll: true });
+  }
+  function searchSuggestions(value) {
+    const term = norm(value);
+    $("#searchTopics").hidden = !!term;
+    $("#eventSearch [type=submit]").disabled = !term;
+    $(".clearQuery").hidden = !value;
+    const matches = term
+      ? groupItems("search").filter((e) => matchesQuery(e, term))
+      : groupItems("picks");
+    const rows = matches.slice(0, 6).map((e) => {
+      const meta = [rowTopic(e), e.place].filter(Boolean).join(" · ");
+      return `<a href="${eventLink(e.link)}">
+        <span><img src="${esc(e.thumbSrc || e.src)}" alt=""${Poster.crop(e)}></span>
+        <div><strong>${esc(e.name)}</strong><small>${esc(meta)}</small></div>
+        <b>${esc(priceText(e))}</b></a>`;
+    });
+    $("#searchSuggestions").innerHTML = rows.length
+      ? `<h2 class="suggestions">${ico("star", 18)}${term ? "پیشنهادهای مرتبط" : "پیشنهاد برای شروع"}</h2>${rows.join("")}`
+      : `<p>${term ? "نتیجه‌ای پیدا نشد. نام دیگری را امتحان کن." : "فعلاً پیشنهادی برای این شهر نداریم."}</p>`;
+    $(".searchContent").scrollTop = 0;
+  }
+  function submitSearch(value) {
+    const text = value.trim();
+    const term = norm(text);
+    if (!term) return;
+    recentSearches = [text, ...recentSearches.filter((item) => norm(item) !== term)].slice(0, 5);
+    if (current !== "browse") priorY = scrollY;
+    browse("search", text);
+  }
   function filtered() {
     const term = norm(query);
     const list = groupItems(group).filter((e) => {
@@ -710,25 +768,19 @@ async function start() {
     const category = inCategory() ? group : selectedCat;
     const active = [category, selectedDay, filterTime, filterPrice, filterRating].filter(Boolean).length;
     const schedule = group === "schedule";
-    const startSearch = group === "search" && !query && !active;
-    const list = startSearch ? groupItems("picks").slice(0, 6) : filtered();
+    const list = filtered();
     const grid = group === "all" && !category;
     let title = groupName(group);
-    if (startSearch) title = "دنبال چه می‌گردی؟";
-    else if (schedule) title = "رویدادهای " + city;
+    if (schedule) title = "رویدادهای " + city;
     else if (group === "search" && query) title = "جست‌وجوی «" + query + "»";
     else if (category) title = groupName(category) + " در " + city;
     else if (group === "all") title = "همه پیشنهادهای " + city;
     $("#browseTools").innerHTML =
       `<div class="browseTitle"><div>
-      <small>${schedule ? "برنامه‌ی شهر" : startSearch ? "جست‌وجوی سراسری در " + esc(city) : "نتیجه‌های " + esc(city)}</small>
+      <small>${schedule ? "برنامه‌ی شهر" : "نتیجه‌های " + esc(city)}</small>
       <h1>${esc(title)}</h1></div>
       ${group === "hearts" ? "" : ib("heart", "ذخیره‌شده‌ها", "browse:hearts")}${ib("arrow", "بازگشت", "back")}</div>` +
-      (schedule
-        ? scheduleStrip()
-        : startSearch
-          ? categoryGrid() + `<h2 class="suggestions">${ico("star", 18)} پیشنهاد برای شروع</h2>`
-          : resultToolbar(list.length, active, category));
+      (schedule ? scheduleStrip() : resultToolbar(list.length, active, category));
     document.title = "هم‌قدم | " + groupName(group);
     let html;
     if (group === "hearts" && !liked.size) html = empty("هنوز چیزی ذخیره نکردی", "کشف رویدادها", "go:home", "tearful");
@@ -737,10 +789,7 @@ async function start() {
         active || query
           ? empty("نتیجه‌ای با این مشخصات پیدا نشد", "پاک کردن فیلترها", "reset")
           : empty("فعلاً در این شهر برنامه‌ای نداریم", "انتخاب شهر", "city");
-    else
-      html = schedule
-        ? ""
-        : `<div class="${grid ? "resultGrid" : "resultRows"}${startSearch ? " starterList" : ""}"></div>`;
+    else html = schedule ? "" : `<div class="${grid ? "resultGrid" : "resultRows"}"></div>`;
     $("#results").innerHTML = html;
     if ($(strip)) $(strip).scrollLeft = scrolled;
     if (list.length) renderPage(list, 0);
@@ -771,26 +820,31 @@ async function start() {
     else selectedCat = key;
     limit = pageSize;
   }
-  function browse(g) {
+  function browse(g, text = "") {
     if (current !== "browse") lastPage = current;
     current = "browse";
     group = g;
     resetFilters();
+    query = text;
     render();
   }
-  function openDialog(title, html) {
+  function openDialog(title, html, subtitle = "") {
     const replacing = sheet.open;
     if (!sheet.open) {
       lastFocus = document.activeElement;
       sheet.showModal();
       document.body.classList.add("locked");
     }
-    sheet.innerHTML = `<div class="sheetHead"><h2 id="dlgTitle">${esc(title)}</h2>${ib("x", "بستن", "close")}</div><div class="inside">${html}</div>`;
+    const heading = `<h2 id="dlgTitle">${esc(title)}</h2>`;
+    sheet.innerHTML = `<div class="sheetHead">${subtitle ? `<div><small>${esc(subtitle)}</small>${heading}</div>` : heading}${ib("x", "بستن", "close")}</div><div class="inside">${html}</div>`;
+    navBar();
     if (replacing) MotionUI.enter(sheet.querySelector(".inside"), 10, MotionUI.ms.panel);
     sheet.scrollTop = 0;
     sheet.querySelector(".sheetHead button").focus({ preventScroll: true });
   }
   function closeDialog() {
+    if (sheet.open && $("#eventSearch") && current === "home" && new URLSearchParams(location.search).has("q"))
+      history.replaceState(null, "", "/");
     if (sheet.open) sheet.close();
     document.body.classList.remove("locked");
   }
@@ -801,6 +855,7 @@ async function start() {
   sheet.addEventListener("close", () => {
     if (!sheet.open) {
       document.body.classList.remove("locked");
+      navBar();
       if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
     }
   });
@@ -917,7 +972,7 @@ async function start() {
   function profile() {
     openDialog(
       "پروفایل من",
-      `<div class="menu"><button data-do="browse:hearts">${ico("heart")}ذخیره‌شده‌ها (${fa(liked.size)})</button><button data-do="lists">${ico("date")}قرارهای من (${fa(plans.length)})</button><button data-do="notices">${ico("bell")}اعلان‌ها</button><button data-do="contrast" aria-pressed="${highContrast}">${ico("contrast")}کنتراست بیشتر${highContrast ? ico("tick", 20) : ""}</button><button data-do="theme">${ico(dark ? "sun" : "moon")}${dark ? "حالت روشن" : "حالت تیره"}</button><a href="${serviceOrigin}/wallet">${ico("wallet")}کیف پول</a><a href="${serviceOrigin}/account">${ico("user")}حساب کاربری هم‌قدم</a></div>`,
+      `<div id="profileMenu" class="menu"><button data-do="browse:hearts">${ico("heart")}ذخیره‌شده‌ها (${fa(liked.size)})</button><button data-do="lists">${ico("date")}قرارهای من (${fa(plans.length)})</button><button data-do="notices">${ico("bell")}اعلان‌ها</button><button data-do="contrast" aria-pressed="${highContrast}">${ico("contrast")}کنتراست بیشتر${highContrast ? ico("tick", 20) : ""}</button><button data-do="theme">${ico(dark ? "sun" : "moon")}${dark ? "حالت روشن" : "حالت تیره"}</button><a href="${serviceOrigin}/wallet">${ico("wallet")}کیف پول</a><a href="${serviceOrigin}/account">${ico("user")}حساب کاربری هم‌قدم</a></div>`,
     );
   }
   function notices() {
@@ -1619,7 +1674,7 @@ async function start() {
     if (current === "cafe") cafeList();
     if (current === "map") mountMap();
     if (toTop) window.scrollTo(0, 0);
-    document.title = "هم‌قدم | " + (current === "browse" ? groupName(group) : tabs.find((x) => x[0] === current)[1]);
+    document.title = "هم‌قدم | " + (current === "browse" ? groupName(group) : pageTitles[current]);
     syncRails();
     if (moved && current !== "browse" && current !== "cafe") MotionUI.enter(main, 14, MotionUI.ms.page);
     MotionUI.observe();
@@ -1678,7 +1733,6 @@ async function start() {
     else render();
   }
   document.addEventListener("click", (e) => {
-    if (e.target.id === "q" && current === "home") searchInput(e.target.value);
     if (e.target.form?.id === "cityLookup" && e.target.type === "search") lookup(e.target.value);
     else if ($("#matches") && !e.target.closest("#cityLookup")) $("#matches").hidden = true;
     let btn = e.target.closest("[data-do]");
@@ -1803,12 +1857,20 @@ async function start() {
       case "follow":
         optimistic("following", following, +k);
         break;
-      case "deskSearch":
-        if (current !== "browse" || group !== "search") {
-          if (current !== "browse") priorY = scrollY;
-          browse("search");
-        }
-        window.scrollTo(0, 0);
+      case "search":
+        openSearch(btn.matches(".openSearch") ? query : "");
+        break;
+      case "clearQuery":
+        $("#q").value = "";
+        searchSuggestions("");
+        $("#q").focus();
+        break;
+      case "repeatSearch":
+        submitSearch(btn.textContent);
+        break;
+      case "clearRecent":
+        recentSearches = [];
+        $(".recentSearches").remove();
         $("#q").focus();
         break;
       case "go":
@@ -1881,6 +1943,11 @@ async function start() {
         $(`.topicStrip [data-do="narrow:${k}"]`)?.focus({ preventScroll: true });
         break;
       case "reset":
+        if (group === "search") {
+          back();
+          openSearch();
+          break;
+        }
         resetFilters();
         if (inCategory()) group = "all";
         if (current === "browse") render();
@@ -1985,41 +2052,12 @@ async function start() {
       cafeList();
       return;
     }
-    if (e.target.id === "q") searchInput(e.target.value);
+    if (e.target.id === "q") searchSuggestions(e.target.value);
   });
-  function searchInput(value) {
-    limit = pageSize;
-    if (current !== "browse" || group !== "search") {
-      if (current !== "browse") {
-        lastPage = current;
-        priorY = scrollY;
-      }
-      current = "browse";
-      group = "search";
-      resetFilters();
-      main.innerHTML = browsePage();
-      document.title = "هم‌قدم | جست‌وجو";
-      header.dataset.page = "browse";
-      $$(".deskBar nav button").forEach((el) =>
-        el.setAttribute("aria-current", el.dataset.do === "deskSearch" ? "page" : "false"),
-      );
-      navBar();
-    }
-    query = value;
-    showResults();
-    window.scrollTo(0, 0);
-  }
   document.addEventListener("keydown", (e) => {
     if (sheet.open) return;
     if (e.key === "Escape" && current !== "home") back();
     if (e.key === "Escape" && $("#matches")) $("#matches").hidden = true;
-    if (e.target.id === "q" && e.key === "Enter") {
-      e.target.blur();
-      if (current !== "browse") {
-        priorY = scrollY;
-        browse("search");
-      }
-    }
     if (e.target.closest("#banner") && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
       switchSlide(slide + (e.key === "ArrowLeft" ? 1 : -1));
@@ -2030,7 +2068,9 @@ async function start() {
     e.preventDefault();
     const f = e.target,
       q = Object.fromEntries(new FormData(f));
-    if (f.id === "cityLookup") {
+    if (f.id === "eventSearch") {
+      submitSearch(q.q);
+    } else if (f.id === "cityLookup") {
       $("#matches:not([hidden]) :is(button,a)")?.click();
     } else if (f.id === "eventOptions") {
       syncEventOptions();
@@ -2088,11 +2128,11 @@ async function start() {
   } else if (initial.has("q")) {
     current = "browse";
     group = "search";
-    query = initial.get("q").slice(0, 160);
+    query = initial.get("q").slice(0, 160).trim();
   } else if (Object.hasOwn(sections, requested) || /^cat[0-7]$/.test(requested)) {
     current = "browse";
     group = requested;
-  } else if (tabs.some(([key]) => key === page)) {
+  } else if (Object.hasOwn(pageTitles, page)) {
     current = lastPage = page;
   }
   if (page === "cities") showWelcome = true;
@@ -2111,8 +2151,15 @@ async function start() {
     if (Number.isSafeInteger(pages) && pages > 1)
       limit = Math.min(pages, Math.ceil(order.length / pageSize)) * pageSize;
   }
+  const startSearch = group === "search" && !query && !selectedCat && !selectedDay && !filterTime && !filterPrice && !filterRating;
+  if (startSearch) {
+    current = "home";
+    group = "";
+    resetFilters();
+  }
   render();
-  if (/^[0-3]$/.test(idea)) plan(idea);
+  if (startSearch) openSearch();
+  else if (/^[0-3]$/.test(idea)) plan(idea);
 
   // Drag the active glass highlight between destinations, with native taps as a fallback.
   let dragNav = null,
@@ -2139,7 +2186,7 @@ async function start() {
     d.active = true;
     nav.classList.add("dragging");
     const raw = d.right - e.clientX + d.offset - d.w / 2;
-    const bound = Math.max(0, Math.min(3 * d.w, raw));
+    const bound = Math.max(0, Math.min((tabs.length - 1) * d.w, raw));
     const distance = bound + (MotionUI.off() ? 0 : MotionUI.rubber(raw - bound, 12));
     nav.style.setProperty("--move", -distance + "px");
     d.index = Math.round(bound / d.w);
@@ -2150,9 +2197,9 @@ async function start() {
     nav.classList.remove("dragging");
     if (!d?.active) return;
     skipTapUntil = performance.now() + 350;
-    let next = tabs[d.index][0];
-    if (next === current) navBar();
-    else go(next);
+    const next = nav.querySelectorAll("button")[d.index];
+    if (next !== d.btn) next.click();
+    else navBar();
   });
   nav.addEventListener("pointercancel", () => {
     dragNav = null;

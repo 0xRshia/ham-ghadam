@@ -83,6 +83,7 @@ export const copy = {
   mapChooseLocation: "انتخاب موقعیت",
   mapBrowseMode: "نمایش رویدادها",
   mapTab: "نقشه",
+  searchTab: "جست‌وجو",
   mapHint: "نقشه را زیر پین جابه‌جا کن یا روی نقطه‌ای بزن؛ رویدادها از نزدیک‌ترین فاصلهٔ تقریبی مرتب می‌شوند.",
   approximateDistance: "فاصلهٔ تقریبی:",
   mapClusterEvents: "رویداد؛ برای دیدن جزئیات بزرگ‌نمایی کن",

@@ -5,6 +5,8 @@ import { runInNewContext } from "node:vm";
 
 const source = readFileSync(new URL("../landing-site/webapp-v16/live.js", import.meta.url), "utf8");
 
+const en = (s: string) => s.replace(/[۰-۹]/g, c => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)));
+
 test("discovery reads current listings, original and cover art, and the viewer's real favorites", async () => {
   const now = Date.UTC(2026, 2, 20, 21); // After midnight in Tehran, on Nowruz.
   const event = {
@@ -28,7 +30,7 @@ test("discovery reads current listings, original and cover art, and the viewer's
   };
   const load = runInNewContext(source + "\nwindow.liveCatalog", {
     window: {}, URL, AbortController, setTimeout, clearTimeout,
-    en: (s: string) => s.replace(/[۰-۹]/g, c => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))),
+    en,
     fetch: async (path: string) => Response.json(responses[path]),
   });
   const { events, calendar, favorites } = await load();
@@ -50,9 +52,28 @@ test("discovery reads current listings, original and cover art, and the viewer's
   assert.equal(events[0].isNew, false, "Missing publication time does not imply a new listing");
 });
 
+test("only the temporary discovery batch is visible on the staging origin", () => {
+  const location = { origin: "https://web.hmghadam.app" };
+  const { tehranCalendar, toLiveEvent } = runInNewContext(source + "\n({ tehranCalendar, toLiveEvent })", {
+    window: { location }, en,
+  });
+  const start = Date.UTC(2027, 0, 4, 15, 30);
+  const calendar = tehranCalendar(start);
+  const row = {
+    id: "temp-discovery-202612-type4", published: 1, sample: 1, title: "[نمونه] ورزش", category: "sports",
+    starts_at: start, ends_at: start + 7200000, image: "/webapp-v16/assets/type4.webp",
+  };
+  assert.equal(toLiveEvent(row, calendar), undefined);
+  location.origin = "https://stage.hmghadam.app";
+  assert.equal(toLiveEvent({ ...row, id: "another-sample" }, calendar), undefined);
+  assert.equal(toLiveEvent({ ...row, image: "/other.png" }, calendar), undefined);
+  assert.equal(toLiveEvent(row, calendar).src, row.image);
+  assert.equal(toLiveEvent(row, tehranCalendar(start + 86400000)), undefined);
+});
+
 test("the fortnight schedule skips excluded dates, includes day fourteen and respects Tehran day boundaries", () => {
   const { tehranCalendar, toLiveEvent } = runInNewContext(source + "\n({ tehranCalendar, toLiveEvent })", {
-    window: {}, en: (s: string) => s.replace(/[۰-۹]/g, c => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))),
+    window: {}, en,
   });
   const now = Date.UTC(2026, 2, 20, 21);
   const day = 86400000;
