@@ -23,7 +23,7 @@ const categoryMarkers: Record<string, { source: string; color: string }> = {
   art: { source: "/icons/vuesax/brush.svg", color: "#ff8142" },
   books: { source: "/icons/vuesax/book.svg", color: "#8b6ef3" },
   games: { source: "/icons/vuesax/game.svg", color: "#409be8" },
-  coffee: { source: "/icons/vuesax/coffee.svg", color: "#e49349" },
+  coffee: { source: "/icons/vuesax/coffee.svg", color: "#FF8142" },
 };
 const defaultMarker = { source: "/icons/vuesax/location.svg", color: "#ff8142" };
 const defaultVenueMarker = { ...defaultMarker, label: "کافه یا رستوران" };
@@ -47,7 +47,7 @@ function addPhoto(badge: HTMLElement, item: MapMarkerItem) {
   const photo = document.createElement("img");
   photo.alt = "";
   photo.width = 48;
-  photo.height = 48;
+  photo.height = item.kind === "venue" ? 48 : 68;
   photo.draggable = false;
   photo.decoding = "async";
   photo.loading = "lazy";

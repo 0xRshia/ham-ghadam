@@ -39,7 +39,7 @@ window.DiscoveryMap = (() => {
     for (const { x, y, item } of points) {
       const group = { x, y, items: [item] };
       // A centroid shift can create another collision. Keep the full weight
-      // of previously merged groups, including identical venue coordinates.
+      // of previously merged groups, including events at the same address.
       let index;
       while ((index = groups.findIndex((g) => Math.abs(g.x - group.x) < 65 && Math.abs(g.y - group.y) < 80)) >= 0) {
         const [other] = groups.splice(index, 1);
@@ -161,7 +161,7 @@ window.DiscoveryMap = (() => {
         let pin = pins.get(e.id);
         if (!pin) {
           pin = document.createElement("button");
-          pin.className = "pin " + (e.venue ? "loc" : "posterPin");
+          pin.className = "pin posterPin";
           pin.innerHTML = '<img alt="" draggable="false"><b></b>';
           layer.append(pin);
           pins.set(e.id, pin);
@@ -260,9 +260,8 @@ window.DiscoveryMap = (() => {
     function overview(animate = true, all = true) {
       if (!items.length) return draw();
       const next = frame(items, box.width, box.height, all);
-      if (next.lead && next.lead.id !== selected) {
+      if (next.lead && next.lead.id !== selected && explore([next.lead])) {
         selected = next.lead.id;
-        explore([next.lead]);
       }
       move(next, animate);
     }

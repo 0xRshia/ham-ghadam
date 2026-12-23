@@ -3,7 +3,7 @@
   --primary-text: #151517;
   --secondary-text: #58606f;
   --rule: #e6e5e3;
-  --accent: #b5440c;
+  --accent: var(--orange);
   --accent-soft: var(--tint);
   color: var(--primary-text);
 }
@@ -11,7 +11,6 @@
   --primary-text: var(--ink);
   --secondary-text: var(--muted);
   --rule: #425062;
-  --accent: #ffab7b;
   --accent-soft: #432d24;
 }
 [data-contrast=more] :is(.discovery, #sheet:has(#filters, #eventSearch)) {
@@ -61,7 +60,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 .weekly .heroTap[data-art="tehran"] { background: #ffe69f; }
 .weekly .heroTap[data-art="tehran"] strong { color: #0c3180; }
 .weekly .heroTap[data-art="yalda"] { background: #163c9d; }
-.weekly .heroTap[data-art="workshop"] { background: #ffca99; }
+.weekly .heroTap[data-art="workshop"] { background: var(--orange); }
 .weekly .heroTap[data-art="workshop"] strong { color: #102b6b; }
 .weekly #banner .dots { height: 36px; }
 .weekly .dots button { width: 24px; height: 36px; }
@@ -94,10 +93,36 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 .browseLinks a:last-child { border: 1px solid var(--rule); }
 .moreResults { display: block; margin: 40px auto; }
 
+/* Illustrated topics use an RTL rail so long Persian labels stay on one line. */
+.homeTopics { margin-block: 12px 26px; }
+.homeTopics > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.homeTopics h2 { font-size: 1.125rem; }
+.homeTopics > div a { display: flex; align-items: center; gap: 5px; font-size: .82rem; min-height: 44px; }
+.homeTopics > div svg { color: var(--orange); }
+.homeTopics ul {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(92px, 1fr);
+  gap: clamp(8px, 1.45vw, 18px); margin: 0; padding: 6px 4px 16px; list-style: none;
+  overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity;
+}
+.homeTopics li { scroll-snap-align: start; }
+.homeTopics li a {
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 4px;
+  min-height: 120px; padding: 5px 3px 12px; border-radius: 999px;
+  color: var(--primary-text); background: var(--paper); box-shadow: 0 3px 10px rgb(0 0 0 / 6%);
+  outline-offset: -2px;
+}
+.homeTopics li a:hover { box-shadow: inset 0 0 0 1px var(--orange), 0 3px 10px rgb(0 0 0 / 6%); }
+.homeTopics li a.allTopics { background: var(--orange); color: #281608; }
+.homeTopics li span { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; }
+.homeTopics .allTopics span { background: var(--paper); }
+.homeTopics li img { width: 56px; height: 56px; object-fit: contain; }
+.homeTopics li b { font-size: clamp(.72rem, 1.15vw, .81rem); white-space: nowrap; font-weight: 650; }
+[data-contrast=more] .homeTopics li a { box-shadow: inset 0 0 0 1px var(--rule); }
+
 /* Shared event art and captions */
 .listing { position: relative; min-width: 0; }
 .listing a { display: block; border-radius: 16px; outline-offset: -2px; }
-.listing .uniform { aspect-ratio: 1 / 1.4142; border-radius: 16px; }
+.listing .uniform { aspect-ratio: 1 / var(--a4-height); border-radius: 16px; }
 .listing .uniform canvas { object-fit: cover; }
 .listing .like { inset: 10px 10px auto auto; width: 34px; height: 34px; color: white; background: #15151773; border: 0; box-shadow: none; backdrop-filter: blur(7px); }
 .listing .like svg { width: 15px; height: 15px; }
@@ -129,7 +154,9 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 #sheet:has(#eventSearch) .sheetHead { padding: 18px var(--gutter); border-bottom: 1px solid var(--rule); }
 #sheet:has(#eventSearch) .sheetHead small { display: block; color: var(--accent); font-size: .75rem; font-weight: 580; }
 #sheet:has(#eventSearch) .sheetHead h2 { font-size: 1.35rem; font-weight: 780; margin-top: 2px; }
-#sheet:has(#eventSearch) .circle { background: transparent; border: 1px solid var(--rule); }
+#sheet:has(#eventSearch) .sheetHead .circle { background: transparent; border: 0; }
+#sheet:has(#eventSearch) .sheetHead .circle:focus-visible { outline: none; }
+#sheet:has(#eventSearch) .sheetHead .circle:focus-visible svg { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
 #sheet:has(#eventSearch) .inside { padding: 0; min-height: 0; display: flex; flex-direction: column; flex: 1; }
 #eventSearch { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 14px var(--gutter); border-bottom: 1px solid var(--rule); }
 #eventSearch label, #eventSearch button { display: flex; align-items: center; border-radius: 16px; height: 52px; }
@@ -223,7 +250,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 .resultGrid, .resultRows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px 24px; }
 .resultRows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; padding: 6px; }
 .listingRow a { display: flex; gap: 12px; min-width: 0; }
-.listingRow .uniform { width: 136px; height: 116px; border-radius: 14px; }
+.listingRow .uniform { width: 108px; height: auto; border-radius: 14px; }
 .listingRow .uniform[data-rendered=expand] img { visibility: visible; object-fit: cover; filter: blur(12px); transform: scale(1.25); }
 .listingRow .uniform canvas { object-fit: contain; }
 .listingRow .like { inset: 4px 4px auto auto; width: 44px; height: 44px; }
@@ -253,7 +280,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 }
 @media (max-width: 1050px) {
   .resultGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .listingRow .uniform { width: 112px; height: 104px; }
+  .listingRow .uniform { width: 96px; }
 }
 @media (max-width: 899px) {
   .cityChoices { grid-template-columns: repeat(3, 1fr); }
@@ -301,7 +328,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 @media (max-width: 375px) {
   #main.discovery { width: calc(100% - 32px); }
   .collection .rail { margin-inline-end: -16px; padding-inline-end: 16px; }
-  .listingRow .uniform { width: 94px; }
+  .listingRow .uniform { width: 86px; }
   .listingRow .listingBody { font-size: .87rem; }
   .weeklyTitle a { font-size: .72rem; }
   .topicIndex a { padding-inline: 9px; }

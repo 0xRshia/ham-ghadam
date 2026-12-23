@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type * as Leaflet from "leaflet";
+import Image from "next/image";
+import "@/public/map-discovery/filters.css";
 import { AppLink, useAppNavigate } from "@/components/event/app-navigation";
 import { Home, ChevronUp, ChevronDown, Search } from "lucide-react";
 import { useVenueFavorites } from "@/hooks/use-venue-favorites";
@@ -14,8 +16,8 @@ import { defaultCatalogFilters, filterEvents, hasEventCoordinates as hasCoordina
 import type { MapConfiguration } from "@/lib/map-configuration";
 import { countVenueFilters, filterVenues, INITIAL_VENUE_FILTERS, type VenueFilterState } from "@/lib/venue-filters";
 import { hasVenueCoordinates, type Venue } from "@/lib/venue-catalog";
-import { fa } from "@/lib/types";
-import { copy, categoryCopy, venueFilterCopy } from "@/locales/fa";
+import { fa, type EventItem } from "@/lib/types";
+import { copy, venueFilterCopy } from "@/locales/fa";
 import { FigmaIcon } from "./source-icon";
 import { EventCard } from "./event-card";
 import { Button, ErrorState, LoadingState } from "./primitives";
@@ -27,6 +29,8 @@ import { VuesaxIcon } from "./vuesax-icon";
 import { VenueFilters } from "./venue-filters";
 import { VenueResults } from "./venue-results";
 import { clampMapPadding, mapDrawerHeights, mapFitPadding, mapRadiusPixels } from "@/lib/map-layout";
+import { nextScheduleDay, tehranDay } from "@/lib/event-schedule";
+import { countMapFilters, eventMapTopic, initialMapFilters, inMapPriceRange, mapDayOffsets, mapTopics, openMapEventFilters } from "@/public/map-discovery/filters.js";
 
 type Point = { lat: number; lng: number };
 type LocatedMapMarker = MapMarkerItem & Point;
@@ -35,11 +39,36 @@ type MapRuntime = { active: boolean; map: Leaflet.Map; leaflet: typeof Leaflet; 
 type DrawerSnap = "collapsed" | "preview" | "expanded";
 type MapLayer = "events" | "places";
 const drawerSnaps: DrawerSnap[] = ["collapsed", "preview", "expanded"];
-const mapCategoryIcons: Record<string, Parameters<typeof VuesaxIcon>[0]["name"]> = {
-  all: "flash", music: "music", art: "brush", books: "book", games: "game", coffee: "coffee", uncategorized: "flash",
-};
-const featuredMapCategories = ["all", "art", "music"];
 const noVenues: Venue[] = [];
+const dayLength = 86400000;
+type MapFilters = typeof initialMapFilters;
+
+function eventDayInRange(now: number, when: string) {
+  const offset = mapDayOffsets(when, new Date(now + 210 * 60000).getUTCDay());
+  if (!offset) return null;
+  const today = tehranDay(now);
+  return [Math.max(now, today + offset[0] * dayLength), today + (offset[1] + 1) * dayLength] as const;
+}
+
+function occursInRange(event: EventItem, range: readonly [number, number]) {
+  const [start, end] = range;
+  if (!event.schedule) return event.starts_at !== null && event.starts_at < end && event.ends_at !== null && event.ends_at > start;
+  const next = nextScheduleDay(event, start);
+  return next !== null && next < end;
+}
+
+function mapTicketPrice(event: EventItem) {
+  const price = event.minimum_price || event.price;
+  return price > 0 ? price : null;
+}
+
+function filterMapEvents<T extends EventItem>(events: T[], filters: MapFilters, now: number) {
+  const range = eventDayInRange(now, filters.when);
+  return events.filter(event =>
+    (filters.topic === "all" || eventMapTopic(event.title, event.category) === filters.topic) &&
+    inMapPriceRange(mapTicketPrice(event), filters) &&
+    (!range || occursInRange(event, range)));
+}
 
 function MapCanvas({ events, configuration, view, selected, onSelect, onMove, selectLocation }: {
   events: LocatedMapMarker[];
@@ -157,20 +186,16 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const navigate = useAppNavigate();
   const { filters, updateFilters, completeMapIntroduction } = useEventBrowse();
   const { catalog, loading, error, reload } = useEventCatalog();
-  const categories = catalog?.categories ?? categoryCopy;
-  const mapCategories = [
-    ...featuredMapCategories.flatMap(id => categories.filter(category => category.id === id)),
-    ...categories.filter(category => !featuredMapCategories.includes(category.id)),
-  ];
   const now = useCatalogClock(catalog);
   const [draft, setDraft] = useState(filters);
-  const [layer, setLayer] = useState<MapLayer>(initialLayer);
+  const [mapFilters, setMapFilters] = useState(initialMapFilters);
+  const closeMapFilters = useRef<(() => void) | null>(null);
+  useEffect(() => () => closeMapFilters.current?.(), []);
   const [selectLocation, setSelectLocation] = useState(introductory);
   const [selected, setSelected] = useState<string | null>(initialVenueId ?? null);
-  const [placesRequested, setPlacesRequested] = useState(initialLayer === "places");
   const [venueFilters, setVenueFilters] = useState(initialVenueFilters ?? INITIAL_VENUE_FILTERS);
   const [venueFiltersOpen, setVenueFiltersOpen] = useState(false);
-  const venueResource = useVenueCatalog(placesRequested);
+  const venueResource = useVenueCatalog(initialLayer === "places");
   const [point, setPoint] = useState<Point | null>(filters.point);
   const [zoom, setZoom] = useState(0);
   const venueFavorites = useVenueFavorites();
@@ -205,7 +230,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const cities = useMemo(() => [...new Set(catalog?.events.map(event => event.city))].sort(), [catalog]);
   const cityEvents = useMemo(() => (catalog?.events ?? []).filter(hasCoordinates).filter(event =>
     draft.city === "all" || draft.city === "nearby" || event.city === draft.city), [catalog, draft.city]);
-  const showingPlaces = layer === "places" && !selectLocation;
+  const showingPlaces = initialLayer === "places" && !selectLocation;
   const venues = venueResource.data?.venues ?? noVenues;
   const venueFilterCount = countVenueFilters(venueFilters);
   const venueSortPoint = venueFilters.sort === "distance" || venueFilters.radiusKm ? point : null;
@@ -231,9 +256,21 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   // A viewport resize must not replay a previously requested camera movement.
   const view = requestedView ?? initialView;
   // Keep all matching markers visible; distance ranking must not move the map or hide pins.
-  const events = useMemo(() => filterEvents(catalog?.events ?? [], { ...draft, city: draft.city === "nearby" ? "all" : draft.city, point: null }, now ?? 0).filter(hasCoordinates), [catalog, draft, now]);
+  const candidateEvents = useMemo(() => filterEvents(catalog?.events ?? [], {
+    ...draft, city: draft.city === "nearby" ? "all" : draft.city, point: null,
+  }, now ?? 0), [catalog, draft, now]);
+  const events = useMemo(() => filterMapEvents(candidateEvents, mapFilters, now ?? 0).filter(hasCoordinates), [candidateEvents, mapFilters, now]);
   const markers = showingPlaces ? venueMarkers : events;
-  const nearbyEvents = useMemo(() => filterEvents(events, { ...defaultCatalogFilters, point: point ? { ...point, label: copy.mapPoint } : null, sort: "distance" }, now ?? 0), [events, point, now]);
+  const nearbyEvents = useMemo(() => {
+    if (mapFilters.sort === "recent") return [...events].sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
+    if (mapFilters.sort === "price") return [...events].sort((a, b) => (mapTicketPrice(a) ?? Infinity) - (mapTicketPrice(b) ?? Infinity));
+    if (mapFilters.sort === "soon") {
+      const start = eventDayInRange(now ?? 0, mapFilters.when)?.[0] ?? now ?? 0;
+      const days = new Map(events.map(event => [event.id, nextScheduleDay(event, start) ?? Infinity]));
+      return [...events].sort((a, b) => days.get(a.id)! - days.get(b.id)!);
+    }
+    return filterEvents(events, { ...defaultCatalogFilters, point: point ? { ...point, label: copy.mapPoint } : null, sort: "distance" }, now ?? 0);
+  }, [events, mapFilters, point, now]);
   const selectedEvent = nearbyEvents.find(event => event.id === selected);
   const selectedMarker = showingPlaces ? selected : selectedEvent?.id ?? null;
   useEffect(() => { resultList.current?.scrollTo({ top: 0, behavior: "instant" }); }, [selectedMarker, showingPlaces]);
@@ -252,6 +289,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     locationRequest.current++;
     setLocating(false); setLocationError(""); setSelected(null);
     setDraft(current => ({ ...current, city, point: null, sort: "soon" }));
+    setMapFilters(initialMapFilters);
     setPoint(null);
     setRequestedView({ points: (catalog?.events ?? []).filter(hasCoordinates).filter(event => city === "all" || event.city === city) });
   }
@@ -277,19 +315,31 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     navigate(homeHref, { replace: true });
   }
   function openFilters() {
-    updateFilters({ ...draft, point: point ? { ...point, label: copy.mapPoint } : null });
-    navigate(`/filters?from=map${introductory ? "&intro=1" : ""}${homeHref.includes("layout=v2") ? "&layout=v2" : ""}`);
-  }
-  function chooseLayer(next: MapLayer) {
-    if (layer === next) return;
-    locationRequest.current++;
-    setLocating(false);
-    setLocationError("");
-    if (next === "places") setPlacesRequested(true);
-    setLayer(next);
-    setSelected(null);
-    setVenueFiltersOpen(false);
-    setDrawerSnap("preview");
+    if (selectLocation) {
+      updateFilters({ ...draft, point: point ? { ...point, label: copy.mapPoint } : null });
+      navigate(`/filters?from=map${introductory ? "&intro=1" : ""}${homeHref.includes("layout=v2") ? "&layout=v2" : ""}`);
+      return;
+    }
+    const candidates = filterEvents(catalog?.events ?? [], {
+      ...draft, category: "all", when: "all", city: draft.city === "nearby" ? "all" : draft.city, point: null,
+    }, now ?? 0).filter(hasCoordinates);
+    const prices = catalog?.events.flatMap(event => {
+      const price = mapTicketPrice(event);
+      return price !== null && (draft.city === "all" || draft.city === "nearby" || event.city === draft.city) ? [price] : [];
+    }) ?? [];
+    closeMapFilters.current = openMapEventFilters({
+      filters: mapFilters,
+      prices,
+      city: draft.city === "all" || draft.city === "nearby" ? "" : draft.city,
+      count: next => filterMapEvents(candidates, next, now ?? 0).length,
+      apply: next => {
+        setDraft(current => ({ ...current, category: "all", when: "all" }));
+        setMapFilters(next);
+        setSelected(null);
+        setDrawerSnap("preview");
+        resultList.current?.scrollTo({ top: 0, behavior: "instant" });
+      },
+    });
   }
   function selectMarker(id: string) {
     if (!showingPlaces && !selectLocation && events.some(event => event.id === id && event.sample !== 1)) {
@@ -366,25 +416,32 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
       <h1 className="el-sr-only">{selectLocation ? copy.mapHeading : showingPlaces ? copy.mapPlaces : copy.mapBrowseHeading}</h1>
       <div className="el-map-toolbar">
         <AppLink className="el-icon-button el-map-home" href={homeHref} aria-label={copy.home} onNavigate={introductory ? event => { event.preventDefault(); skipLocation(); } : undefined}><Home size={20} aria-hidden="true" /></AppLink>
-        {selectLocation ? <div className="el-map-search">
+        {!showingPlaces ? <div className="el-map-search">
           <label className="el-map-city"><VuesaxIcon name="location" /><span className="el-sr-only">{copy.city}</span><select aria-label={copy.city} value={draft.city} onChange={event => chooseCity(event.target.value)}><option value="all">{copy.allCities}</option>{draft.city === "nearby" && <option value="nearby">{copy.nearby}</option>}{cities.map(city => <option key={city} value={city}>{city}</option>)}</select></label>
-          <input aria-label={copy.searchLabel} placeholder={copy.searchLabel} value={draft.query} onChange={event => setDraft(current => ({ ...current, query: event.target.value }))} />
+          <input type="search" aria-label={copy.searchLabel} placeholder={copy.searchLabel} value={draft.query} onChange={event => setDraft(current => ({ ...current, query: event.target.value }))} />
           {draft.query ? <button className="el-icon-button" aria-label={copy.clearSearch} onClick={() => setDraft(current => ({ ...current, query: "" }))}><FigmaIcon screen={33} name="x" /></button> : <VuesaxIcon name="search-normal" />}
-        </div> : <div className="el-map-layers" role="group" aria-label={copy.mapLayers}>
-          <button type="button" aria-pressed={layer === "events"} onClick={() => chooseLayer("events")}>{copy.events}</button>
-          <button type="button" aria-pressed={layer === "places"} onClick={() => chooseLayer("places")}>{copy.mapPlaces}</button>
-        </div>}
+        </div> : null}
         <button className="el-icon-button el-map-filter" onClick={showingPlaces ? toggleVenueFilters : openFilters}
-          aria-label={showingPlaces ? copy.venueFilters : copy.filters}
+          aria-label={showingPlaces ? copy.venueFilters : selectLocation ? copy.filters : "فیلترهای نقشه"}
           aria-expanded={showingPlaces ? venueFiltersOpen && drawerOpen : undefined}
           aria-controls={showingPlaces ? "map-venue-filters" : undefined}><VuesaxIcon name="setting-4" />
-          {showingPlaces && venueFilterCount > 0 && <span className="el-map-active-filter-count" aria-hidden="true">{fa(venueFilterCount)}</span>}
+          {(showingPlaces ? venueFilterCount : countMapFilters(mapFilters)) > 0 && <span className="el-map-active-filter-count" aria-hidden="true">{fa(showingPlaces ? venueFilterCount : countMapFilters(mapFilters))}</span>}
         </button>
       </div>
-      {!showingPlaces && <div className="el-filter-chips el-map-category-chips" role="group" aria-label={copy.categories}>
-        {mapCategories.map(category => <button key={category.id} aria-pressed={draft.category === category.id} onClick={() => setDraft(current => ({ ...current, category: category.id }))}>
-          <VuesaxIcon name={mapCategoryIcons[category.id] ?? "flash"} />
-          {category.id === "all" ? copy.allResults : category.id === "art" ? copy.mapArtAndGalleries : category.label}
+      {selectLocation && <div className="el-filter-chips el-map-category-chips" role="group" aria-label={copy.categories}>
+        {(catalog?.categories ?? []).filter(category => category.id !== "coffee").map(category => <button key={category.id} aria-pressed={draft.category === category.id}
+          onClick={() => { setMapFilters(initialMapFilters); setDraft(current => ({ ...current, category: category.id })); }}>
+          {category.label}
+        </button>)}
+      </div>}
+      {!showingPlaces && !selectLocation && <div className="el-filter-chips el-map-category-chips" role="group" aria-label={copy.categories}>
+        {mapTopics.map(([topic, label]) => <button key={topic} aria-pressed={mapFilters.topic === topic}
+          onClick={() => {
+            setDraft(current => ({ ...current, category: "all" }));
+            setMapFilters(current => ({ ...current, topic }));
+            setSelected(null);
+          }}>
+          <Image src={`/map-discovery/${topic}.webp`} width={22} height={22} alt="" unoptimized />{label}
         </button>)}
       </div>}
       {showingPlaces && !venueFiltersOpen && <form className={markerStyles.search} role="search" onSubmit={event => {
@@ -432,7 +489,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
           <div className="el-map-places-empty"><VuesaxIcon name="coffee" /><p>{copy.noMatchingVenues}</p></div>}
       </> : <>
         <div className="el-map-results-heading"><h2>{copy.mapNearbyEvents} <span aria-live="polite">({fa(events.length)})</span></h2><button className="el-text-action" disabled={!events.length} onClick={() => { setRequestedView({ points: events }); setDrawerSnap("preview"); }}>{copy.mapShowAll}</button></div>
-        {error ? <ErrorState message={error} retry={reload} /> : loading || now === null ? <LoadingState /> : !ordered.length ? <div className="el-map-empty"><p>{copy.noMapEvents}</p><button className="el-text-action" onClick={() => { setDraft(defaultCatalogFilters); setSelected(null); setRequestedView({ points: (catalog?.events ?? []).filter(hasCoordinates) }); }}>{copy.mapReset}</button></div> : <div className="el-map-result-list">{ordered.map(event => <div key={event.id} className={event.id === selected ? "el-map-selected" : ""}><EventCard event={event} variant="list" /></div>)}</div>}
+        {error ? <ErrorState message={error} retry={reload} /> : loading || now === null ? <LoadingState /> : !ordered.length ? <div className="el-map-empty"><p>{copy.noMapEvents}</p><button className="el-text-action" onClick={() => { setDraft(defaultCatalogFilters); setMapFilters(initialMapFilters); setSelected(null); setRequestedView({ points: (catalog?.events ?? []).filter(hasCoordinates) }); }}>{copy.mapReset}</button></div> : <div className="el-map-result-list">{ordered.map(event => <div key={event.id} className={event.id === selected ? "el-map-selected" : ""}><EventCard event={event} variant="list" /></div>)}</div>}
       </>}
       </div></div>
       {selectLocation && <div className="el-map-location-selection"><p className="el-map-intro" id="map-location-hint">{copy.mapHint}</p><div className="el-map-drawer-actions">

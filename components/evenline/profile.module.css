@@ -46,7 +46,7 @@
 }
 .actions a:first-child {
   color: #381b0a;
-  background: linear-gradient(108deg, #ffab73, #ffdbc1 54%, #ffe6aa);
+  background: linear-gradient(108deg, var(--el-accent), var(--el-primary-200) 54%, #ffe6aa);
 }
 .actions a:last-child { border: 1px solid color-mix(in srgb, var(--el-text) 30%, var(--el-bg)); }
 .menu { border: 1px solid var(--line); border-radius: 18px; }

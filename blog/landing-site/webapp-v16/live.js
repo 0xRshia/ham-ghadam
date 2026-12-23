@@ -313,6 +313,7 @@ function toLiveEvent(row, calendar) {
     reviewCount: row.rating_count,
     priceToman: price > 0 ? price : null,
     priceLabel: row.remaining === 0 ? "تکمیل ظرفیت" : "",
+    category,
     cats,
     kind,
     first,

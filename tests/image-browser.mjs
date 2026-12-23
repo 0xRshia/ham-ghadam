@@ -187,9 +187,17 @@ try {
     assert.deepEqual(await nav.locator("button").allTextContents(), ["خانه", "جست‌وجو", "نقشه", "پروفایل"]);
     assert.ok(await nav.locator("button").evaluateAll(buttons =>
       buttons.every(button => button.getBoundingClientRect().left >= buttons.at(-1).getBoundingClientRect().left)));
+    const topics = page.locator(".homeTopics");
+    await topics.waitFor();
+    assert.equal(await topics.locator("li").count(), 9);
+    assert.ok(await topics.evaluate(section => section.previousElementSibling.id === "banner"
+      && section.nextElementSibling.classList.contains("weeklyTitle")));
+    assert.ok(await topics.locator("li").evaluateAll(items =>
+      items.every(item => item.querySelector("b").getBoundingClientRect().width <= item.clientWidth - 6)));
     await nav.locator('[data-do="search"]').click();
     await page.locator("#searchTopics").waitFor();
-    assert.equal(await page.locator(".suggestions svg").first().evaluate(svg => getComputedStyle(svg).color), "rgb(181, 68, 12)");
+    assert.equal(await page.locator(".suggestions svg").first().evaluate(svg => getComputedStyle(svg).color), "rgb(255, 129, 66)");
+    assert.equal(await page.locator("#sheet .sheetHead button").evaluate(button => getComputedStyle(button).borderWidth), "0px");
     await page.keyboard.press("Escape");
     await nav.locator('[data-do="profile"]').click();
     await page.waitForURL(origin + "/account");
@@ -226,7 +234,47 @@ try {
   await marker.tap();
   await page.locator(`#mapEvents .mapEventRow[aria-current=true] a[href="/events/${landscape.id}"]`).waitFor();
   assert.equal(await page.locator("#mapEvents .mapEventRow").count(), 2);
-  console.log("PASS discovery map: city switch, unlocated event, poster, catalog refresh and shared venue");
+  const isA4 = node => {
+    const { width, height } = node.getBoundingClientRect();
+    return Math.abs(height / width - Math.SQRT2) < 0.02;
+  };
+  assert.ok(await marker.evaluate(isA4));
+  assert.ok(await page.locator(".mapEventPoster").first().evaluate(isA4));
+
+  db.prepare("UPDATE events SET price = 100000 WHERE id = ?").run(portrait.id);
+  db.prepare("UPDATE events SET title = 'کارگاه تصویر', price = 300000 WHERE id = ?").run(landscape.id);
+  for (const [pathname, posterSelector, frameSelector] of [
+    ["/?map=places", ".mapEventInfo", ".mapEventPoster"],
+    ["/map", ".el-map-result-list .el-event-image", ".el-map-drawer .el-event-image"],
+  ]) {
+    await page.goto(origin + pathname);
+    await page.locator(posterSelector).first().waitFor();
+    assert.ok(await page.locator(frameSelector).first().evaluate(isA4));
+    assert.equal(await page.getByRole("button", { name: /کافه.*رستوران/ }).count(), 0);
+    const filter = page.getByRole("button", { name: /^فیلترهای نقشه/ });
+    await filter.click();
+    const dialog = page.getByRole("dialog", { name: "فیلترهای نقشه" });
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('[name="topic"]').count(), 9);
+    assert.equal(await dialog.locator(".map-filter-bars i").count(), 24);
+    await dialog.getByRole("radio", { name: "کارگاه‌ها", exact: true }).check();
+    await dialog.getByRole("radio", { name: "فردا", exact: true }).check();
+    const applyOne = dialog.getByRole("button", { name: "اعمال فیلترها (۱)" });
+    await applyOne.click();
+    await page.locator(`${posterSelector}[href="/events/${landscape.id}"]`).waitFor();
+    assert.equal(await page.locator(posterSelector).count(), 1);
+    await filter.click();
+    await dialog.getByRole("button", { name: "پاک کردن" }).click();
+    await dialog.getByRole("button", { name: "اعمال فیلترها (۲)" }).waitFor();
+    await dialog.getByRole("radio", { name: "ارزان‌ترین", exact: true }).check();
+    const max = dialog.getByRole("slider", { name: "حداکثر قیمت به تومان" });
+    await max.focus();
+    await page.keyboard.press("ArrowLeft");
+    await applyOne.click();
+    await page.locator(`${posterSelector}[href="/events/${portrait.id}"]`).waitFor();
+    assert.equal(await page.locator(posterSelector).count(), 1);
+  }
+  console.log("PASS both maps: illustrated filters, live price range, Tehran date, reset, A4 posters and venue switch removal");
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");
