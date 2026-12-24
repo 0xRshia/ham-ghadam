@@ -18,6 +18,17 @@ export type MapMarkerItem = {
 };
 
 type Point = { lat: number; lng: number };
+export type MapOrigin = Point & { label: string };
+
+export function createMapOrigin(origin: MapOrigin) {
+  const dot = document.createElement("span");
+  dot.className = "el-map-origin";
+  dot.dataset.manual = String(origin.label === copy.mapPoint);
+  dot.setAttribute("role", "img");
+  dot.setAttribute("aria-label", origin.label === copy.currentLocation ? copy.locationShort : origin.label);
+  return dot;
+}
+
 const categoryMarkers: Record<string, { source: string; color: string }> = {
   music: { source: "/icons/vuesax/music.svg", color: "#16b8a6" },
   art: { source: "/icons/vuesax/brush.svg", color: "#ff8142" },

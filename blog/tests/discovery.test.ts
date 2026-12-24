@@ -111,7 +111,21 @@ test("posters fill their frame and use the crop saved by an admin", () => {
 });
 
 const mapCode = readFileSync(new URL("../landing-site/webapp-v16/discovery-map.js", import.meta.url), "utf8");
-const { project, coordinates, frame, groupPosters } = runInNewContext(mapCode + "\nwindow.DiscoveryMap", { window: {} });
+const { project, coordinates, frame, groupPosters, byDistance } = runInNewContext(mapCode + "\nwindow.DiscoveryMap", { window: {} });
+
+test("nearby ranking uses the chosen point and keeps missing coordinates last", () => {
+  const rows = [
+    { id: "unknown", coordinates: null }, { id: "far", coordinates: [0, 1] },
+    { id: "near", coordinates: [0, 0.1] }, { id: "same", coordinates: [0, 0] },
+  ];
+  const ranked = byDistance(rows, [0, 0]);
+  assert.deepEqual(ranked.map((row: { id: string }) => row.id), ["same", "near", "far", "unknown"]);
+  assert.equal(ranked[0].distance, 0);
+  assert.ok(Math.abs(ranked[1].distance - 11.12) < 0.01);
+  assert.equal(byDistance(rows, [0, 1])[0].id, "far");
+  assert.equal(rows[0].id, "unknown");
+  assert.ok(!("distance" in rows[0]), "A location is never written to the catalog");
+});
 
 test("map and catalog agree on valid coordinates, including zero and cities outside Tehran", () => {
   const { tehranCalendar, toLiveEvent } = runInNewContext(source + "\n({ tehranCalendar, toLiveEvent })", { window: {}, en });

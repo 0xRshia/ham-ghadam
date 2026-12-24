@@ -27,6 +27,8 @@ work
 *.log
 docs/figma
 blog
+!blog/landing-site/webapp-v16/navigation.css
+!blog/landing-site/webapp-v16/navigation.js
 tools/invara-crawler
 poster-panel
 .openai/*

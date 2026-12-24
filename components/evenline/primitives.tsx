@@ -1,6 +1,8 @@
 "use client";
 
-import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { connectNavigation, navigationPaths } from "@/blog/landing-site/webapp-v16/navigation.js";
+import "@/blog/landing-site/webapp-v16/navigation.css";
 import { AppLink } from "@/components/event/app-navigation";
 import { usePathname } from "next/navigation";
 import sourceIcons from "./source-icons.json";
@@ -51,32 +53,36 @@ export function DestinationLink({ href, ...props }: AnchorHTMLAttributes<HTMLAnc
 }
 
 const navigation = [
-  { href: "/", label: copy.home, icon: "home-2" },
-  { href: "/?q=", label: copy.searchTab, icon: "search" },
-  { href: "/?map=events", label: copy.mapTab, icon: "map" },
-  { href: "/account", label: copy.profile, icon: "profile" },
+  { href: "/", label: copy.home, icon: navigationPaths.home },
+  { href: "/?q=", label: copy.searchTab, icon: navigationPaths.search },
+  { href: "/?map=events", label: copy.mapTab, icon: navigationPaths.map },
+  { href: "/account", label: copy.profile, icon: navigationPaths.user },
 ];
 
-const navigationIcons: Record<string, { active: string; inactive: string }> = {
-  "home-2": { active: sourceIcons["17"]["home-2"][0].light.src, inactive: sourceIcons["32"]["home-2"][0].light.src },
-  map: { active: "/icons/map-navigation.svg", inactive: "/icons/map-navigation.svg" },
-  search: { active: "/icons/vuesax/search-normal.svg", inactive: "/icons/vuesax/search-normal.svg" },
-  profile: { active: sourceIcons["17"]["profile-circle"][0].light.src, inactive: sourceIcons["32"]["profile-circle"][0].light.src },
-};
+function NavigationDock({ path }: { path: string }) {
+  const nav = useRef<HTMLElement>(null);
+  const active = navigation.findIndex(item => item.href === (path === "/events" ? "/" : path));
+  useEffect(() => {
+    if (nav.current) return connectNavigation(nav.current).destroy;
+  }, []);
+  return <nav ref={nav} className="el-navigation appDock" aria-label={copy.navigation} style={{ "--active": active } as CSSProperties}>
+    {active >= 0 && <span className="lens" aria-hidden="true" />}
+    {navigation.map((item, index) => <DestinationLink key={item.href} href={item.href} draggable={false}
+      aria-label={item.label} aria-current={index === active ? "page" : undefined}>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={item.icon} />
+      </svg>
+      <span>{item.label}</span>
+    </DestinationLink>)}
+  </nav>;
+}
 
 export function EvenlineFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/$/, "") || "/";
   const showNavigation = ["/", "/events", "/events/free", "/cafes", "/date-night", "/favorites", "/reservations", "/account"].includes(path);
   return <div className={`el-app${showNavigation ? " el-with-navigation" : ""}`}>
     <div id="main-content" data-route-content className="el-route" tabIndex={-1}>{children}</div>
-    {showNavigation && <nav className="el-navigation" aria-label={copy.navigation}>{navigation.map(item => {
-      const selected = item.href === path || (item.href === "/" && path === "/events");
-      const iconSrc = navigationIcons[item.icon][selected ? "active" : "inactive"];
-      return <DestinationLink key={item.href} href={item.href} aria-current={selected ? "page" : undefined}>
-        <span className="el-icon el-navigation-icon" aria-hidden="true" style={{ maskImage: `url("${iconSrc}")`, WebkitMaskImage: `url("${iconSrc}")` }} />
-        <span>{item.label}</span>
-      </DestinationLink>;
-    })}</nav>}
+    {showNavigation && <NavigationDock path={path} />}
   </div>;
 }
 

@@ -17,7 +17,7 @@
   --secondary-text: var(--ink);
   --rule: var(--muted);
 }
-#main.discovery { width: min(1160px, 100% - 40px); }
+#main.discovery { --gutter: 20px; width: min(1160px, 100% - 2 * var(--gutter)); }
 .discovery h1, .discovery h2 { font-weight: 780; }
 .discovery h1 { font-size: 1.5rem; }
 .discovery h2 { font-size: 1.25rem; }
@@ -287,7 +287,12 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
   .cityChoices:not(.expanded) button:nth-child(n+10) { display: none; }
   .cityChoices:has(:nth-child(10)) + .moreCities { display: inline-flex; }
   .collectionTitle .arrows { display: none; }
-  .collection .rail { gap: 16px; margin-inline-end: -20px; padding-inline-end: 20px; }
+  .homeTopics ul, .collection .rail {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+  }
+  .collection .rail { gap: 16px; }
   .collection .listing { flex-basis: 158px; }
   .collectionTitle { margin-bottom: 22px; min-height: 32px; }
   .collectionTitle a { font-size: .8rem; }
@@ -326,8 +331,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
   .resultRows .listing:first-child strong { font-size: 1rem; margin-top: 4px; }
 }
 @media (max-width: 375px) {
-  #main.discovery { width: calc(100% - 32px); }
-  .collection .rail { margin-inline-end: -16px; padding-inline-end: 16px; }
+  #main.discovery { --gutter: 16px; }
   .listingRow .uniform { width: 86px; }
   .listingRow .listingBody { font-size: .87rem; }
   .weeklyTitle a { font-size: .72rem; }

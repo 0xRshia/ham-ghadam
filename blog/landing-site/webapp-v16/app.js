@@ -48,8 +48,6 @@ const icons = {
     '<path d="M4 5h16q1 0 1 1v3a3 3 0 0 0 0 6v3q0 1-1 1H3V15a3 3 0 0 0 0-6V6q0-1 1-1Z"/><path d="M15 5v2m0 4v2m0 4v2"/>',
   enlarge: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   arrow: '<path d="M2 12h19m-8-7 8 7-8 7"/>',
-  home: '<path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/>',
-  map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/>',
   cafe: '<path d="M3 9h14v5q0 6-7 6t-7-6zm14 1h1a3 3 0 1 1 0 6h-1M2 21h18M6 2q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2"/>',
   date: '<rect x="3" y="4.5" width="18" height="17" rx="5"/><path d="M7.5 2v5m9-5v5M12 12c-2-3-6-.3-3.7 2.4L12 18l3.7-3.6C18 11.7 14 9 12 12Z"/>',
   calendar:
@@ -59,11 +57,9 @@ const icons = {
     '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 1.4a9.1 9.1 0 0 0-9.1 9.1c0 5.2 7.4 11.8 9.1 11.8s9.1-6.6 9.1-11.8A9.1 9.1 0 0 0 12 1.4Zm0 5.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7Z"/>',
   heart: '<path d="M12 21C10 20 2 14 2 8.7a5.5 5.5 0 0 1 10-3.2 5.5 5.5 0 0 1 10 3.2C22 14 14 20 12 21Z"/>',
   bookmark: '<path d="M5 6q0-3 3-3h8q3 0 3 3v15l-7-5-7 5z"/>',
-  search: '<circle cx="10.7" cy="10.7" r="7.8"/><path d="m16.6 16.6 4.7 4.7"/>',
   filter: '<path d="M2 7h10m6 0h4M2 17h4m6 0h10"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/>',
   bell: '<path d="M18.8 9a6.8 6.8 0 0 0-13.6 0c0 4-1.4 5-1.9 6.4S3.6 18 5 18h14c1.5 0 2.2-1.2 1.7-2.6S18.8 13 18.8 9ZM10 21q2 2 4 0"/>',
-  user: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3.1"/><path d="M5.5 19c2-6.5 11-6.5 13 0"/>',
   moon: '<path d="M21.6 13.8A9.65 9.65 0 0 1 10.2 2.4a9.65 9.65 0 1 0 11.4 11.4Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
@@ -89,7 +85,10 @@ function ib(name, label, cmd, cls = "circle") {
   return `<button class="${cls}" aria-label="${label}" title="${label}" data-do="${cmd}">${ico(name)}</button>`;
 }
 async function start() {
-  const { catalog, calendar, events, organizers, picks, signedIn, favorites } = await window.liveCatalog();
+  const [{ catalog, calendar, events, organizers, picks, signedIn, favorites }, { connectNavigation, navigationPaths }] =
+    await Promise.all([window.liveCatalog(), import("./navigation.js")]);
+  for (const [key, path] of Object.entries(navigationPaths)) icons[key] = `<path d="${path}"/>`;
+  const dock = connectNavigation(nav);
   const cats = [
     "موسیقی",
     "هنر و تجربه",
@@ -218,51 +217,13 @@ async function start() {
     document.documentElement.dataset.theme = dark ? "night" : "day";
     $('meta[name="theme-color"]').content = dark ? "#111827" : "#ffffff";
   }
-  // Ignore elastic overscroll, minute reversals and horizontal carousels.
-  let prevY = 0,
-    travel = 0,
-    navFrame = 0;
-  function revealNav() {
-    nav.classList.remove("short");
-    travel = 0;
-    prevY = Math.max(0, window.scrollY);
-  }
-  function followScroll() {
-    navFrame = 0;
-    const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - innerHeight));
-    const dy = y - prevY;
-    prevY = y;
-    if (sheet.open || dragNav) {
-      travel = 0;
-      return;
-    }
-    if (nav.querySelector(":focus-visible") || y < 40) {
-      revealNav();
-      return;
-    }
-    if (Math.sign(dy) !== Math.sign(travel)) travel = 0;
-    travel += dy;
-    if (travel >= 32 && y > 75) nav.classList.add("short");
-    else if (travel <= -9) nav.classList.remove("short");
-  }
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!navFrame) navFrame = requestAnimationFrame(followScroll);
-    },
-    { passive: true },
-  );
-  nav.addEventListener("focusin", (e) => {
-    if (e.target.matches(":focus-visible")) revealNav();
-  });
-  window.addEventListener("pageshow", revealNav);
   function activeTab() {
     if (sheet.open && $("#eventSearch")) return "search";
     if (current === "browse" && group === "search") return "search";
     return "go:" + (current === "browse" ? lastPage : current);
   }
   function navBar() {
-    revealNav();
+    dock.reveal();
     const active = activeTab();
     if (!nav.children.length)
       nav.innerHTML =
@@ -295,7 +256,7 @@ async function start() {
     header.dataset.page = current;
     header.innerHTML = `<div class="deskBar">
    ${logo}<nav aria-label="منوی اصلی">${navLinks}</nav>
-   <div class="deskTools"><button data-do="city" class="deskCity" aria-expanded="false">${ico("pin", 18)}${esc(city)}${ico("down", 15)}</button>${themeButton}</div>
+   <div class="deskTools"><button data-do="city" class="deskCity" aria-expanded="false">${ico("pin", 18)}${esc(activeCity())}${ico("down", 15)}</button>${themeButton}</div>
  </div>
  <div class="identity">${logo}<span></span>${cityButton}</div>
  <div class="tools">${ib("bell", "اعلان‌ها", "notices", "circle alert-btn")}${themeButton}<a href="${serviceOrigin}/wallet" aria-label="کیف پول" class="circle">${ico("wallet")}</a></div>
@@ -843,10 +804,11 @@ async function start() {
   });
   function cityItems() {
     const options = current === "map" ? new Set([...cities, ...mapEvents.map((e) => e.city)]) : cities;
+    const selected = activeCity();
     return ["همهٔ شهرها", ...options]
       .map(
         (c) =>
-          `<button data-do="setCity:${esc(c)}" aria-current="${c === city}">${ico("pin", 19)}${esc(c)}${c === city ? ico("tick", 20) : ""}</button>`,
+          `<button data-do="setCity:${esc(c)}" aria-current="${c === selected}">${ico("pin", 19)}${esc(c)}${c === selected ? ico("tick", 20) : ""}</button>`,
       )
       .join("");
   }
@@ -1006,14 +968,16 @@ async function start() {
   function updateLike(id) {
     optimistic("likes", liked, id);
   }
-  let mapPick = "", mapQuery = "";
+  let mapPick = "", mapQuery = "", mapOrigin = null;
   let mapRows = [], mapView, mapEvents = events, mapCalendar = calendar;
   let lastFeed = Date.now(), readingFeed = false;
   const geo = (event) => event.coordinates;
   const eventTypes = ["live", "play", "hands", "show", "club", "city"];
   const categoryIcons = ["music", "brush", "film", "book", "sport", "cafe", "dice", "map"];
   const priceChoices = [["", "همهٔ قیمت‌ها"], ["paid", "پولی"], ["unknown", "قیمت اعلام نشده"]];
-  const cityEvents = () => mapEvents.filter(atCity);
+  // Nearby searches span city boundaries without changing the saved home city.
+  const activeCity = () => current === "map" && mapOrigin ? "همهٔ شهرها" : city;
+  const cityEvents = () => mapOrigin ? mapEvents : mapEvents.filter(atCity);
   let mapFilters, eventFilter, closeMapFilter;
   function matchTicketPrice(value, { price }) {
     if (price === "unknown") return !Number.isFinite(value);
@@ -1030,6 +994,7 @@ async function start() {
     });
   }
   function sortMapResults(rows) {
+    if (mapOrigin) rows = DiscoveryMap.byDistance(rows, mapOrigin.coordinates);
     if (eventFilter?.sort === "recent") rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     if (eventFilter?.sort === "price") rows.sort((a, b) => (a.priceToman ?? Infinity) - (b.priceToman ?? Infinity));
     if (eventFilter?.sort === "soon") {
@@ -1072,24 +1037,45 @@ async function start() {
     closeMapFilter = mapFilters.openMapEventFilters({
       filters: eventFilter ?? mapFilters.initialMapFilters,
       prices: cityEvents().flatMap(e => e.priceToman > 0 ? [e.priceToman] : []),
-      city: city === "همهٔ شهرها" ? "" : city,
+      city: activeCity() === "همهٔ شهرها" ? "" : city,
       count: filters => eventMapResults(filters).length,
       apply: applyEventFilters,
     });
   }
+  function chooseOrigin(coordinates, device) {
+    mapOrigin = { coordinates, device };
+    $(".mapCity span").textContent = mapTitle();
+    $("#surface").setAttribute("aria-label", mapTitle());
+    renderHeader();
+    applyEventFilters(eventFilter && { ...eventFilter, sort: "nearest" });
+    if ($(".mapEventBody")?.inert) $(".mapGrip").click();
+    if (mapRows.length) $(".mapStatus").textContent = mapTitle() + "، " + fa(mapRows.length) + " رویداد، " + mapRows[0].name;
+  }
+  function mapTitle() {
+    return mapOrigin ? (mapOrigin.device ? "نزدیک من" : "نزدیک اینجا") : "نقشهٔ " + city;
+  }
   function mapPage() {
-    const label = "نقشهٔ " + esc(city);
-    const title = `<button class="mapCity" data-do="city">${label}${ico("down", 18)}</button>`;
+    const label = esc(mapTitle());
+    const title = `<button class="mapCity" data-do="city"><span>${label}</span>${ico("down", 18)}</button>`;
     const credit = `<div class="credit"><small dir="rtl" role="status">نقشهٔ خیابان‌ها در دسترس نیست</small><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>`;
     const results = `<div class="eventDock"><section id="near" aria-label="رویدادهای روی نقشه"></section><span class="mapStatus" role="status"></span>${credit}</div>`;
     return (
       titleBar(title) +
-      `<div class="map-tools layers"><a href="${serviceOrigin}/map" class="see">نقشهٔ کامل ${ico("left", 14)}</a></div>
+      `<div class="map-tools layers">
+  <button class="myLocation">${ico("target", 18)}موقعیت من</button>
+  <button class="chooseLocation">${ico("pin", 18)}انتخاب موقعیت</button>
+  <a href="${serviceOrigin}/map" class="see">نقشهٔ کامل ${ico("left", 14)}</a>
+  <button class="confirmLocation">${ico("tick", 18)}تأیید موقعیت</button>
+  <button class="cancelLocation">انصراف</button>
+ </div>
  <div class="mapPanel eventMap">
  <div id="surface" tabindex="0" role="region" aria-label="${label}">
   <div class="map-art" style="background-image:url('assets/tehran-map-${dark ? "dark" : "light"}.webp')"></div>
   <div class="map-base" aria-hidden="true"></div><div id="mapPins"></div>
+  <span class="mapOrigin" role="img" hidden></span>
+  <span class="mapPicker" aria-hidden="true" hidden>${ico("pinSolid", 42)}</span>
  </div>
+ <p id="pickHelp" class="pickHelp" role="status">روی نقشه بزن یا نقشه را زیر پین جابه‌جا کن.</p>
  <div class="mapSearch"><label class="searchbox">${ico("search", 20)}<input type="search" id="mapQ" aria-label="جست‌وجو روی نقشه" autocomplete="off" placeholder="نام رویداد یا محله…" value="${esc(mapQuery)}"></label>${eventFilterButton()}${ib("enlarge", "نمایش همه روی نقشه", "recenter")}</div>
  <div class="zoom">${ib("plus", "بزرگ‌نمایی", "zoom:1")}${ib("minus", "کوچک‌نمایی", "zoom:-1")}</div>
  <button class="mapHint" data-do="recenter" hidden>بازگشت به نتایج ${ico("target", 18)}</button>
@@ -1104,14 +1090,15 @@ async function start() {
   }
   function eventMapRow(e, index) {
     const name = esc(e.full || e.name);
-    const place = [e.city !== city && e.place !== e.city ? e.city : "", e.place || e.addr || e.city].filter(Boolean).join("، ");
+    const place = [e.city !== activeCity() && e.place !== e.city ? e.city : "", e.place || e.addr || e.city].filter(Boolean).join("، ");
+    const distance = Number.isFinite(e.distance) ? `<b>${e.distance.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} کیلومتر</b>` : "";
     const when = [e.date, e.time].filter(Boolean).join(" · ");
     return `<li class="mapEventRow" data-event="${e.id}" aria-current="${e.id === mapPick}">
   <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}">
    <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}></span>
    <strong title="${name}">${name}</strong>
    <span class="mapWhen">${esc(when)}</span>
-   <span class="mapEventPlace" title="${esc(e.addr || place)}">${ico("pinSolid", 16)}<span>${esc(place)}</span></span>
+   <span class="mapEventPlace" title="${esc(e.addr || place)}">${distance || ico("pinSolid", 16)}<span>${esc(place)}</span></span>
   </a>
   ${geo(e) ? `<button class="mapLocate" data-do="locate:${e.id}" aria-label="نمایش ${name} روی نقشه">${ico("target", 21)}</button>` : '<small>بدون مختصات</small>'}
  </li>`;
@@ -1217,7 +1204,8 @@ async function start() {
     const near = $("#near");
     const collapsed = !!near.querySelector(".mapEventBody")?.inert;
     mapRows = sortMapResults(eventMapResults(eventFilter));
-    const first = mapRows.find((e) => e.id === mapPick) || (eventFilter?.sort && eventFilter.sort !== "nearest" ? mapRows[0] : mapRows.find(geo) || mapRows[0]);
+    const preferLocated = !eventFilter || eventFilter.sort === "nearest";
+    const first = mapOrigin ? mapRows[0] : mapRows.find(e => e.id === mapPick) || (preferLocated && mapRows.find(geo)) || mapRows[0];
     mapPick = first?.id || "";
     if (!first) {
       const filtered = eventFilterCount() || mapQuery;
@@ -1229,7 +1217,7 @@ async function start() {
       $(".mapStatus").textContent = fa(rows.length) + " رویداد، " + first.name;
     }
     const all = city === "همهٔ شهرها" || !!mapQuery || !!eventFilterCount();
-    mapView.update(mapRows, mapPick, { animate, preserve, all });
+    mapView.update(mapRows, mapPick, { animate, preserve, all, origin: mapOrigin });
   }
 
   async function refreshMapFeed() {
@@ -1251,7 +1239,7 @@ async function start() {
   document.addEventListener("visibilitychange", refreshMapFeed);
   setInterval(refreshMapFeed, 60000);
   function mountMap() {
-    mapView = DiscoveryMap.mount($("#surface"), { dark, describe: describePin, select: selectPin, explore: exploreMap });
+    mapView = DiscoveryMap.mount($("#surface"), { dark, describe: describePin, select: selectPin, explore: exploreMap, choose: chooseOrigin, toast });
     refreshMap();
     if (Date.now() - lastFeed > 60000) refreshMapFeed();
   }
@@ -1329,6 +1317,7 @@ async function start() {
     });
   }
   function setCity(c) {
+    mapOrigin = null;
     city = c;
     save("city", c);
     showWelcome = false;
@@ -1537,6 +1526,7 @@ async function start() {
   });
   document.addEventListener("keydown", (e) => {
     if (sheet.open || $(".map-filter-dialog[open]") || e.defaultPrevented) return;
+    if (e.key === "Escape" && mapView?.picking) return mapView.cancelPick();
     if (e.key === "Escape" && current !== "home") back();
     if (e.key === "Escape" && $("#matches")) $("#matches").hidden = true;
     if (e.target.closest("#banner") && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
@@ -1636,58 +1626,6 @@ async function start() {
   }
   window.addEventListener("popstate", restoreRoute);
   restoreRoute();
-
-  // Drag the active glass highlight between destinations, with native taps as a fallback.
-  let dragNav = null,
-    skipTapUntil = 0;
-  nav.addEventListener("pointerdown", (e) => {
-    const btn = e.target.closest('button[aria-current="page"]');
-    if (!btn || e.button !== 0) return;
-    const lens = nav.querySelector(".lens").getBoundingClientRect(),
-      r = nav.getBoundingClientRect();
-    dragNav = {
-      btn,
-      start: e.clientX,
-      offset: e.clientX - lens.left - lens.width / 2,
-      w: lens.width,
-      right: r.right - 7,
-      p: e.pointerId,
-      active: false,
-    };
-    btn.setPointerCapture(e.pointerId);
-  });
-  nav.addEventListener("pointermove", (e) => {
-    let d = dragNav;
-    if (!d || e.pointerId !== d.p || (!d.active && Math.abs(e.clientX - d.start) < 5)) return;
-    d.active = true;
-    nav.classList.add("dragging");
-    const raw = d.right - e.clientX + d.offset - d.w / 2;
-    const bound = Math.max(0, Math.min((tabs.length - 1) * d.w, raw));
-    const distance = bound + (MotionUI.off() ? 0 : MotionUI.rubber(raw - bound, 12));
-    nav.style.setProperty("--move", -distance + "px");
-    d.index = Math.round(bound / d.w);
-  });
-  nav.addEventListener("pointerup", () => {
-    let d = dragNav;
-    dragNav = null;
-    nav.classList.remove("dragging");
-    if (!d?.active) return;
-    skipTapUntil = performance.now() + 350;
-    const next = nav.querySelectorAll("button")[d.index];
-    if (next !== d.btn) next.click();
-    else navBar();
-  });
-  nav.addEventListener("pointercancel", () => {
-    dragNav = null;
-    nav.classList.remove("dragging");
-  });
-  nav.addEventListener(
-    "click",
-    (e) => {
-      if (performance.now() < skipTapUntil && e.detail) e.stopPropagation();
-    },
-    true,
-  );
 }
 main.innerHTML = '<p class="note" role="status">در حال دریافت رویدادها…</p>';
 start().catch((error) => {

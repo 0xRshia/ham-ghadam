@@ -16,6 +16,19 @@ window.DiscoveryMap = (() => {
   const imageScale = 3950 * 360;
   const world = (zoom) => 512 * 2 ** zoom;
 
+  // Use great-circle distances for rankings, independent of the camera and zoom.
+  function distanceKm([lat, lng], [a, b]) {
+    const h = Math.sin((a - lat) / (2 * degrees)) ** 2 +
+      Math.cos(lat / degrees) * Math.cos(a / degrees) * Math.sin((b - lng) / (2 * degrees)) ** 2;
+    return 12742 * Math.asin(Math.sqrt(Math.min(1, h)));
+  }
+
+  function byDistance(rows, origin) {
+    return rows.map(item => ({
+      ...item, distance: item.coordinates ? distanceKm(origin, item.coordinates) : Infinity,
+    })).sort((a, b) => a.distance - b.distance);
+  }
+
   function frame(points, width, height, overview) {
     if (!points.length) return { ...tehran, zoom: 12 };
     const xs = points.map((p) => p.x).sort((a, b) => a - b);
@@ -66,7 +79,7 @@ window.DiscoveryMap = (() => {
     return sdkReady;
   }
 
-  function mount(surface, { dark, select, explore, describe }) {
+  function mount(surface, { dark, select, explore, describe, choose, toast }) {
     const panel = surface.parentElement;
     const paper = surface.querySelector(".map-art");
     const layer = surface.querySelector("#mapPins");
@@ -76,6 +89,12 @@ window.DiscoveryMap = (() => {
     const minus = panel.querySelector('[data-do="zoom:-1"]');
     const fit = panel.querySelector('.mapSearch [data-do="recenter"]');
     const hint = panel.querySelector(".mapHint");
+    const dot = surface.querySelector(".mapOrigin");
+    const picker = surface.querySelector(".mapPicker");
+    const tools = document.querySelector(".map-tools");
+    const locate = tools.querySelector(".myLocation");
+    const manual = tools.querySelector(".chooseLocation");
+    let position, beforePick, locationRequest = 0;
     const pins = new Map();
     const pointers = new Map();
     let camera = { ...tehran, zoom: 12 };
@@ -89,11 +108,12 @@ window.DiscoveryMap = (() => {
       const top = search.offsetTop + search.offsetHeight;
       const controls = zoom.offsetTop + zoom.offsetHeight + 78;
       const sheetTop = Math.round(near.getBoundingClientRect().top - surface.getBoundingClientRect().top);
-      const bottom = side ? h - 24 : sheetTop - (near.parentElement === panel ? 6 : 24);
-      const right = w - (side ? near.offsetWidth + 26 : 0);
+      const bottom = side || beforePick ? h - 24 : sheetTop - 24;
+      const right = w - (side && !beforePick ? near.offsetWidth + 26 : 0);
       // Reserve space above each anchor for the entire poster and its badge.
       const left = 58;
-      const x = (left + right) / 2, y = (top + bottom + 76) / 2;
+      const x = beforePick ? w / 2 : (left + right) / 2;
+      const y = beforePick ? h / 2 : (top + bottom + 76) / 2;
       box = {
         w, h, top, bottom, right, controls, x, y,
         width: Math.max(12, right - left - 88),
@@ -213,6 +233,10 @@ window.DiscoveryMap = (() => {
         paper.style.transform = `translate(${left}px,${up}px) scale(${ratio})`;
         paper.hidden = left >= w || up >= h || left + 850 * ratio <= 0 || up + 486 * ratio <= 0;
       }
+      if (position) {
+        dot.style.left = x + (position.x - camera.x) * scale + "px";
+        dot.style.top = y + (position.y - camera.y) * scale + "px";
+      }
       const points = [];
       for (const point of items) {
         const px = x + (point.x - camera.x) * scale, py = y + (point.y - camera.y) * scale;
@@ -275,7 +299,7 @@ window.DiscoveryMap = (() => {
     function exploreArea() {
       clearTimeout(settle);
       settle = setTimeout(() => {
-        if (pointers.size || !visible.length) return;
+        if (pointers.size || !visible.length || position || beforePick) return;
         const distance = (item) => {
           const p = project(item.coordinates);
           return Math.hypot(p.x - camera.x, p.y - camera.y);
@@ -355,10 +379,66 @@ window.DiscoveryMap = (() => {
       if (!pointers.delete(event.pointerId)) return;
       if (pointers.size) begin(true);
       else if (gesture.dragging) exploreArea();
+      else if (beforePick && event.type === "pointerup") {
+        move({ x: gesture.anchorX, y: gesture.anchorY, zoom: camera.zoom }, false);
+      }
     };
     surface.onpointerleave = (event) => {
       if (!surface.hasPointerCapture(event.pointerId)) surface.onpointercancel(event);
     };
+
+    function picking(active) {
+      stop();
+      const previous = beforePick;
+      beforePick = active ? { ...camera } : null;
+      panel.classList.toggle("picking", active);
+      tools.classList.toggle("picking", active);
+      picker.hidden = !active;
+      layer.inert = active;
+      if (active) surface.setAttribute("aria-describedby", "pickHelp");
+      else surface.removeAttribute("aria-describedby");
+      if (previous) camera = previous;
+      measure();
+      draw();
+      (active ? surface : manual).focus({ preventScroll: true });
+    }
+    function cancelLocation() {
+      locationRequest++;
+      locate.disabled = false;
+      locate.removeAttribute("aria-busy");
+    }
+    manual.onclick = () => {
+      cancelLocation();
+      picking(true);
+    };
+    tools.querySelector(".cancelLocation").onclick = () => picking(false);
+    tools.querySelector(".confirmLocation").onclick = () => {
+      const point = coordinates(camera);
+      picking(false);
+      choose(point, false);
+    };
+    locate.onclick = () => {
+      const request = ++locationRequest;
+      locate.disabled = true;
+      locate.setAttribute("aria-busy", "true");
+      const done = (coords) => {
+        if (destroyed || request !== locationRequest) return;
+        cancelLocation();
+        if (!coords || !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude) ||
+            Math.abs(coords.latitude) > 90 || Math.abs(coords.longitude) > 180) {
+          toast("موقعیتت در دسترس نیست. روی نقشه انتخابش کن.");
+          return;
+        }
+        choose([coords.latitude, coords.longitude], true);
+      };
+      try {
+        navigator.geolocation.getCurrentPosition(result => done(result.coords), () => done(),
+          { timeout: 10000, maximumAge: 60000, enableHighAccuracy: false });
+      } catch {
+        done();
+      }
+    };
+
     const resize = new ResizeObserver(() => {
       measure();
       map?.resize();
@@ -369,16 +449,29 @@ window.DiscoveryMap = (() => {
     measure();
     startBase();
     return {
-      center: () => coordinates(camera),
+      get picking() { return !!beforePick; },
+      cancelPick: () => picking(false),
       overview, focus, zoomBy,
-      update(rows, id, { preserve = false, all = true, animate = false } = {}) {
+      update(rows, id, { preserve = false, all = true, animate = false, origin } = {}) {
         stop();
         const initial = !items.length;
+        position = origin && project(origin.coordinates);
+        dot.hidden = !origin;
+        if (origin) {
+          dot.classList.toggle("manual", !origin.device);
+          dot.setAttribute("aria-label", origin.device ? "موقعیت من" : "موقعیت انتخاب‌شده");
+        }
         items = rows.filter((item) => item.coordinates).map((item) => ({ item, ...project(item.coordinates) }));
         selected = id;
         measure();
-        if (preserve && !initial) draw();
-        else overview(animate, all);
+        if (beforePick || (preserve && !initial)) draw();
+        else if (position) {
+          // Keep the chosen point centered and the closest poster in view.
+          const nearest = items[0] || position;
+          const scale = Math.min(box.width / (2 * Math.abs(nearest.x - position.x)),
+            box.height / (2 * Math.abs(nearest.y - position.y)));
+          move({ ...position, zoom: clamp(Math.log2(scale / 512), 1, 14) }, animate);
+        } else overview(animate, all);
       },
       destroy() {
         destroyed = true;
@@ -391,5 +484,5 @@ window.DiscoveryMap = (() => {
       },
     };
   }
-  return { mount, project, coordinates, frame, groupPosters };
+  return { mount, project, coordinates, frame, groupPosters, byDistance };
 })();

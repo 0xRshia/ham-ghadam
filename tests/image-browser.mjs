@@ -243,6 +243,18 @@ try {
       && section.nextElementSibling.classList.contains("weeklyTitle")));
     assert.ok(await topics.locator("li").evaluateAll(items =>
       items.every(item => item.querySelector("b").getBoundingClientRect().width <= item.clientWidth - 6)));
+    if (width === 320) {
+      assert.ok(await page.locator(".homeTopics ul, .collection .rail").evaluateAll(rails => rails.every(rail => {
+        const bounds = rail.getBoundingClientRect();
+        return bounds.left === 0 && bounds.right === innerWidth && document.documentElement.scrollWidth === innerWidth;
+      })), "Mobile carousels extend to both viewport edges");
+    }
+    const dockLayout = dock => {
+      const { width, height, bottom } = dock.getBoundingClientRect();
+      return [width, height, bottom, getComputedStyle(dock).borderRadius,
+        ...[...dock.querySelectorAll("svg path")].map(path => path.getAttribute("d"))];
+    };
+    const homeDock = width === 320 ? await nav.evaluate(dockLayout) : null;
     await nav.locator('[data-do="search"]').click();
     await page.locator("#searchTopics").waitFor();
     assert.equal(await page.locator(".suggestions svg").first().evaluate(svg => getComputedStyle(svg).color), "rgb(255, 129, 66)");
@@ -251,6 +263,12 @@ try {
     await nav.locator('[data-do="profile"]').click();
     await page.waitForURL(origin + "/account");
     await page.locator('.el-profile-identity').waitFor();
+    if (homeDock) {
+      const dock = page.locator(".el-navigation");
+      assert.deepEqual(await dock.evaluate(dockLayout), homeDock, "Profile matches the discovery dock and icons");
+      assert.ok(await dock.evaluate(node => Math.abs(node.querySelector(".lens").getBoundingClientRect().left -
+        node.querySelector('[aria-current="page"]').getBoundingClientRect().left) < 1));
+    }
     await page.locator('a[href="/?page=plans"]').click();
     await page.locator(".savedPlans").waitFor();
   }
@@ -287,6 +305,8 @@ try {
     const { width, height } = node.getBoundingClientRect();
     return Math.abs(height / width - Math.SQRT2) < 0.02;
   };
+  // Cycling the cluster replaces the previous poster on the next animation frame.
+  await marker.locator(`img[src*="${landscape.mediaId}"]`).waitFor();
   assert.ok(await marker.evaluate(isA4));
   assert.ok(await page.locator(".mapEventPoster").first().evaluate(isA4));
 
@@ -334,6 +354,69 @@ try {
   await page.locator('.el-header a[href="/"]').click();
   await page.locator(".homeTopics").waitFor();
   console.log("PASS location confirmation retains distances and the results header returns to discovery");
+
+  // Keep the map SDK and real location API, with an empty local style and simulated positions.
+  await page.route("https://tiles.openfreemap.org/styles/**", route => route.fulfill({
+    json: { version: 8, sources: {}, layers: [{ id: "background", type: "background" }] },
+  }));
+  db.prepare("UPDATE events SET city='تهران', lat=35.714, lng=51.395 WHERE id=?").run(portrait.id);
+  db.prepare("UPDATE events SET lat=35.708, lng=51.403 WHERE id=?").run(landscape.id);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.context().setGeolocation({ latitude: 35.71, longitude: 51.402 });
+  await page.context().clearPermissions();
+  await page.context().grantPermissions([], { origin });
+  await page.goto(origin + "/?map=events");
+  await page.locator(".myLocation").click();
+  await page.locator("#message.visible").filter({ hasText: "موقعیتت در دسترس نیست" }).waitFor();
+  assert.equal(await page.locator(".mapOrigin").isVisible(), false);
+  await page.locator(".chooseLocation").click();
+  await page.locator("#surface").tap({ position: { x: 98, y: 223 } });
+  await page.keyboard.press("ArrowRight");
+  await page.locator(".confirmLocation").click();
+  await page.locator(".mapOrigin.manual").waitFor();
+  assert.equal(await page.locator(".mapEventPlace b").count(), 2, "A manual location spans cities without geolocation");
+  await page.context().grantPermissions(["geolocation"], { origin });
+  await page.locator(".myLocation").click();
+  await page.locator('.mapOrigin[aria-label="موقعیت من"]').waitFor();
+  assert.equal(await page.locator(".mapEventInfo").first().getAttribute("href"), "/events/" + landscape.id);
+  const firstDistance = await page.locator(".mapEventPlace b").first().innerText();
+  assert.match(firstDistance, /۰٫۲ کیلومتر/);
+  await page.locator(".chooseLocation").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".mapEventPlace b").first().innerText(), firstDistance);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("hg.city"))), "شیراز");
+  assert.equal(page.url(), origin + "/?map=events");
+  const singleLine = credit => {
+    const links = [...credit.querySelectorAll("a")];
+    return links.length === 3 && links.every(link => link.getClientRects().length === 1 &&
+      link.getBoundingClientRect().top === links[0].getBoundingClientRect().top &&
+      link.getBoundingClientRect().right <= innerWidth) &&
+      getComputedStyle(credit).backgroundColor === "rgba(0, 0, 0, 0)";
+  };
+  await page.locator(".live-map .credit").waitFor();
+  assert.ok(await page.locator(".credit").evaluate(singleLine));
+
+  await page.goto(origin + "/map");
+  await page.locator(".el-map-result-list").waitFor();
+  assert.equal(await page.locator(".el-map-origin").count(), 0, "Opening the map does not request location");
+  await page.locator(".el-map-locate").click();
+  await page.locator('.el-map-origin[aria-label="موقعیت من"]').waitFor();
+  assert.ok(await page.locator(".maplibregl-ctrl-attrib").evaluate(singleLine));
+  assert.equal(await page.locator(".el-map-result-list .el-event-image").first().getAttribute("href"), "/events/" + landscape.id);
+  const nearest = page.locator(".el-map-drawer .el-event-distance").first();
+  assert.match(await nearest.innerText(), /۰٫۲ کیلومتر/);
+  await page.locator(".el-map-results-heading button").click();
+  assert.match(await nearest.innerText(), /۰٫۲ کیلومتر/, "Fit-all keeps distances anchored to the device");
+  await page.locator(".el-map-mode").click();
+  await page.getByRole("button", { name: "انصراف", exact: true }).click();
+  await page.locator('.el-map-origin[aria-label="موقعیت من"]').waitFor();
+  assert.match(await nearest.innerText(), /۰٫۲ کیلومتر/);
+  await page.locator(".el-map-mode").click();
+  await page.locator(".el-map-canvas canvas").tap({ position: { x: 92, y: 200 } });
+  await page.locator(".el-map-drawer-actions .el-text-action").click();
+  await page.locator('.el-map-origin[data-manual="true"]').waitFor();
+  assert.equal(page.url(), origin + "/map");
+  console.log("PASS permission denial, precise and manual origins, distance ordering and transparent single-line credits on both maps");
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");

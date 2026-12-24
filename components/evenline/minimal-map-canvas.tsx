@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import type { MapConfiguration } from "@/lib/map-configuration";
-import { createMapPoster, mapRepresentative, type MapMarkerItem } from "./map-poster-marker";
+import { createMapOrigin, createMapPoster, mapRepresentative, type MapMarkerItem, type MapOrigin } from "./map-poster-marker";
 import { clusterMapEvents } from "@/lib/map-clusters";
 import { ensureMapRtl } from "@/lib/map-rtl";
 import { copy } from "@/locales/fa";
@@ -16,7 +16,7 @@ type LocatedMapMarker = MapMarkerItem & Point;
 type Runtime = { map: MapLibreMap; sdk: typeof import("maplibre-gl"); active: boolean };
 const emptyMarkers: LocatedMapMarker[] = [];
 
-export function MinimalMapCanvas({ configuration, view, events: markers = emptyMarkers, selected = null, onSelect, onMove, interactive = true, showPoint = false, selectLocation = false }: {
+export function MinimalMapCanvas({ configuration, view, events: markers = emptyMarkers, selected = null, onSelect, onMove, interactive = true, showPoint = false, selectLocation = false, origin }: {
   configuration: MapConfiguration;
   view: { points: Point[]; zoom?: number; initial?: boolean; padding?: { top: number; bottom: number; left: number; right: number } };
   events?: LocatedMapMarker[];
@@ -26,6 +26,7 @@ export function MinimalMapCanvas({ configuration, view, events: markers = emptyM
   interactive?: boolean;
   showPoint?: boolean;
   selectLocation?: boolean;
+  origin?: MapOrigin | null;
 }) {
   const element = useRef<HTMLDivElement & HTMLSpanElement>(null);
   const callbacks = useRef({ onSelect, onMove, selectLocation });
@@ -152,7 +153,7 @@ export function MinimalMapCanvas({ configuration, view, events: markers = emptyM
       for (const cluster of clusters) {
         const { items } = cluster;
         const grouped = items.length > 1;
-        const button = createMapPoster(items, selected, wrappedCenter);
+        const button = createMapPoster(items, selected, origin && !selectLocation ? origin : wrappedCenter);
         const select = () => {
           const marker = mapRepresentative(items, selected);
           const zoom = map.getZoom();
@@ -174,7 +175,14 @@ export function MinimalMapCanvas({ configuration, view, events: markers = emptyM
     render();
     map.on("moveend", render);
     return () => { map.off("moveend", render); pins.forEach(pin => pin.remove()); };
-  }, [runtime, markers, selected]);
+  }, [runtime, markers, selected, origin, selectLocation]);
+
+  useEffect(() => {
+    if (!runtime?.active || !origin) return;
+    const marker = new runtime.sdk.Marker({ element: createMapOrigin(origin) })
+      .setLngLat([origin.lng, origin.lat]).addTo(runtime.map);
+    return () => { marker.remove(); };
+  }, [runtime, origin]);
 
   useEffect(() => {
     if (!runtime?.active || !showPoint || !view.points[0]) return;

@@ -127,38 +127,6 @@ h2{font-size:1.28rem}
 .agenda:not(.printAgenda) button svg,.placeList button svg{color:var(--muted)}
 .allDay{grid-column:1/-1;display:flex;align-items:center;gap:6px;justify-content:center;min-height:40px;font-weight:500;font-size:.95rem;background:var(--bg);border-radius:14px}
 .allDay svg{color:var(--orange)}
-/* The live page is the backdrop for the entire bar, including the sliding lens. */
-#nav{
- --frost:rgb(255 255 255 / .75);--fallback:#f9fafb;--rim:rgb(255 255 255 / .85);
- --glint:rgb(255 255 255 / .38);--glass-text:#303137;--selected:var(--orange);
- --lens:rgb(255 255 255 / .64);--lens-edge:rgb(255 255 255 / .82);
- --shadow-bar:0 5px 18px #1416231c,0 1px 4px #1416230e;
- transition:width var(--page) var(--travel),padding var(--move) var(--travel);
- position:fixed;z-index:8;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;
- translate:-50% 0;width:min(458px,100% - 32px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
- border-radius:60px;padding:6px;color:var(--glass-text);border:1px solid var(--rim);background:var(--fallback);
- box-shadow:inset 0 1px 1px var(--glint),inset 0 -1px .5px #1516190d,var(--shadow-bar)
-}
-[data-theme=night] #nav{
- --frost:rgb(16 21 30 / .75);--fallback:#202734;--rim:rgb(255 255 255 / .21);
- --glint:rgb(255 255 255 / .13);--glass-text:#f5f6fa;--selected:var(--orange);
- --lens:rgb(5 9 17 / .52);--lens-edge:rgb(255 255 255 / .17);
- --shadow-bar:0 6px 22px #0003,0 1px 6px #0001
-}
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
- #nav{
-  background:var(--frost);
-  -webkit-backdrop-filter:blur(14px) saturate(152%);backdrop-filter:blur(14px) saturate(152%)
- }
-}
-#nav button{touch-action:pan-y;position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:2px;height:58px;font-weight:440;font-size:.9rem;line-height:1.45;transition:color var(--control),height var(--move) var(--travel),gap var(--move) var(--travel);border-radius:60px}
-#nav svg{stroke-width:1.95}
-#nav button[aria-current=page]{color:var(--selected);font-weight:550}
-#nav button[aria-current=page] svg{stroke-width:2.1}
-#nav button[aria-current=page][data-do="go:home"] svg{fill:currentColor}
-#nav button[aria-current=page][data-do="go:cafe"] svg path,#nav button[aria-current=page][data-do="go:date"] path{fill:currentColor}
-.lens{position:absolute;inset:5px 6px 5px auto;width:calc((100% - 12px) / 4);transform:translateX(calc(var(--active) * -100%));transition:transform var(--page) var(--travel),box-shadow var(--control);border-radius:45px;background:var(--lens);box-shadow:inset 0 0 0 1px var(--lens-edge),0 1px 6px #191b2114;pointer-events:none;will-change:transform}
-#nav.dragging .lens{transition:none;transform:translateX(var(--move)) scale(1.06,1.03);box-shadow:inset 0 2px 4px var(--rim),inset 0 -1px 1px var(--lens-edge),0 2px 6px #0002}
 #message{position:fixed;bottom:calc(110px + env(safe-area-inset-bottom));left:50%;translate:-50% 10px;z-index:30;background:var(--ink);color:var(--paper);font-size:.95rem;border-radius:14px;padding:9px 20px;box-shadow:var(--shadow);pointer-events:none;opacity:0;transition:translate var(--select) var(--arrive),opacity var(--control);max-width:94%;width:max-content}
 #message.visible{opacity:1;translate:-50% 0}
 
@@ -286,9 +254,6 @@ dialog::backdrop{background:#050d2073;backdrop-filter:blur(5px);-webkit-backdrop
  .days{gap:6px}.days button{border-radius:12px;padding:8px 0}.days span{font-size:.8rem}.days b{font-size:1.03rem}
  .actions{gap:10px}
  .primary,.secondary{font-size:.98rem;min-height:48px;padding:9px;gap:6px}
- #nav{bottom:calc(12px + env(safe-area-inset-bottom))}
- #nav button{height:55px;font-size:.84rem}
- #nav button svg{width:23px;height:23px}
  .chips button{font-size:.9rem;padding:8px 15px;min-height:39px}
  .map-tools .chips{margin:0;padding:0}
 }
@@ -331,7 +296,7 @@ dialog::backdrop{background:#050d2073;backdrop-filter:blur(5px);-webkit-backdrop
  .heroCta{font-size:.78rem}.primary,.secondary{font-size:.91rem}.days span{font-size:.68rem}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-@media(prefers-reduced-transparency:reduce){#nav{background:var(--fallback);-webkit-backdrop-filter:none;backdrop-filter:none}.like{background:#111827}}
+@media(prefers-reduced-transparency:reduce){.like{background:#111827}}
 @media(max-width:355px){.hero .copy strong{font-size:5vw}.heroCta{padding:5px 11px;min-height:28px}.hero .copy{gap:1px}.hero .kicker{font-size:.77rem}}
 @media(min-width:761px) and (max-width:900px){.category b{font-size:.8rem}.categories{gap:9px}}
 @media(min-width:551px) and (max-width:760px){.rail .venue,.dateRail>*{flex-basis:46%}}
@@ -502,25 +467,9 @@ dialog::backdrop{background:#050d2073;backdrop-filter:blur(5px);-webkit-backdrop
 :root[data-contrast=more]{--hairline:rgb(128 128 128/.82);--muted:#4f5259}
 :root[data-contrast=more][data-theme=night]{--muted:#e5e8ef}
 [data-contrast=more] :is(.glassInfo,.stamp){background:white}
-[data-contrast=more] #nav{--glass-text:#151519;--selected:var(--orange);--lens:rgb(255 255 255/.94)}
-[data-contrast=more][data-theme=night] #nav{--glass-text:white;--lens:rgb(2 7 12/.87);--selected:var(--orange)}
 [data-contrast=more] :is(.primary,.heroCta){filter:none}
 .stamp.length b{font-size:.87rem;direction:rtl}
 @media(max-width:550px){.grid .stamp.length b{font-size:.76rem}}
-
-/* The content keeps all four destinations available while the user scrolls. */
-#nav button span{display:block;overflow:hidden;max-height:1.65em;opacity:1;transition:opacity var(--control) var(--arrive),max-height var(--move) var(--travel)}
-#nav.short{width:min(294px,100% - 56px);padding-block:4px}
-#nav.short .lens{inset-block:4px}
-#nav.short button{gap:0;height:44px}
-#nav.short button span{opacity:0;max-height:0}
-#nav.short button svg{height:22px;width:22px}
-#nav svg{transition:width var(--select),height var(--select)}
-
-#nav button[aria-current=page][data-do="go:map"] svg{fill:color-mix(in srgb,var(--orange) 16%,transparent)}
-#nav button:focus-visible{outline-offset:-1px}
-#nav.dragging{transition:none}
-@media(prefers-reduced-motion:reduce){#nav,#nav *{transition:none}}
 
 /* The original variable-width shelf remains available only for comparison. */
 .eventPrint{min-width:0;position:relative}
@@ -783,7 +732,7 @@ dialog::backdrop{background:#050d2073;backdrop-filter:blur(5px);-webkit-backdrop
 
 /* Motion and interaction. All marks, skeletons and hit-area extensions are
    positioned inside stable layout slots. */
-html{scrollbar-gutter:stable}
+@media(min-width:960px){html{scrollbar-gutter:stable}}
 #cities{
  position:fixed;z-index:20;background:var(--paper);color:var(--ink);border:1px solid var(--edge);
  border-radius:19px;box-shadow:0 12px 42px #07162d24;padding:6px;width:min(238px,90vw);
@@ -837,7 +786,6 @@ html{scrollbar-gutter:stable}
 }
 @media(prefers-reduced-motion:reduce){
  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
- #nav.dragging .lens{transform:translateX(var(--move))}
 }
 
 .days .shortDay{display:none}
@@ -847,8 +795,21 @@ html{scrollbar-gutter:stable}
  .days button>.shortDay{display:block;font-size:.84rem}
 }
 /* The map controls stay fixed while the projected street layer moves. */
-.layers{gap:6px}
-.layers .see{white-space:nowrap;gap:2px}
+.layers{gap:6px;flex-wrap:wrap}
+.layers .see{white-space:nowrap;gap:2px;margin-inline-start:auto}
+.layers button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;gap:5px;border-radius:14px;padding-inline:12px;font-size:.875rem;font-weight:600;background:var(--bg)}
+.layers :is(.myLocation,.confirmLocation){color:#281608;background:var(--orange)}
+.layers .myLocation[aria-busy=true]{opacity:.7;cursor:progress}
+.layers .chooseLocation svg,.mapPicker{color:var(--orange)}
+.layers:not(.picking) :is(.confirmLocation,.cancelLocation),.layers.picking :is(.myLocation,.chooseLocation,.see),.eventMap:not(.picking) .pickHelp{display:none}
+.eventMap.picking :is(.mapSearch,.mapHint,#near){visibility:hidden}
+.eventMap.picking .eventDock .credit{bottom:3px}
+.pickHelp{position:absolute;inset:12px 10px auto;text-align:center;font-size:.875rem;font-weight:600;pointer-events:none;text-shadow:0 0 3px var(--paper),0 0 6px var(--paper)}
+.mapPicker,.mapOrigin{position:absolute;pointer-events:none;z-index:4}
+.mapPicker{top:50%;left:50%;translate:-50% -92%;filter:drop-shadow(0 1px 2px #17223b55);stroke:white}
+.mapPicker svg path{stroke:white;stroke-width:1.5px}
+.mapOrigin{translate:-50% -50%;width:18px;height:18px;border:3px solid white;border-radius:50%;background:#1671ed;box-shadow:0 1px 5px #15235455,0 0 0 8px #1671ed33}
+.mapOrigin.manual{background:var(--orange);box-shadow:0 1px 5px #15235455,0 0 0 8px #ff814233}
 #main:has(.mapPanel)>.pageTitle{padding-block:9px 11px}
 .mapPanel{position:relative;isolation:isolate;border-radius:24px;overflow:hidden;margin-top:12px;height:clamp(484px,100dvh - 241px,820px);background:var(--bg);container-type:inline-size;--float:0 6px 24px #12223a17,0 2px 6px #12223a0a}
 [data-theme=night] .mapPanel{--float:0 8px 25px #02060e62}
@@ -886,9 +847,8 @@ html{scrollbar-gutter:stable}
 #near{position:absolute;bottom:21px;right:14px;left:14px;max-width:418px;margin-inline:auto;z-index:3}
 .mapNone{padding:15px;background:var(--paper);border-radius:23px;box-shadow:var(--float);direction:rtl}
 .mapNone{display:grid;justify-items:center;gap:8px}
-.credit{position:absolute;bottom:1px;left:11px;line-height:1.4;font-size:.75rem;padding-inline:6px;background:var(--paper);direction:ltr;border-radius:6px;z-index:2}
-.credit small{float:right;margin-left:10px;font-size:inherit}
-.credit{max-width:calc(100% - 22px);font-size:clamp(.65rem,3cqw,.75rem)}
+.credit{position:absolute;bottom:1px;left:10px;max-width:calc(100% - 20px);z-index:2;direction:ltr;white-space:nowrap;font:clamp(9px,3cqw,11px)/1.6 Arial,sans-serif;text-shadow:0 0 2px var(--paper),0 0 4px var(--paper)}
+.credit small{margin-right:8px;font-family:Darbareh,sans-serif;font-size:inherit}
 #main:has(.mapPanel){padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 @media(max-width:959px){
  #main:has(.mapPanel){width:calc(100% - 24px)}
@@ -912,9 +872,11 @@ html{scrollbar-gutter:stable}
 }
 @media(max-width:420px){
  .layers .see{font-size:.82rem}
+ .layers button{font-size:.8rem;padding-inline:8px;gap:4px}
 }
 @media(max-width:355px){
- .layers .see svg{display:none}
+ .layers .see svg,.layers .chooseLocation svg{display:none}
+ .layers button{padding-inline:6px}
 }
 @media(min-width:960px){.mapPanel{height:clamp(500px,100dvh - 265px,795px)}}
 @media(hover:hover){.pin:hover{scale:1.1;z-index:3}.mapPanel .circle:not(.on):hover{color:var(--action);background:var(--tint)}}
@@ -972,6 +934,7 @@ button.mapGrip:active:not(:disabled){transform:none}
 }
 .mapWhen,.mapEventPlace{margin-inline-end:44px;color:var(--muted);font-size:.875rem;line-height:1.75}
 .mapEventPlace{display:flex;align-items:center;gap:4px;min-width:0}
+.mapEventPlace b{flex:none;color:var(--ink);font-size:.78rem}
 .mapWhen,.mapEventPlace span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mapLocate,.mapEventRow small{position:absolute;inset:auto auto var(--pad) var(--pad);color:var(--muted)}
 .mapLocate{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--paper)}

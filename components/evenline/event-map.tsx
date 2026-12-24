@@ -21,7 +21,7 @@ import { copy, venueFilterCopy } from "@/locales/fa";
 import { FigmaIcon } from "./source-icon";
 import { EventCard } from "./event-card";
 import { Button, ErrorState, LoadingState } from "./primitives";
-import { createMapPoster, mapRepresentative, type MapMarkerItem } from "./map-poster-marker";
+import { createMapOrigin, createMapPoster, mapRepresentative, type MapMarkerItem, type MapOrigin } from "./map-poster-marker";
 import markerStyles from "./map-photos.module.css";
 import { clusterMapEvents } from "@/lib/map-clusters";
 import { MinimalMapCanvas } from "./minimal-map-canvas";
@@ -70,7 +70,7 @@ function filterMapEvents<T extends EventItem>(events: T[], filters: MapFilters, 
     (!range || occursInRange(event, range)));
 }
 
-function MapCanvas({ events, configuration, view, selected, onSelect, onMove, selectLocation }: {
+function MapCanvas({ events, configuration, view, selected, onSelect, onMove, selectLocation, origin }: {
   events: LocatedMapMarker[];
   configuration: MapConfiguration;
   view: MapView;
@@ -78,6 +78,7 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
   onSelect: (id: string) => void;
   onMove: (point: Point, zoom: number) => void;
   selectLocation: boolean;
+  origin: MapOrigin | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onSelect, onMove, selectLocation });
@@ -131,7 +132,7 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
       const clusters = clusterMapEvents(events, item => map.latLngToContainerPoint([item.lat, item.lng]), 76,
         { width: size.x, height: size.y, shouldCull: () => true });
       for (const cluster of clusters) {
-        const button = createMapPoster(cluster.items, selected, map.getCenter().wrap());
+        const button = createMapPoster(cluster.items, selected, origin && !selectLocation ? origin : map.getCenter().wrap());
         const select = () => {
           const event = mapRepresentative(cluster.items, selected);
           if (cluster.items.length > 1 && map.getZoom() < 17) {
@@ -149,7 +150,17 @@ function MapCanvas({ events, configuration, view, selected, onSelect, onMove, se
     };
     render(); map.on("moveend", render);
     return () => { map.off("moveend", render); markers.clearLayers(); };
-  }, [runtime, events, selected]);
+  }, [runtime, events, selected, origin, selectLocation]);
+
+  useEffect(() => {
+    if (!runtime?.active || !origin) return;
+    const { map, leaflet: L } = runtime;
+    const marker = L.marker([origin.lat, origin.lng], {
+      keyboard: false, interactive: false, zIndexOffset: 5000,
+      icon: L.divIcon({ html: createMapOrigin(origin), className: "el-map-origin-host", iconSize: [18, 18] }),
+    }).addTo(map);
+    return () => { marker.remove(); };
+  }, [runtime, origin]);
 
   useEffect(() => {
     if (!runtime?.active || !view.points.length) return;
@@ -211,6 +222,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   const dragStart = useRef<{ pointer: number; y: number; height: number; lastY: number; time: number; velocity: number } | null>(null);
   const dragged = useRef(false);
   const locationRequest = useRef(0);
+  const beforeSelection = useRef<{ draft: typeof draft; mapFilters: MapFilters; view: MapView; selected: string | null } | null>(null);
   const resultList = useRef<HTMLDivElement>(null);
   useEffect(() => () => { locationRequest.current++; }, []);
   useEffect(() => {
@@ -250,9 +262,9 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     if (showingPlaces && initialVenueId && !venues.length) return { points: [], initial: true };
     if (showingPlaces && initialVenue && hasVenueCoordinates(initialVenue)) return { points: [initialVenue], zoom: 17, initial: true };
     if (showingPlaces && initialVenueFilters && countVenueFilters(initialVenueFilters)) return { points: venueMarkers, initial: true };
-    if (filters.point) return { points: [filters.point], zoom: 14, initial: true };
+    if (filters.point) return { points: [filters.point], zoom: introductory || showingPlaces ? 14 : undefined, initial: true };
     return { points: showingPlaces ? venueMarkers : cityEvents, initial: true };
-  }, [showingPlaces, initialVenueId, initialVenue, initialVenueFilters, venues.length, filters.point, venueMarkers, cityEvents]);
+  }, [showingPlaces, introductory, initialVenueId, initialVenue, initialVenueFilters, venues.length, filters.point, venueMarkers, cityEvents]);
   // A viewport resize must not replay a previously requested camera movement.
   const view = requestedView ?? initialView;
   // Keep all matching markers visible; distance ranking must not move the map or hide pins.
@@ -261,6 +273,10 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
   }, now ?? 0), [catalog, draft, now]);
   const events = useMemo(() => filterMapEvents(candidateEvents, mapFilters, now ?? 0).filter(hasCoordinates), [candidateEvents, mapFilters, now]);
   const markers = showingPlaces ? venueMarkers : events;
+  // Panning explores the area without moving a confirmed location. During
+  // selection the fixed center pin previews distances from the new point.
+  const origin = showingPlaces ? null : draft.point;
+  const distanceFrom = selectLocation ? point : origin ?? point;
   const nearbyEvents = useMemo(() => {
     if (mapFilters.sort === "recent") return [...events].sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
     if (mapFilters.sort === "price") return [...events].sort((a, b) => (mapTicketPrice(a) ?? Infinity) - (mapTicketPrice(b) ?? Infinity));
@@ -269,8 +285,8 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
       const days = new Map(events.map(event => [event.id, nextScheduleDay(event, start) ?? Infinity]));
       return [...events].sort((a, b) => days.get(a.id)! - days.get(b.id)!);
     }
-    return filterEvents(events, { ...defaultCatalogFilters, point: point ? { ...point, label: copy.mapPoint } : null, sort: "distance" }, now ?? 0);
-  }, [events, mapFilters, point, now]);
+    return filterEvents(events, { ...defaultCatalogFilters, point: distanceFrom ? { ...distanceFrom, label: copy.mapPoint } : null, sort: "distance" }, now ?? 0);
+  }, [events, mapFilters, distanceFrom, now]);
   const selectedEvent = nearbyEvents.find(event => event.id === selected);
   const selectedMarker = showingPlaces ? selected : selectedEvent?.id ?? null;
   useEffect(() => { resultList.current?.scrollTo({ top: 0, behavior: "instant" }); }, [selectedMarker, showingPlaces]);
@@ -293,15 +309,68 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     setPoint(null);
     setRequestedView({ points: (catalog?.events ?? []).filter(hasCoordinates).filter(event => city === "all" || event.city === city) });
   }
+  function showNearby(next: MapOrigin) {
+    setDraft(current => ({ ...current, city: "all", sort: "distance", point: next }));
+    setMapFilters(current => ({ ...current, sort: "nearest" }));
+    setSelected(null);
+    resultList.current?.scrollTo({ top: 0, behavior: "instant" });
+    const matches = filterEvents(catalog?.events ?? [], { ...draft, city: "all", sort: "distance", point: next }, now ?? 0);
+    const closest = filterMapEvents(matches, mapFilters, now ?? 0).find(hasCoordinates);
+    setRequestedView({ points: closest ? [next, closest] : [next] });
+    setDrawerSnap("preview");
+  }
   async function locate() {
     const request = ++locationRequest.current;
     setLocating(true); setLocationError("");
     const next = await requestLocation();
     if (request !== locationRequest.current) return;
     setLocating(false);
-    if (!next) { setLocationError(copy.locationDenied); return; }
-    if (!showingPlaces) setDraft(current => ({ ...current, city: "all", sort: "distance", point: { ...next, label: copy.currentLocation } }));
-    setPoint(next); setRequestedView({ points: [next], zoom: 14 });
+    if (!next) { setLocationError(showingPlaces ? copy.venueLocationUnavailable : copy.mapLocationUnavailable); return; }
+    setPoint(next);
+    if (!showingPlaces && !selectLocation) {
+      showNearby({ ...next, label: copy.currentLocation });
+      return;
+    }
+    if (selectLocation) {
+      setDraft(current => ({ ...current, city: "all", point: { ...next, label: copy.currentLocation } }));
+      setSelected(null);
+    }
+    setRequestedView({ points: [next], zoom: 14 });
+  }
+  function chooseLocation() {
+    beforeSelection.current = { draft, mapFilters, selected, view: point ? { points: [point], zoom } : view };
+    locationRequest.current++;
+    setLocating(false);
+    setLocationError("");
+    setSelected(null);
+    setMapFilters(current => ({ ...current, sort: "nearest" }));
+    setSelectLocation(true);
+    setDrawerSnap("collapsed");
+    if (origin) {
+      setPoint(origin);
+      setRequestedView({ points: [origin], zoom: 14 });
+    }
+  }
+  function cancelSelection() {
+    const previous = beforeSelection.current;
+    if (!previous) return;
+    locationRequest.current++;
+    setLocating(false);
+    setLocationError("");
+    setDraft(previous.draft);
+    setMapFilters(previous.mapFilters);
+    setSelected(previous.selected);
+    setRequestedView(previous.view);
+    setSelectLocation(false);
+    setDrawerSnap("preview");
+    beforeSelection.current = null;
+  }
+  function previewLocation() {
+    beforeSelection.current = null;
+    setSelectLocation(false);
+    setLocationError("");
+    if (point) showNearby({ ...point, label: copy.mapPoint });
+    else setDrawerSnap("preview");
   }
   function confirmLocation() {
     if (!point) return;
@@ -412,6 +481,7 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     ...(heights ? { "--map-collapsed-height": `${heights.collapsed}px`, "--map-preview-height": `${heights.preview}px`, "--map-expanded-height": `${heights.expanded}px` } : {}),
     ...(dragHeight !== null ? { "--map-panel-height": `${dragHeight}px` } : {}),
   } as CSSProperties;
+  const Canvas = configuration.styleUrl ? MinimalMapCanvas : MapCanvas;
   return <main ref={page} className={`el-map-page el-map-fullscreen${dragHeight !== null ? " is-dragging" : ""}`} data-drawer={drawerSnap} data-select-location={selectLocation}
     style={panelStyle}>
     <header className="el-map-floating-header">
@@ -459,12 +529,14 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
       </form>}
     </header>
     <div className={`el-map-stage ${markerStyles.photos}`}>
-      {configuration.styleUrl ? <MinimalMapCanvas events={markers} configuration={configuration} view={view} selected={selectedMarker} onSelect={selectMarker} onMove={onMove} selectLocation={selectLocation} /> : <MapCanvas events={markers} configuration={configuration} view={view} selected={selectedMarker} onSelect={selectMarker} onMove={onMove} selectLocation={selectLocation} />}
+      <Canvas events={markers} configuration={configuration} view={view} selected={selectedMarker} onSelect={selectMarker} onMove={onMove} selectLocation={selectLocation} origin={origin} />
       {showingPlaces && point && venueFilters.radiusKm > 0 && <span className={markerStyles.radius} aria-hidden="true"
         style={{ width: 2 * mapRadiusPixels(venueFilters.radiusKm, point.lat, zoom, !!configuration.styleUrl) }} />}
       {selectLocation && <span className="el-map-center-pin" aria-hidden="true"><span className="el-map-center-core" /></span>}
       <button className="el-map-locate" disabled={locating} aria-label={locating ? copy.mapLocating : copy.locationShort} aria-busy={locating} title={copy.locationShort} onClick={locate}><FigmaIcon screen={13} name="current-location" /></button>
-      {!selectLocation && !showingPlaces && <button className="el-map-mode" onClick={() => { setSelectLocation(true); setDrawerSnap("collapsed"); }}><VuesaxIcon name="location" />{copy.mapChooseLocation}</button>}
+      {!introductory && !showingPlaces && <button className="el-map-mode" onClick={selectLocation ? cancelSelection : chooseLocation}>
+        {!selectLocation && <VuesaxIcon name="location" />}{selectLocation ? copy.cancel : copy.mapChooseLocation}
+      </button>}
       {locationError && <p className="el-map-warning" role="alert">{locationError}</p>}
     </div>
     <section ref={drawer} className="el-map-drawer" aria-label={showingPlaces ? copy.mapPlaces : copy.mapEvents}>
@@ -490,13 +562,13 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
           </> :
           <div className="el-map-places-empty"><VuesaxIcon name="coffee" /><p>{copy.noMatchingVenues}</p></div>}
       </> : <>
-        <div className="el-map-results-heading"><h2>{copy.mapNearbyEvents} <span aria-live="polite">({fa(events.length)})</span></h2><button className="el-text-action" disabled={!events.length} onClick={() => { setRequestedView({ points: events }); setDrawerSnap("preview"); }}>{copy.mapShowAll}</button></div>
+        <div className="el-map-results-heading"><h2>{origin?.label === copy.currentLocation && !selectLocation ? copy.mapNearMe : copy.mapNearbyEvents} <span aria-live="polite">({fa(events.length)})</span></h2><button className="el-text-action" disabled={!events.length} onClick={() => { setRequestedView({ points: events }); setDrawerSnap("preview"); }}>{copy.mapShowAll}</button></div>
         {error ? <ErrorState message={error} retry={reload} /> : loading || now === null ? <LoadingState /> : !ordered.length ? <div className="el-map-empty"><p>{copy.noMapEvents}</p><button className="el-text-action" onClick={() => { setDraft(defaultCatalogFilters); setMapFilters(initialMapFilters); setSelected(null); setRequestedView({ points: (catalog?.events ?? []).filter(hasCoordinates) }); }}>{copy.mapReset}</button></div> : <div className="el-map-result-list">{ordered.map(event => <div key={event.id} className={event.id === selected ? "el-map-selected" : ""}><EventCard event={event} variant="list" /></div>)}</div>}
       </>}
       </div></div>
       {selectLocation && <div className="el-map-location-selection"><p className="el-map-intro" id="map-location-hint">{copy.mapHint}</p><div className="el-map-drawer-actions">
       <Button disabled={!point || locating} onClick={confirmLocation}>{copy.mapConfirmLocation}</Button>
-      {!introductory && <button className="el-text-action" onClick={() => { setSelectLocation(false); setDrawerSnap("preview"); }}>{copy.mapBrowseMode}</button>}
+      {!introductory && <button className="el-text-action" disabled={locating} onClick={previewLocation}>{copy.mapBrowseMode}</button>}
       {introductory && <button className="el-text-action" onClick={skipLocation}>{copy.skip}</button>}
       </div></div>}
     </section>
