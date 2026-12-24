@@ -307,7 +307,9 @@ export function EventMap({ configuration, introductory = false, homeHref = "/", 
     if (!point) return;
     updateFilters({ ...draft, point: { ...point, label: copy.mapPoint }, city: "all", sort: "distance" });
     completeMapIntroduction();
-    navigate(homeHref, { replace: introductory });
+    // Keep the selected point in the mounted browsing context. Loading the
+    // separate discovery document would discard it before showing results.
+    navigate(homeHref === "/" ? "/events?view=all" : homeHref, { replace: introductory });
   }
   function skipLocation() {
     locationRequest.current++;

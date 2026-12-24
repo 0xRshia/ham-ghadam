@@ -53,7 +53,7 @@ export function DestinationLink({ href, ...props }: AnchorHTMLAttributes<HTMLAnc
 const navigation = [
   { href: "/", label: copy.home, icon: "home-2" },
   { href: "/?q=", label: copy.searchTab, icon: "search" },
-  { href: "/map", label: copy.mapTab, icon: "map" },
+  { href: "/?map=events", label: copy.mapTab, icon: "map" },
   { href: "/account", label: copy.profile, icon: "profile" },
 ];
 

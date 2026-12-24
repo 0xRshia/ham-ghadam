@@ -131,7 +131,7 @@ try {
   const profile = page.locator("header").getByRole("link", { name: "پروفایل", exact: true });
   assert.equal(await profile.getAttribute("href"), "/account");
   assert.deepEqual(await page.locator(".el-navigation a").evaluateAll(links => links.map(link => link.getAttribute("href"))),
-    ["/", "/?q=", "/map", "/account"]);
+    ["/", "/?q=", "/?map=events", "/account"]);
   for (const width of [1280, 720, 375, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const layout = await tiles.evaluateAll(buttons => ({
@@ -173,12 +173,61 @@ try {
   assert.ok(await page.locator(".el-navigation a").evaluateAll(links =>
     links.every(link => link.getBoundingClientRect().left >= links.at(-1).getBoundingClientRect().left)));
   assert.equal(await page.getByRole("link", { name: "ورود / ثبت‌نام" }).getAttribute("href"), "/login?next=%2Faccount");
+  await page.locator('.el-navigation a[href="/?map=events"]').click();
+  await page.waitForURL(origin + "/map");
+  await page.goBack();
+  await page.locator(".el-profile-identity").waitFor();
 
   // Serve the same static files as the discovery proxy while keeping the local Node API.
   await page.route(origin + "/webapp-v16/**", route =>
     route.fulfill({ path: "blog/landing-site" + new URL(route.request().url()).pathname }));
-  await page.route(url => url.origin === origin && url.pathname === "/", route =>
-    route.fulfill({ path: "blog/landing-site/webapp-v16/index.html" }));
+  await page.route(url => url.origin === origin && url.pathname === "/", route => {
+    const request = route.request();
+    const params = new URL(request.url()).searchParams;
+    if (!request.isNavigationRequest() || params.has("_rsc") || params.has("layout")) return route.continue();
+    return route.fulfill({ path: "blog/landing-site/webapp-v16/index.html" });
+  });
+  // Start without the legacy introduction flag. A router request for home would
+  // load the old catalog and immediately send this visitor to /map?intro=1.
+  await page.evaluate(() => localStorage.removeItem("hg_map_introduction_completed"));
+  await page.locator('.el-navigation a[href="/?map=events"]').click();
+  await page.locator(".mapPanel.eventMap").waitFor();
+  await page.locator(".map-tools a").click();
+  await page.locator(".el-map-empty").waitFor();
+  await page.locator(".el-map-home").click();
+  await page.locator(".cityWelcome").waitFor();
+  assert.equal(page.url(), origin + "/");
+  await page.locator('#cityChoices [data-do="setCity:تهران"]').click();
+  await page.locator(".homeTopics").waitFor();
+  await page.locator('#nav [data-do="go:map"]').click();
+  await page.locator(".mapPanel.eventMap").waitFor();
+  assert.equal(page.url(), origin + "/?map=events");
+  await page.goBack();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/");
+  await page.goForward();
+  await page.locator(".mapPanel.eventMap").waitFor();
+  await page.locator('.pageTitle [data-do="back"]').click();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/");
+  await page.goto(origin + "/?map=events");
+  await page.locator('#nav [data-do="go:home"]').click();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/", "Direct map links return to discovery without assuming a previous home entry");
+  await page.goto(origin + "/map?intro=1");
+  await page.locator('.el-map-city option[value="تهران"]').waitFor({ state: "attached" });
+  await page.locator(".el-map-home").click();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("hg_map_introduction_completed")), "1");
+  await page.goBack();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/", "Skipping the introduction replaces its history entry");
+  await page.goto(origin + "/map?layout=v2");
+  await page.locator(".el-map-empty").waitFor();
+  await page.locator(".el-map-home").click();
+  await page.locator(".el-catalog-v2").waitFor();
+  assert.equal(page.url(), origin + "/?layout=v2", "Explicit layout links still open their requested catalog");
+  console.log("PASS profile map tab, full map home, discovery Back and Forward without legacy onboarding");
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(origin + "/?page=home");
@@ -275,6 +324,16 @@ try {
     assert.equal(await page.locator(posterSelector).count(), 1);
   }
   console.log("PASS both maps: illustrated filters, live price range, Tehran date, reset, A4 posters and venue switch removal");
+  await page.context().setGeolocation({ latitude: 29.59, longitude: 52.58 });
+  await page.context().grantPermissions(["geolocation"], { origin });
+  await page.locator(".el-map-mode").click();
+  await page.locator(".el-map-locate").click();
+  await page.locator(".el-map-drawer-actions .el-button-primary").click();
+  await page.locator(".el-search-events .el-event-distance").first().waitFor();
+  assert.equal(page.url(), origin + "/events?view=all", "Coordinates stay in memory when confirming a location");
+  await page.locator('.el-header a[href="/"]').click();
+  await page.locator(".homeTopics").waitFor();
+  console.log("PASS location confirmation retains distances and the results header returns to discovery");
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");

@@ -1256,10 +1256,14 @@ async function start() {
     if (Date.now() - lastFeed > 60000) refreshMapFeed();
   }
   let shownPage;
-  function render(toTop = true) {
-    if (shownPage && current !== "browse") {
-      const route = current === "map" ? "?map=events" : current === "home" ? "" : "?page=" + current;
-      history.replaceState(null, "", "/" + route);
+  function render(toTop = true, updateHistory = true) {
+    if (updateHistory && current !== "browse") {
+      const route = current === "map" ? "/?map=events" : current === "home" ? "/" : "/?page=" + current;
+      if (shownPage === "home" && current === "map") {
+        history.pushState({ mapFromHome: true }, "", route);
+      } else if (location.pathname + location.search !== route) {
+        history.replaceState(null, "", route);
+      }
     }
 
     const moved = shownPage && current !== shownPage;
@@ -1284,6 +1288,12 @@ async function start() {
   }
   let priorY = 0;
   function go(page) {
+    // Only traverse history when this tab created the preceding Home entry.
+    // Direct map links can have another site or the account page behind them.
+    if (page === "home" && current === "map" && history.state?.mapFromHome) {
+      history.back();
+      return;
+    }
     mapQuery = "";
     if (page === "home") slide = 0;
     group = "";
@@ -1572,53 +1582,60 @@ async function start() {
   MotionUI.drag(main, (step) => switchSlide(slide + step));
   window.addEventListener("resize", syncRails);
 
-  const initial = new URLSearchParams(location.search);
-  const requested = initial.get("group");
-  const page = initial.get("page");
-  const idea = initial.get("idea");
-  const layer = initial.get("map");
-  if (["events", "places"].includes(layer)) {
-    current = lastPage = "map";
-  } else if (initial.has("q")) {
-    current = "browse";
-    group = "search";
-    query = initial.get("q").slice(0, 160).trim();
-  } else if ((requested !== "cafes" && Object.hasOwn(sections, requested)) || /^cat[0-7]$/.test(requested)) {
-    current = "browse";
-    group = requested;
-  } else if (page === "plans") {
-    current = lastPage = "date";
-  } else if (Object.hasOwn(pageTitles, page)) {
-    current = lastPage = page;
-  }
-  if (page === "cities") showWelcome = true;
-  if (page === "home") showWelcome = false;
-  if (current === "browse") {
-    const category = initial.get("category");
-    if (topics.includes(category) && !inCategory()) chooseTopic(category);
-    const day = Number(initial.get("day"));
-    if (Number.isInteger(day) && day >= calendar.today && day < calendar.today + (group === "schedule" ? 14 : 60))
-      selectedDay = day;
-    if (["early", "late"].includes(initial.get("time"))) filterTime = initial.get("time");
-    if (["paid", "unknown"].includes(initial.get("price"))) filterPrice = initial.get("price");
-    if (["high", "new"].includes(initial.get("rating"))) filterRating = initial.get("rating");
-    if (group !== "schedule" && ["recent", "price"].includes(initial.get("sort"))) sort = initial.get("sort");
-    const pages = Number(initial.get("pages"));
-    if (Number.isSafeInteger(pages) && pages > 1)
-      limit = Math.min(pages, Math.ceil(events.length / pageSize)) * pageSize;
-  }
-  const startSearch = group === "search" && !query && !selectedCat && !selectedDay && !filterTime && !filterPrice && !filterRating;
-  if (startSearch) {
-    current = "home";
+  function restoreRoute() {
+    current = lastPage = "home";
     group = "";
     resetFilters();
+    const initial = new URLSearchParams(location.search);
+    const requested = initial.get("group");
+    const page = initial.get("page");
+    const idea = initial.get("idea");
+    const layer = initial.get("map");
+    if (["events", "places"].includes(layer)) {
+      current = lastPage = "map";
+    } else if (initial.has("q")) {
+      current = "browse";
+      group = "search";
+      query = initial.get("q").slice(0, 160).trim();
+    } else if ((requested !== "cafes" && Object.hasOwn(sections, requested)) || /^cat[0-7]$/.test(requested)) {
+      current = "browse";
+      group = requested;
+    } else if (page === "plans") {
+      current = lastPage = "date";
+    } else if (Object.hasOwn(pageTitles, page)) {
+      current = lastPage = page;
+    }
+    if (page === "cities") showWelcome = true;
+    if (page === "home") showWelcome = false;
+    if (current === "browse") {
+      const category = initial.get("category");
+      if (topics.includes(category) && !inCategory()) chooseTopic(category);
+      const day = Number(initial.get("day"));
+      if (Number.isInteger(day) && day >= calendar.today && day < calendar.today + (group === "schedule" ? 14 : 60))
+        selectedDay = day;
+      if (["early", "late"].includes(initial.get("time"))) filterTime = initial.get("time");
+      if (["paid", "unknown"].includes(initial.get("price"))) filterPrice = initial.get("price");
+      if (["high", "new"].includes(initial.get("rating"))) filterRating = initial.get("rating");
+      if (group !== "schedule" && ["recent", "price"].includes(initial.get("sort"))) sort = initial.get("sort");
+      const pages = Number(initial.get("pages"));
+      if (Number.isSafeInteger(pages) && pages > 1)
+        limit = Math.min(pages, Math.ceil(events.length / pageSize)) * pageSize;
+    }
+    const startSearch = group === "search" && !query && !selectedCat && !selectedDay && !filterTime && !filterPrice && !filterRating;
+    if (startSearch) {
+      current = "home";
+      group = "";
+      resetFilters();
+    }
+    render(true, false);
+    if (startSearch) openSearch();
+    else if (page === "plans") {
+      history.replaceState(null, "", "/?page=date");
+      lists();
+    } else if (/^[0-3]$/.test(idea)) plan(idea);
   }
-  render();
-  if (startSearch) openSearch();
-  else if (page === "plans") {
-    history.replaceState(null, "", "/?page=date");
-    lists();
-  } else if (/^[0-3]$/.test(idea)) plan(idea);
+  window.addEventListener("popstate", restoreRoute);
+  restoreRoute();
 
   // Drag the active glass highlight between destinations, with native taps as a fallback.
   let dragNav = null,
