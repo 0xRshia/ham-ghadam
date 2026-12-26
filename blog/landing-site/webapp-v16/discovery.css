@@ -1,5 +1,5 @@
 /* Discovery content shares the app's type, appearance and contrast settings. */
-.discovery, #sheet:has(#filters, #eventSearch) {
+.discovery, #sheet:has(#eventSearch) {
   --primary-text: #151517;
   --secondary-text: #58606f;
   --rule: #e6e5e3;
@@ -7,13 +7,13 @@
   --accent-soft: var(--tint);
   color: var(--primary-text);
 }
-[data-theme=night] :is(.discovery, #sheet:has(#filters, #eventSearch)) {
+[data-theme=night] :is(.discovery, #sheet:has(#eventSearch)) {
   --primary-text: var(--ink);
   --secondary-text: var(--muted);
   --rule: #425062;
   --accent-soft: #432d24;
 }
-[data-contrast=more] :is(.discovery, #sheet:has(#filters, #eventSearch)) {
+[data-contrast=more] :is(.discovery, #sheet:has(#eventSearch)) {
   --secondary-text: var(--ink);
   --rule: var(--muted);
 }
@@ -89,7 +89,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 .collection .listing { flex: 0 0 200px; }
 .browseLinks { margin-block: 72px; justify-content: center; gap: 16px; flex-wrap: wrap; }
 .browseLinks a, .moreResults { min-height: 48px; border-radius: 14px; padding-inline: 24px; gap: 8px; font-weight: 600; font-size: .9rem; }
-.browseLinks a:first-child, .moreResults, .topicStrip button:first-child, .dayStrip [aria-pressed=true], #filters .primary, #filters input:checked + span { background: var(--primary-text); color: var(--paper); }
+.browseLinks a:first-child, .moreResults, .topicStrip button:first-child, .dayStrip [aria-pressed=true] { background: var(--primary-text); color: var(--paper); }
 .browseLinks a:last-child { border: 1px solid var(--rule); }
 .moreResults { display: block; margin: 40px auto; }
 
@@ -155,13 +155,12 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 #sheet:has(#eventSearch) .sheetHead small { display: block; color: var(--accent); font-size: .75rem; font-weight: 580; }
 #sheet:has(#eventSearch) .sheetHead h2 { font-size: 1.35rem; font-weight: 780; margin-top: 2px; }
 #sheet:has(#eventSearch) .sheetHead .circle { background: transparent; border: 0; }
-#sheet:has(#eventSearch) .sheetHead .circle:focus-visible { outline: none; }
-#sheet:has(#eventSearch) .sheetHead .circle:focus-visible svg { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+#sheet:has(#eventSearch) .sheetHead .circle:focus-visible { outline: none; background: var(--accent-soft); color: var(--accent); }
 #sheet:has(#eventSearch) .inside { padding: 0; min-height: 0; display: flex; flex-direction: column; flex: 1; }
 #eventSearch { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 14px var(--gutter); border-bottom: 1px solid var(--rule); }
 #eventSearch label, #eventSearch button { display: flex; align-items: center; border-radius: 16px; height: 52px; }
 #eventSearch label { grid-area: 1 / 1; border: 1px solid var(--rule); padding-inline: 14px 0; gap: 8px; color: var(--secondary-text); }
-#eventSearch label:focus-within { border-color: var(--primary-text); }
+#eventSearch label:focus-within { border-color: var(--accent); }
 #q { width: 100%; min-width: 0; height: 100%; border: 0; padding: 0; padding-inline-end: 10px; background: transparent; color: var(--primary-text); outline: none; font-size: 1rem; }
 #q:not(:placeholder-shown) { padding-inline-end: 44px; }
 #q::placeholder { color: var(--secondary-text); opacity: 1; }
@@ -170,10 +169,6 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 #eventSearch .clearQuery { grid-area: 1 / 1; justify-self: end; width: 44px; height: 44px; position: relative; }
 #eventSearch button[type=submit] { background: var(--primary-text); color: var(--paper); width: 64px; }
 .searchContent { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 20px var(--gutter) calc(24px + env(safe-area-inset-bottom)); }
-.searchContent .topicIndex a { position: relative; overflow: hidden; padding: 10px; padding-inline-end: 44%; min-height: 78px; font-size: .82rem; }
-.searchContent .topicIndex img { position: absolute; inset: 0 auto 0 0; width: 46%; height: 100%; object-fit: cover; mask-image: linear-gradient(to right, black 68%, transparent); }
-.searchContent .topicIndex img[src="assets/idea1.webp"] { object-position: 18% center; }
-.searchContent .topicIndex small { font-size: .65rem; }
 .searchContent :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .recentSearches { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .recentSearches h2, .recentSearches div { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
@@ -198,7 +193,7 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 }
 @media (max-width: 359px) {
   #searchSuggestions span { width: 54px; }
-  #searchSuggestions a, .searchContent .topicIndex a { font-size: .775rem; }
+  #searchSuggestions a { font-size: .775rem; }
   #eventSearch button[type=submit] { width: 54px; }
   #q::placeholder { font-size: .83rem; }
 }
@@ -212,10 +207,19 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 .browseTitle .circle { border-color: var(--rule); }
 .topicIndex h2, .suggestions { font-weight: 660; font-size: 1rem; margin-bottom: 12px; }
 .topicIndex > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.topicIndex a { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 12px; min-height: 68px; border-radius: 16px; background: #ffe6d6; color: #151517; font-size: .875rem; }
+.topicIndex a {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-height: 78px; padding: 10px 12px; border-radius: 16px;
+  background: #ffe6d6; color: #151517; font-size: .82rem;
+}
+.topicIndex span { display: grid; gap: 3px; }
+.topicIndex :is(img, svg) { width: clamp(36px, 12vw, 48px); height: auto; object-fit: contain; }
+.topicIndex svg { color: #d65b22; }
+@media (hover: hover) and (pointer: fine) {
+  .topicIndex a:hover { box-shadow: var(--shadow); }
+}
 .topicIndex a:nth-child(4n+2), .topicIndex a:nth-child(4n+3) { background: #eee5d5; }
 .topicIndex a:nth-child(3n), .topicIndex a:nth-child(5n) { background: #e8e5f7; }
-.topicIndex a:hover { outline: 1px solid var(--primary-text); }
 .topicIndex small { font-size: .7rem; color: #444c50; }
 [data-theme=night] .topicIndex a { background: var(--bg); color: var(--ink); }
 [data-theme=night] .topicIndex small { color: var(--muted); }
@@ -260,24 +264,19 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 .listingRow p { font-size: .795rem; margin: 0; line-height: 1.3rem; }
 .listingRow strong { margin-top: auto; font-size: .9rem; font-weight: 570; }
 
-/* Filter sheet */
-#sheet:has(#filters) .inside { padding: 0 20px; }
-#sheet:has(#filters) .sheetHead { border-bottom: 1px solid var(--rule); }
-#filters { display: flex; flex-direction: column; }
-#filters fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 22px 0 0; }
-#filters legend { padding: 0; margin-bottom: 12px; font-weight: 650; }
-#filters fieldset label { position: relative; cursor: pointer; }
-#filters input { position: absolute; opacity: 0; }
-#filters input + span { display: block; padding: 8px 14px; font-size: .85rem; border-radius: 22px; border: 1px solid var(--rule); }
-#filters input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-#filters .actions { grid-template-columns: minmax(0, 1fr) auto; margin-top: auto; padding-block: 16px max(16px, env(safe-area-inset-bottom)); background: var(--paper); position: sticky; bottom: 0; }
-#filters .field:last-of-type { margin-bottom: 24px; }
-#filters .secondary { color: var(--primary-text); border-color: var(--rule); }
-@media (min-width: 760px) {
-  #sheet[open]:has(#filters) { width: 420px; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: 0; display: flex; flex-direction: column; }
-  #sheet:has(#filters) .inside { flex: 1; display: flex; }
-  #filters { width: 100%; }
+/* Results use the shared map sheet, with additional catalog filters. */
+.resultFilterMore { margin-top: 12px; }
+.resultFilterMore summary {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 44px; cursor: pointer; font-size: .95rem; font-weight: 650;
 }
+.resultFilterMore summary::-webkit-details-marker { display: none; }
+.resultFilterMore[open] summary svg { transform: rotate(180deg); }
+.resultFilterMore .split { margin-bottom: 16px; }
+.resultFilterMore .field { margin-top: 0; font-size: .875rem; }
+.resultFilterMore select { border-radius: 24px; padding-inline: 12px 32px; }
+.resultFilterMore :focus-visible { outline-color: var(--orange); }
+
 @media (max-width: 1050px) {
   .resultGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .listingRow .uniform { width: 96px; }
@@ -335,6 +334,6 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
   .listingRow .uniform { width: 86px; }
   .listingRow .listingBody { font-size: .87rem; }
   .weeklyTitle a { font-size: .72rem; }
-  .topicIndex a { padding-inline: 9px; }
+  .topicIndex a { padding-inline: 9px; font-size: .775rem; }
   .collectionTitle h2 { font-size: 1rem; }
 }

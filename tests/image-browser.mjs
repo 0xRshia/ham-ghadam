@@ -259,7 +259,36 @@ try {
     await page.locator("#searchTopics").waitFor();
     assert.equal(await page.locator(".suggestions svg").first().evaluate(svg => getComputedStyle(svg).color), "rgb(255, 129, 66)");
     assert.equal(await page.locator("#sheet .sheetHead button").evaluate(button => getComputedStyle(button).borderWidth), "0px");
+    const closeSearch = page.locator("#sheet .sheetHead button");
+    await closeSearch.focus();
+    assert.ok(await closeSearch.evaluate(button => [button, button.querySelector("svg")]
+      .every(node => getComputedStyle(node).outlineStyle === "none")));
+    const booksTopic = page.locator('.topicIndex a[href="/?q=&category=cat3"]');
+    await booksTopic.hover();
+    assert.equal(await booksTopic.evaluate(link => getComputedStyle(link).outlineStyle), "none");
+    assert.ok(await booksTopic.locator("img").evaluate(async img => {
+      await img.decode();
+      return img.getAttribute("src") === "/map-discovery/books.webp" && getComputedStyle(img).objectFit === "contain";
+    }));
+    await booksTopic.click();
+    const filters = page.locator('.topicStrip [data-do="filters"]');
+    await filters.click();
+    const resultsDialog = page.getByRole("dialog", { name: "فیلتر نتیجه‌ها" });
+    assert.ok(await resultsDialog.getByRole("radio", { name: "کتاب", exact: true }).isChecked());
+    assert.ok(await resultsDialog.locator(".map-filter-fields").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await resultsDialog.locator("summary").click();
+    await resultsDialog.locator('[name="day"]').selectOption({ index: 1 });
+    await resultsDialog.getByRole("button", { name: "اعمال فیلترها (۰)" }).waitFor();
+    await resultsDialog.getByRole("radio", { name: "فردا", exact: true }).check();
+    assert.equal(await resultsDialog.locator('[name="day"]').inputValue(), "0");
+    await resultsDialog.getByRole("button", { name: "اعمال فیلترها (۲)" }).click();
+    assert.equal(new URL(page.url()).searchParams.get("when"), "tomorrow");
+    assert.equal(await page.locator("#results .listing").count(), 2);
+    await filters.click();
+    await resultsDialog.getByRole("button", { name: "پاک کردن" }).click();
+    assert.ok(await resultsDialog.locator('[name="topic"][value=""]').isChecked());
     await page.keyboard.press("Escape");
+    assert.equal(new URL(page.url()).searchParams.get("category"), "cat3", "Cancel discards the reset draft");
     await nav.locator('[data-do="profile"]').click();
     await page.waitForURL(origin + "/account");
     await page.locator('.el-profile-identity').waitFor();
@@ -312,6 +341,19 @@ try {
 
   db.prepare("UPDATE events SET price = 100000 WHERE id = ?").run(portrait.id);
   db.prepare("UPDATE events SET title = 'کارگاه تصویر', price = 300000 WHERE id = ?").run(landscape.id);
+  await page.goto(origin + "/?group=hands");
+  await page.locator('.topicStrip [data-do="filters"]').click();
+  const resultFilters = page.getByRole("dialog", { name: "فیلتر نتیجه‌ها" });
+  assert.equal(await resultFilters.locator(".map-filter-bars i").count(), 24);
+  await resultFilters.getByRole("button", { name: "پاک کردن" }).click();
+  await resultFilters.getByRole("radio", { name: "کمترین قیمت" }).check();
+  await resultFilters.getByRole("slider", { name: "حداکثر قیمت به تومان" }).press("ArrowLeft");
+  await resultFilters.getByRole("button", { name: "اعمال فیلترها (۱)" }).click();
+  await page.reload();
+  await page.locator(`#results .listing a[href="/events/${portrait.id}"]`).waitFor();
+  assert.equal(await page.locator("#results .listing").count(), 1);
+  assert.equal(await page.locator("#sortBy").inputValue(), "price");
+  console.log("PASS topic icons, result filters, draft count, reset, cancel and restored price range");
   for (const [pathname, posterSelector, frameSelector] of [
     ["/?map=places", ".mapEventInfo", ".mapEventPoster"],
     ["/map", ".el-map-result-list .el-event-image", ".el-map-drawer .el-event-image"],

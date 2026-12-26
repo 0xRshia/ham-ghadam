@@ -50,7 +50,20 @@ export function inMapPriceRange(price, { min, max }) {
 }
 
 /** @param {{filters: MapFilters, prices: number[], city: string, count: (filters: MapFilters) => number, apply: (filters: MapFilters) => void}} options */
-export function openMapEventFilters({ filters, prices, city, count, apply }) {
+export function openMapEventFilters(options) {
+  return openEventFilterDialog({
+    ...options,
+    title: "فیلترهای نقشه",
+    defaults: initialMapFilters,
+    topics: mapTopics,
+    sortOptions: sorts,
+    topicIcon: value => `<img src="/map-discovery/${value}.webp" width="24" height="24" alt="">`,
+  });
+}
+
+export function openEventFilterDialog({
+  title, defaults, filters, prices, city, count, apply, topics, topicIcon, sortOptions, moreFields,
+}) {
   let draft = { ...filters };
   const maxPrice = prices.reduce((max, price) => Math.max(max, price), Math.max(draft.min ?? 0, draft.max ?? 0));
   const step = maxPrice >= 10000 ? 1000 : 1;
@@ -62,26 +75,26 @@ export function openMapEventFilters({ filters, prices, city, count, apply }) {
   const peak = Math.max(...bins, 1);
   const dialog = document.createElement("dialog");
   dialog.className = "map-filter-dialog";
-  dialog.setAttribute("aria-label", "فیلترهای نقشه");
+  dialog.setAttribute("aria-label", title);
   const choices = (name, label, options) => `<fieldset>
     <legend>${label}</legend><div class="map-filter-choices" data-options="${name}">
       ${options.map(([value, nameLabel]) => `<label class="map-filter-choice">
         <input type="radio" name="${name}" value="${value}">
-        ${name === "topic" ? `<img src="/map-discovery/${value}.webp" width="24" height="24" alt="">` : ""}
+        ${name === "topic" ? topicIcon(value) : ""}
         <span>${nameLabel}</span>
       </label>`).join("")}
     </div></fieldset>`;
   dialog.innerHTML = `
     <header class="map-filter-header">
-      <h2>فیلترهای نقشه</h2>
+      <h2>${title}</h2>
       <button type="button" class="map-filter-close" aria-label="بستن" autofocus>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
     </header>
     <form>
       <div class="map-filter-fields">
-        ${choices("topic", "موضوع", mapTopics)}
-        ${choices("sort", "مرتب‌سازی", sorts)}
+        ${choices("topic", "موضوع", topics)}
+        ${sortOptions.length ? choices("sort", "مرتب‌سازی", sortOptions) : ""}
         ${choices("when", "زمان برگزاری", times)}
         <fieldset class="map-filter-price">
           <legend>بازهٔ قیمت</legend>
@@ -94,6 +107,7 @@ export function openMapEventFilters({ filters, prices, city, count, apply }) {
           </div>` : ""}
           <p class="map-filter-price-help"></p>
         </fieldset>
+        ${moreFields ? moreFields(choices) : ""}
       </div>
       <footer class="map-filter-actions">
         <button type="submit" class="map-filter-apply" aria-live="polite"></button>
@@ -119,34 +133,46 @@ export function openMapEventFilters({ filters, prices, city, count, apply }) {
       range.style.setProperty("--low", lower.valueAsNumber / ceiling * 100 + "%");
       range.style.setProperty("--high", upper.valueAsNumber / ceiling * 100 + "%");
     }
-    summary.textContent = draft.min === null
-      ? draft.max === null ? "همهٔ قیمت‌ها" : "تا " + amount(draft.max)
-      : draft.max === null ? "از " + amount(draft.min) : number.format(draft.min) + " تا " + amount(draft.max);
+    if (draft.price === "unknown") summary.textContent = "قیمت اعلام نشده";
+    else if (draft.min !== null && draft.max !== null)
+      summary.textContent = number.format(draft.min) + " تا " + amount(draft.max);
+    else if (draft.min !== null) summary.textContent = "از " + amount(draft.min);
+    else if (draft.max !== null) summary.textContent = "تا " + amount(draft.max);
+    else summary.textContent = draft.price === "paid" ? "پولی" : "همهٔ قیمت‌ها";
     submit.textContent = "اعمال فیلترها (" + number.format(count(draft)) + ")";
   }
   function selectDraft() {
+    const hasRange = draft.min !== null || draft.max !== null;
     for (const choice of form.querySelectorAll('input[type="radio"]')) {
-      choice.checked = draft[choice.name] === choice.value;
+      const overridden = (choice.name === "when" && draft.day) || (choice.name === "price" && hasRange);
+      choice.checked = !overridden && draft[choice.name] === choice.value;
     }
+    for (const select of form.querySelectorAll("select")) select.value = String(draft[select.name]);
     update();
   }
   form.addEventListener("input", (event) => {
     const input = event.target;
     if (input === lower || input === upper) {
+      if (draft.price) draft.price = "";
       if (input === lower) {
         draft.min = Math.min(lower.valueAsNumber, upper.valueAsNumber - step) || null;
       } else {
         const value = Math.max(upper.valueAsNumber, lower.valueAsNumber + step);
         draft.max = value === ceiling ? null : value;
       }
+    } else if (input.name === "day") {
+      draft.day = Number(input.value);
+      if (draft.day) draft.when = "";
     } else {
       draft[input.name] = input.value;
+      if (input.name === "when" && "day" in draft) draft.day = 0;
+      if (input.name === "price") draft.min = draft.max = null;
     }
-    update();
+    selectDraft();
   });
   form.addEventListener("reset", (event) => {
     event.preventDefault();
-    draft = { ...initialMapFilters };
+    draft = { ...defaults };
     selectDraft();
   });
   form.addEventListener("submit", (event) => {
@@ -155,6 +181,12 @@ export function openMapEventFilters({ filters, prices, city, count, apply }) {
     apply(draft);
   });
   dialog.querySelector(".map-filter-close").onclick = () => dialog.close();
+  dialog.addEventListener("click", event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)
+      dialog.close();
+  });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
   selectDraft();

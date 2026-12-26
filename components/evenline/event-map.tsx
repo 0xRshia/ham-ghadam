@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type * as Leaflet from "leaflet";
 import Image from "next/image";
-import "@/public/map-discovery/filters.css";
+import "@/blog/landing-site/webapp-v16/filters.css";
 import { AppLink, useAppNavigate } from "@/components/event/app-navigation";
 import { Home, ChevronUp, ChevronDown, Search } from "lucide-react";
 import { useVenueFavorites } from "@/hooks/use-venue-favorites";
@@ -30,7 +30,7 @@ import { VenueFilters } from "./venue-filters";
 import { VenueResults } from "./venue-results";
 import { clampMapPadding, mapDrawerHeights, mapFitPadding, mapRadiusPixels } from "@/lib/map-layout";
 import { nextScheduleDay, tehranDay } from "@/lib/event-schedule";
-import { countMapFilters, eventMapTopic, initialMapFilters, inMapPriceRange, mapDayOffsets, mapTopics, openMapEventFilters } from "@/public/map-discovery/filters.js";
+import { countMapFilters, eventMapTopic, initialMapFilters, inMapPriceRange, mapDayOffsets, mapTopics, openMapEventFilters } from "@/blog/landing-site/webapp-v16/filters.js";
 
 type Point = { lat: number; lng: number };
 type LocatedMapMarker = MapMarkerItem & Point;
