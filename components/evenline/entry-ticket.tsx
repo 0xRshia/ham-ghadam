@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { TicketList } from "./ticket-list";
 import { useResource } from "@/hooks/use-resource";
 import { Button, ErrorState, LoadingState } from "./primitives";
 import styles from "./entry-ticket.module.css";
@@ -283,10 +282,6 @@ export function EntryTicketCollection({ tickets, initialIndex = 0 }: { tickets: 
       <EntryTicketCard key={current.id} ticket={current} />
     </div>
   );
-}
-
-export function ProfileEntryTickets() {
-  return <TicketList embedded />;
 }
 
 export function EntryTicketBody({ empty }: { empty: React.ReactNode }) {

@@ -18,12 +18,23 @@ export type MapMarkerItem = {
 };
 
 type Point = { lat: number; lng: number };
+export type MapOrigin = Point & { label: string };
+
+export function createMapOrigin(origin: MapOrigin) {
+  const dot = document.createElement("span");
+  dot.className = "el-map-origin";
+  dot.dataset.manual = String(origin.label === copy.mapPoint);
+  dot.setAttribute("role", "img");
+  dot.setAttribute("aria-label", origin.label === copy.currentLocation ? copy.locationShort : origin.label);
+  return dot;
+}
+
 const categoryMarkers: Record<string, { source: string; color: string }> = {
   music: { source: "/icons/vuesax/music.svg", color: "#16b8a6" },
   art: { source: "/icons/vuesax/brush.svg", color: "#ff8142" },
   books: { source: "/icons/vuesax/book.svg", color: "#8b6ef3" },
   games: { source: "/icons/vuesax/game.svg", color: "#409be8" },
-  coffee: { source: "/icons/vuesax/coffee.svg", color: "#e49349" },
+  coffee: { source: "/icons/vuesax/coffee.svg", color: "#FF8142" },
 };
 const defaultMarker = { source: "/icons/vuesax/location.svg", color: "#ff8142" };
 const defaultVenueMarker = { ...defaultMarker, label: "کافه یا رستوران" };
@@ -47,7 +58,7 @@ function addPhoto(badge: HTMLElement, item: MapMarkerItem) {
   const photo = document.createElement("img");
   photo.alt = "";
   photo.width = 48;
-  photo.height = 48;
+  photo.height = item.kind === "venue" ? 48 : 68;
   photo.draggable = false;
   photo.decoding = "async";
   photo.loading = "lazy";

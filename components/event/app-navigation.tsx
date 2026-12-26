@@ -16,8 +16,13 @@ export function AppNavigation({ children }: { children: ReactNode }) {
 
   const navigate = useCallback<Navigate>((href, options = {}) => {
     const target = new URL(href, window.location.href);
-    if (target.origin !== window.location.origin) {
-      window.location.assign(target.href);
+    // The proxy serves discovery only for document requests. An RSC fetch for
+    // home (including the /events redirect) would mount the legacy catalog.
+    const discovery = (target.pathname === "/" && !target.searchParams.get("layout"))
+      || (target.pathname === "/events" && target.searchParams.get("view") !== "all");
+    if (target.origin !== window.location.origin || discovery) {
+      if (options.replace) window.location.replace(target.href);
+      else window.location.assign(target.href);
       return;
     }
     const destination = target.pathname + target.search + target.hash;

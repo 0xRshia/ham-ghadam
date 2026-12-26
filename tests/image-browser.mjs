@@ -128,10 +128,10 @@ try {
   await page.locator(".el-event-feature").first().waitFor();
   const tiles = page.locator(".el-category-list button");
   assert.equal(await tiles.count(), 7);
-  const profile = page.getByRole("link", { name: "پروفایل", exact: true });
+  const profile = page.locator("header").getByRole("link", { name: "پروفایل", exact: true });
   assert.equal(await profile.getAttribute("href"), "/account");
   assert.deepEqual(await page.locator(".el-navigation a").evaluateAll(links => links.map(link => link.getAttribute("href"))),
-    ["/", "/cafes", "/date-night", "/map"]);
+    ["/", "/?q=", "/?map=events", "/account"]);
   for (const width of [1280, 720, 375, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const layout = await tiles.evaluateAll(buttons => ({
@@ -168,6 +168,297 @@ try {
   await books.waitFor();
   await profile.click();
   await page.waitForURL(origin + "/account");
+  await page.locator('.el-navigation a[href="/account"][aria-current="page"]').waitFor();
+  await page.locator('.el-profile-identity').waitFor();
+  assert.ok(await page.locator(".el-navigation a").evaluateAll(links =>
+    links.every(link => link.getBoundingClientRect().left >= links.at(-1).getBoundingClientRect().left)));
+  assert.equal(await page.getByRole("link", { name: "ورود / ثبت‌نام" }).getAttribute("href"), "/login?next=%2Faccount");
+  await page.locator('.el-navigation a[href="/?map=events"]').click();
+  await page.waitForURL(origin + "/map");
+  await page.goBack();
+  await page.locator(".el-profile-identity").waitFor();
+
+  // Serve the same static files as the discovery proxy while keeping the local Node API.
+  await page.route(origin + "/webapp-v16/**", route =>
+    route.fulfill({ path: "blog/landing-site" + new URL(route.request().url()).pathname }));
+  await page.route(url => url.origin === origin && url.pathname === "/", route => {
+    const request = route.request();
+    const params = new URL(request.url()).searchParams;
+    if (!request.isNavigationRequest() || params.has("_rsc") || params.has("layout")) return route.continue();
+    return route.fulfill({ path: "blog/landing-site/webapp-v16/index.html" });
+  });
+  // Start without the legacy introduction flag. A router request for home would
+  // load the old catalog and immediately send this visitor to /map?intro=1.
+  await page.evaluate(() => localStorage.removeItem("hg_map_introduction_completed"));
+  await page.locator('.el-navigation a[href="/?map=events"]').click();
+  await page.locator(".mapPanel.eventMap").waitFor();
+  await page.locator(".map-tools a").click();
+  await page.locator(".el-map-empty").waitFor();
+  await page.locator(".el-map-home").click();
+  await page.locator(".cityWelcome").waitFor();
+  assert.equal(page.url(), origin + "/");
+  await page.locator('#cityChoices [data-do="setCity:تهران"]').click();
+  await page.locator(".homeTopics").waitFor();
+  await page.locator('#nav [data-do="go:map"]').click();
+  await page.locator(".mapPanel.eventMap").waitFor();
+  assert.equal(page.url(), origin + "/?map=events");
+  await page.goBack();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/");
+  await page.goForward();
+  await page.locator(".mapPanel.eventMap").waitFor();
+  await page.locator('.pageTitle [data-do="back"]').click();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/");
+  await page.goto(origin + "/?map=events");
+  await page.locator('#nav [data-do="go:home"]').click();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/", "Direct map links return to discovery without assuming a previous home entry");
+  await page.goto(origin + "/map?intro=1");
+  await page.locator('.el-map-city option[value="تهران"]').waitFor({ state: "attached" });
+  await page.locator(".el-map-home").click();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("hg_map_introduction_completed")), "1");
+  await page.goBack();
+  await page.locator(".homeTopics").waitFor();
+  assert.equal(page.url(), origin + "/", "Skipping the introduction replaces its history entry");
+  await page.goto(origin + "/map?layout=v2");
+  await page.locator(".el-map-empty").waitFor();
+  await page.locator(".el-map-home").click();
+  await page.locator(".el-catalog-v2").waitFor();
+  assert.equal(page.url(), origin + "/?layout=v2", "Explicit layout links still open their requested catalog");
+  console.log("PASS profile map tab, full map home, discovery Back and Forward without legacy onboarding");
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(origin + "/?page=home");
+    const nav = page.locator(width < 960 ? "#nav" : ".deskBar nav");
+    await nav.locator("button").first().waitFor();
+    assert.deepEqual(await nav.locator("button").allTextContents(), ["خانه", "جست‌وجو", "نقشه", "پروفایل"]);
+    assert.ok(await nav.locator("button").evaluateAll(buttons =>
+      buttons.every(button => button.getBoundingClientRect().left >= buttons.at(-1).getBoundingClientRect().left)));
+    const topics = page.locator(".homeTopics");
+    await topics.waitFor();
+    assert.equal(await topics.locator("li").count(), 9);
+    assert.ok(await topics.evaluate(section => section.previousElementSibling.id === "banner"
+      && section.nextElementSibling.classList.contains("weeklyTitle")));
+    assert.ok(await topics.locator("li").evaluateAll(items =>
+      items.every(item => item.querySelector("b").getBoundingClientRect().width <= item.clientWidth - 6)));
+    if (width === 320) {
+      assert.ok(await page.locator(".homeTopics ul, .collection .rail").evaluateAll(rails => rails.every(rail => {
+        const bounds = rail.getBoundingClientRect();
+        return bounds.left === 0 && bounds.right === innerWidth && document.documentElement.scrollWidth === innerWidth;
+      })), "Mobile carousels extend to both viewport edges");
+    }
+    const dockLayout = dock => {
+      const { width, height, bottom } = dock.getBoundingClientRect();
+      return [width, height, bottom, getComputedStyle(dock).borderRadius,
+        ...[...dock.querySelectorAll("svg path")].map(path => path.getAttribute("d"))];
+    };
+    const homeDock = width === 320 ? await nav.evaluate(dockLayout) : null;
+    await nav.locator('[data-do="search"]').click();
+    await page.locator("#searchTopics").waitFor();
+    assert.equal(await page.locator(".suggestions svg").first().evaluate(svg => getComputedStyle(svg).color), "rgb(255, 129, 66)");
+    assert.equal(await page.locator("#sheet .sheetHead button").evaluate(button => getComputedStyle(button).borderWidth), "0px");
+    const closeSearch = page.locator("#sheet .sheetHead button");
+    await closeSearch.focus();
+    assert.ok(await closeSearch.evaluate(button => [button, button.querySelector("svg")]
+      .every(node => getComputedStyle(node).outlineStyle === "none")));
+    const booksTopic = page.locator('.topicIndex a[href="/?q=&category=cat3"]');
+    await booksTopic.hover();
+    assert.equal(await booksTopic.evaluate(link => getComputedStyle(link).outlineStyle), "none");
+    assert.ok(await booksTopic.locator("img").evaluate(async img => {
+      await img.decode();
+      return img.getAttribute("src") === "/map-discovery/books.webp" && getComputedStyle(img).objectFit === "contain";
+    }));
+    await booksTopic.click();
+    const filters = page.locator('.topicStrip [data-do="filters"]');
+    await filters.click();
+    const resultsDialog = page.getByRole("dialog", { name: "فیلتر نتیجه‌ها" });
+    assert.ok(await resultsDialog.getByRole("radio", { name: "کتاب", exact: true }).isChecked());
+    assert.ok(await resultsDialog.locator(".map-filter-fields").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await resultsDialog.locator("summary").click();
+    await resultsDialog.locator('[name="day"]').selectOption({ index: 1 });
+    await resultsDialog.getByRole("button", { name: "اعمال فیلترها (۰)" }).waitFor();
+    await resultsDialog.getByRole("radio", { name: "فردا", exact: true }).check();
+    assert.equal(await resultsDialog.locator('[name="day"]').inputValue(), "0");
+    await resultsDialog.getByRole("button", { name: "اعمال فیلترها (۲)" }).click();
+    assert.equal(new URL(page.url()).searchParams.get("when"), "tomorrow");
+    assert.equal(await page.locator("#results .listing").count(), 2);
+    await filters.click();
+    await resultsDialog.getByRole("button", { name: "پاک کردن" }).click();
+    assert.ok(await resultsDialog.locator('[name="topic"][value=""]').isChecked());
+    await page.keyboard.press("Escape");
+    assert.equal(new URL(page.url()).searchParams.get("category"), "cat3", "Cancel discards the reset draft");
+    await nav.locator('[data-do="profile"]').click();
+    await page.waitForURL(origin + "/account");
+    await page.locator('.el-profile-identity').waitFor();
+    if (homeDock) {
+      const dock = page.locator(".el-navigation");
+      assert.deepEqual(await dock.evaluate(dockLayout), homeDock, "Profile matches the discovery dock and icons");
+      assert.ok(await dock.evaluate(node => Math.abs(node.querySelector(".lens").getBoundingClientRect().left -
+        node.querySelector('[aria-current="page"]').getBoundingClientRect().left) < 1));
+    }
+    await page.locator('a[href="/?page=plans"]').click();
+    await page.locator(".savedPlans").waitFor();
+  }
+  console.log("PASS guest profile, leftmost mobile and desktop navigation, orange search and saved plans");
+
+  const settings = await page.goto(origin + "/settings");
+  const initiallyDisabled = await page.evaluate(html => new DOMParser().parseFromString(html, "text/html")
+    .querySelector('input[role="switch"]')?.disabled, await settings.text());
+  assert.equal(initiallyDisabled, true, "The contrast switch must not accept changes before hydration");
+  await page.getByRole("switch").check();
+  await page.goto(origin + "/?page=home");
+  assert.equal(await page.locator("html").getAttribute("data-contrast"), "more");
+  console.log("PASS contrast becomes interactive after hydration and persists in discovery");
+
+  // Exercise the same discovery document and API with external tiles blocked.
+  db.prepare("UPDATE events SET city = 'شیراز', lat = 29.59, lng = 52.58 WHERE id = ?").run(portrait.id);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/?map=events");
+  await page.locator('#mapEvents .mapEventRow small').waitFor();
+  assert.equal(await page.locator(".posterPin").count(), 0, "No invented coordinates");
+  await page.locator(".mapCity").click();
+  await page.locator('[data-do="setCity:شیراز"]').click();
+  const marker = page.locator(".posterPin[aria-pressed=true]");
+  await marker.waitFor();
+  assert.equal(await page.locator(".mapEventInfo").getAttribute("href"), "/events/" + portrait.id);
+  assert.ok(await marker.locator("img").evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+  db.prepare("UPDATE events SET city = 'شیراز', lat = 29.59, lng = 52.58 WHERE id = ?").run(landscape.id);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await marker.locator("b").filter({ hasText: "۲" }).waitFor();
+  await marker.tap();
+  await page.locator(`#mapEvents .mapEventRow[aria-current=true] a[href="/events/${landscape.id}"]`).waitFor();
+  assert.equal(await page.locator("#mapEvents .mapEventRow").count(), 2);
+  const isA4 = node => {
+    const { width, height } = node.getBoundingClientRect();
+    return Math.abs(height / width - Math.SQRT2) < 0.02;
+  };
+  // Cycling the cluster replaces the previous poster on the next animation frame.
+  await marker.locator(`img[src*="${landscape.mediaId}"]`).waitFor();
+  assert.ok(await marker.evaluate(isA4));
+  assert.ok(await page.locator(".mapEventPoster").first().evaluate(isA4));
+
+  db.prepare("UPDATE events SET price = 100000 WHERE id = ?").run(portrait.id);
+  db.prepare("UPDATE events SET title = 'کارگاه تصویر', price = 300000 WHERE id = ?").run(landscape.id);
+  await page.goto(origin + "/?group=hands");
+  await page.locator('.topicStrip [data-do="filters"]').click();
+  const resultFilters = page.getByRole("dialog", { name: "فیلتر نتیجه‌ها" });
+  assert.equal(await resultFilters.locator(".map-filter-bars i").count(), 24);
+  await resultFilters.getByRole("button", { name: "پاک کردن" }).click();
+  await resultFilters.getByRole("radio", { name: "کمترین قیمت" }).check();
+  await resultFilters.getByRole("slider", { name: "حداکثر قیمت به تومان" }).press("ArrowLeft");
+  await resultFilters.getByRole("button", { name: "اعمال فیلترها (۱)" }).click();
+  await page.reload();
+  await page.locator(`#results .listing a[href="/events/${portrait.id}"]`).waitFor();
+  assert.equal(await page.locator("#results .listing").count(), 1);
+  assert.equal(await page.locator("#sortBy").inputValue(), "price");
+  console.log("PASS topic icons, result filters, draft count, reset, cancel and restored price range");
+  for (const [pathname, posterSelector, frameSelector] of [
+    ["/?map=places", ".mapEventInfo", ".mapEventPoster"],
+    ["/map", ".el-map-result-list .el-event-image", ".el-map-drawer .el-event-image"],
+  ]) {
+    await page.goto(origin + pathname);
+    await page.locator(posterSelector).first().waitFor();
+    assert.ok(await page.locator(frameSelector).first().evaluate(isA4));
+    assert.equal(await page.getByRole("button", { name: /کافه.*رستوران/ }).count(), 0);
+    const filter = page.getByRole("button", { name: /^فیلترهای نقشه/ });
+    await filter.click();
+    const dialog = page.getByRole("dialog", { name: "فیلترهای نقشه" });
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('[name="topic"]').count(), 9);
+    assert.equal(await dialog.locator(".map-filter-bars i").count(), 24);
+    await dialog.getByRole("radio", { name: "کارگاه‌ها", exact: true }).check();
+    await dialog.getByRole("radio", { name: "فردا", exact: true }).check();
+    const applyOne = dialog.getByRole("button", { name: "اعمال فیلترها (۱)" });
+    await applyOne.click();
+    await page.locator(`${posterSelector}[href="/events/${landscape.id}"]`).waitFor();
+    assert.equal(await page.locator(posterSelector).count(), 1);
+    await filter.click();
+    await dialog.getByRole("button", { name: "پاک کردن" }).click();
+    await dialog.getByRole("button", { name: "اعمال فیلترها (۲)" }).waitFor();
+    await dialog.getByRole("radio", { name: "ارزان‌ترین", exact: true }).check();
+    const max = dialog.getByRole("slider", { name: "حداکثر قیمت به تومان" });
+    await max.focus();
+    await page.keyboard.press("ArrowLeft");
+    await applyOne.click();
+    await page.locator(`${posterSelector}[href="/events/${portrait.id}"]`).waitFor();
+    assert.equal(await page.locator(posterSelector).count(), 1);
+  }
+  console.log("PASS both maps: illustrated filters, live price range, Tehran date, reset, A4 posters and venue switch removal");
+  await page.context().setGeolocation({ latitude: 29.59, longitude: 52.58 });
+  await page.context().grantPermissions(["geolocation"], { origin });
+  await page.locator(".el-map-mode").click();
+  await page.locator(".el-map-locate").click();
+  await page.locator(".el-map-drawer-actions .el-button-primary").click();
+  await page.locator(".el-search-events .el-event-distance").first().waitFor();
+  assert.equal(page.url(), origin + "/events?view=all", "Coordinates stay in memory when confirming a location");
+  await page.locator('.el-header a[href="/"]').click();
+  await page.locator(".homeTopics").waitFor();
+  console.log("PASS location confirmation retains distances and the results header returns to discovery");
+
+  // Keep the map SDK and real location API, with an empty local style and simulated positions.
+  await page.route("https://tiles.openfreemap.org/styles/**", route => route.fulfill({
+    json: { version: 8, sources: {}, layers: [{ id: "background", type: "background" }] },
+  }));
+  db.prepare("UPDATE events SET city='تهران', lat=35.714, lng=51.395 WHERE id=?").run(portrait.id);
+  db.prepare("UPDATE events SET lat=35.708, lng=51.403 WHERE id=?").run(landscape.id);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.context().setGeolocation({ latitude: 35.71, longitude: 51.402 });
+  await page.context().clearPermissions();
+  await page.context().grantPermissions([], { origin });
+  await page.goto(origin + "/?map=events");
+  await page.locator(".myLocation").click();
+  await page.locator("#message.visible").filter({ hasText: "موقعیتت در دسترس نیست" }).waitFor();
+  assert.equal(await page.locator(".mapOrigin").isVisible(), false);
+  await page.locator(".chooseLocation").click();
+  await page.locator("#surface").tap({ position: { x: 98, y: 223 } });
+  await page.keyboard.press("ArrowRight");
+  await page.locator(".confirmLocation").click();
+  await page.locator(".mapOrigin.manual").waitFor();
+  assert.equal(await page.locator(".mapEventPlace b").count(), 2, "A manual location spans cities without geolocation");
+  await page.context().grantPermissions(["geolocation"], { origin });
+  await page.locator(".myLocation").click();
+  await page.locator('.mapOrigin[aria-label="موقعیت من"]').waitFor();
+  assert.equal(await page.locator(".mapEventInfo").first().getAttribute("href"), "/events/" + landscape.id);
+  const firstDistance = await page.locator(".mapEventPlace b").first().innerText();
+  assert.match(firstDistance, /۰٫۲ کیلومتر/);
+  await page.locator(".chooseLocation").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".mapEventPlace b").first().innerText(), firstDistance);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("hg.city"))), "شیراز");
+  assert.equal(page.url(), origin + "/?map=events");
+  const singleLine = credit => {
+    const links = [...credit.querySelectorAll("a")];
+    return links.length === 3 && links.every(link => link.getClientRects().length === 1 &&
+      link.getBoundingClientRect().top === links[0].getBoundingClientRect().top &&
+      link.getBoundingClientRect().right <= innerWidth) &&
+      getComputedStyle(credit).backgroundColor === "rgba(0, 0, 0, 0)";
+  };
+  await page.locator(".live-map .credit").waitFor();
+  assert.ok(await page.locator(".credit").evaluate(singleLine));
+
+  await page.goto(origin + "/map");
+  await page.locator(".el-map-result-list").waitFor();
+  assert.equal(await page.locator(".el-map-origin").count(), 0, "Opening the map does not request location");
+  await page.locator(".el-map-locate").click();
+  await page.locator('.el-map-origin[aria-label="موقعیت من"]').waitFor();
+  assert.ok(await page.locator(".maplibregl-ctrl-attrib").evaluate(singleLine));
+  assert.equal(await page.locator(".el-map-result-list .el-event-image").first().getAttribute("href"), "/events/" + landscape.id);
+  const nearest = page.locator(".el-map-drawer .el-event-distance").first();
+  assert.match(await nearest.innerText(), /۰٫۲ کیلومتر/);
+  await page.locator(".el-map-results-heading button").click();
+  assert.match(await nearest.innerText(), /۰٫۲ کیلومتر/, "Fit-all keeps distances anchored to the device");
+  await page.locator(".el-map-mode").click();
+  await page.getByRole("button", { name: "انصراف", exact: true }).click();
+  await page.locator('.el-map-origin[aria-label="موقعیت من"]').waitFor();
+  assert.match(await nearest.innerText(), /۰٫۲ کیلومتر/);
+  await page.locator(".el-map-mode").click();
+  await page.locator(".el-map-canvas canvas").tap({ position: { x: 92, y: 200 } });
+  await page.locator(".el-map-drawer-actions .el-text-action").click();
+  await page.locator('.el-map-origin[data-manual="true"]').waitFor();
+  assert.equal(page.url(), origin + "/map");
+  console.log("PASS permission denial, precise and manual origins, distance ordering and transparent single-line credits on both maps");
   console.log("PASS merged discovery, responsive seven-mascot grid, header profile, topic toggles and inline search");
   assert.deepEqual(errors, []);
   console.log("PASS mobile/desktop RTL, full portrait and landscape viewers, zoom, focus, optimized media, caching and lazy loading");

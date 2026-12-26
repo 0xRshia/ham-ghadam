@@ -47,10 +47,7 @@ const icons = {
   ticket:
     '<path d="M4 5h16q1 0 1 1v3a3 3 0 0 0 0 6v3q0 1-1 1H3V15a3 3 0 0 0 0-6V6q0-1 1-1Z"/><path d="M15 5v2m0 4v2m0 4v2"/>',
   enlarge: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
-  contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
   arrow: '<path d="M2 12h19m-8-7 8 7-8 7"/>',
-  home: '<path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/>',
-  map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/>',
   cafe: '<path d="M3 9h14v5q0 6-7 6t-7-6zm14 1h1a3 3 0 1 1 0 6h-1M2 21h18M6 2q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2"/>',
   date: '<rect x="3" y="4.5" width="18" height="17" rx="5"/><path d="M7.5 2v5m9-5v5M12 12c-2-3-6-.3-3.7 2.4L12 18l3.7-3.6C18 11.7 14 9 12 12Z"/>',
   calendar:
@@ -60,11 +57,9 @@ const icons = {
     '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 1.4a9.1 9.1 0 0 0-9.1 9.1c0 5.2 7.4 11.8 9.1 11.8s9.1-6.6 9.1-11.8A9.1 9.1 0 0 0 12 1.4Zm0 5.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7Z"/>',
   heart: '<path d="M12 21C10 20 2 14 2 8.7a5.5 5.5 0 0 1 10-3.2 5.5 5.5 0 0 1 10 3.2C22 14 14 20 12 21Z"/>',
   bookmark: '<path d="M5 6q0-3 3-3h8q3 0 3 3v15l-7-5-7 5z"/>',
-  search: '<circle cx="10.7" cy="10.7" r="7.8"/><path d="m16.6 16.6 4.7 4.7"/>',
   filter: '<path d="M2 7h10m6 0h4M2 17h4m6 0h10"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/>',
   bell: '<path d="M18.8 9a6.8 6.8 0 0 0-13.6 0c0 4-1.4 5-1.9 6.4S3.6 18 5 18h14c1.5 0 2.2-1.2 1.7-2.6S18.8 13 18.8 9ZM10 21q2 2 4 0"/>',
-  user: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3.1"/><path d="M5.5 19c2-6.5 11-6.5 13 0"/>',
   moon: '<path d="M21.6 13.8A9.65 9.65 0 0 1 10.2 2.4a9.65 9.65 0 1 0 11.4 11.4Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
@@ -90,7 +85,10 @@ function ib(name, label, cmd, cls = "circle") {
   return `<button class="${cls}" aria-label="${label}" title="${label}" data-do="${cmd}">${ico(name)}</button>`;
 }
 async function start() {
-  const { catalog, calendar, events, organizers, picks, signedIn, favorites } = await window.liveCatalog();
+  const [{ catalog, calendar, events, organizers, picks, signedIn, favorites }, { connectNavigation, navigationPaths }, mapFilters] =
+    await Promise.all([window.liveCatalog(), import("./navigation.js"), import("./filters.js")]);
+  for (const [key, path] of Object.entries(navigationPaths)) icons[key] = `<path d="${path}"/>`;
+  const dock = connectNavigation(nav);
   const cats = [
     "موسیقی",
     "هنر و تجربه",
@@ -105,17 +103,14 @@ async function start() {
   const eventLink = (url) => esc(url);
   const all = Object.values(catalog),
     cities = [...new Set(all.map((e) => e.city))];
+  const pageTitles = { home: "خانه", date: "دیت نایت", map: "نقشه" };
   const tabs = [
-    ["home", "خانه"],
-    ["cafe", "کافه‌گردی"],
-    ["date", "دیت نایت"],
-    ["map", "نقشه"],
+    ["go:home", pageTitles.home, "home"],
+    ["search", "جست‌وجو", "search"],
+    ["go:map", pageTitles.map, "map"],
+    ["profile", "پروفایل", "user"],
   ];
-  const banners = [
-    ["tehran", "این هفته کجا بریم؟", "برنامه‌های این هفته", "week"],
-    ["yalda", "امشب چی ببینیم؟", "تئاتر و سینما", "play"],
-    ["workshop", "چی بسازیم؟", "دیدن کارگاه‌ها", "hands"],
-  ];
+  let banners = [];
   const ideas = [
     ["قهوه و قدم‌زدن", "یک قهوه در کافهٔ سکوی ۹ و سه‌چهارم", "قدم‌زدن در محله و گرفتن یک عکس یادگاری", "c1"],
     ["گالری و کافه", "گشت‌وگذار در گالری‌های مرکز شهر", "صحبت دربارهٔ نمایشگاه در خانه ۱۳۰۷", "c0"],
@@ -138,6 +133,7 @@ async function start() {
     club: ["کتاب و دورهمی", idsFor("club")],
     city: ["گشت‌وگذار در شهر", idsFor("city")],
     games: ["بازی و دورهمی", events.filter((e) => e.cats.includes(6)).map((e) => e.id)],
+    art: ["هنر و تجربه", []],
     cafes: [
       "کافه‌ها و رستوران‌ها",
       Object.values(catalog)
@@ -145,17 +141,19 @@ async function start() {
         .map((e) => e.id),
     ],
     week: ["هفت روز آینده", []],
+    schedule: ["برنامه‌ی ۱۴ روز آینده", []],
     all: ["همهٔ رویدادها", []],
     hearts: ["ذخیره‌شده‌ها", []],
   };
 
-  const loc = read("city", "تهران");
+  const loc = read("city", "");
+  let showWelcome = !cities.includes(loc) && loc !== "همهٔ شهرها";
   const readList = (key) => {
     const value = read(key, []);
     return Array.isArray(value) ? value : [];
   };
   let city = cities.includes(loc) || loc === "همهٔ شهرها" ? loc : "تهران",
-    dark = read("night", false),
+    dark = document.documentElement.dataset.theme === "night",
     liked = new Set([
       ...favorites,
       ...readList("likes").filter((id) => catalog[id]?.venue || (!signedIn && catalog[id])),
@@ -168,33 +166,39 @@ async function start() {
         /^(new|[0-3])$/.test(p.i),
     ),
     slide = 0;
-  let highContrast = read("contrast", matchMedia("(prefers-contrast: more)").matches);
+  const pageSize = 24;
+  const initialResults = {
+    topic: "", sort: "", when: "", day: 0, time: "", rating: "", price: "", min: null, max: null,
+  };
   let current = "home",
     group = "",
-    selectedDay = 0,
-    selectedCat = -1,
-    filterTime = "",
+    resultFilters = { ...initialResults },
+    limit = pageSize,
     query = "",
-    mode = "all",
     lastPage = "home",
     lastFocus,
     toastTimer;
   const atCity = (e) => city === "همهٔ شهرها" || e.city === city;
   const ordered = (ids) => ids.map((id) => catalog[id]).filter(Boolean);
-  const order = [...events, ...ordered(sections.cafes[1])];
   const onDay = (e, n) => calendar.occurs(e, n);
   const datesAhead = (n) =>
     Array.from({ length: n }, (_, i) => [calendar.today + i, calendar.label(calendar.today + i)]);
 
+  function inTopic(e, key) {
+    if (key === "art") return e.category === "art" && !e.kind;
+    return key.startsWith("cat") ? e.cats.includes(Number(key.slice(3))) : e.kind === key;
+  }
   function groupItems(g) {
     if (g === "hearts") return ordered([...liked].reverse());
-    let pool = order.filter(atCity);
-    if (g === "soon" || g === "all") return pool.filter((e) => !e.venue);
-    if (g === "week") return pool.filter((e) => calendar.occurs(e, calendar.today, calendar.today + 6));
-    if (g.startsWith("cat")) return pool.filter((e) => e.cats.includes(+g.slice(3)));
+    const pool = events.filter(atCity);
+    if (g === "soon" || g === "all") return pool;
+    if (g === "week") return pool.filter((e) => Number.isInteger(e.nextDay) && e.nextDay < calendar.today + 7);
+    if (g === "schedule") return pool.filter((e) => Number.isInteger(e.nextDay)).sort((a, b) => a.nextDay - b.nextDay);
+    if (g.startsWith("cat")) return pool.filter((e) => inTopic(e, g));
     if (g === "search") return pool;
-    let set = ordered(sections[g][1]).filter(atCity);
-    if (g === "picks" && !set.length) return pool.filter((e) => !e.venue);
+    if (g === "art") return pool.filter((e) => inTopic(e, g));
+    const set = ordered(sections[g][1]).filter(atCity);
+    if (g === "picks" && !set.length) return pool;
     return set;
   }
   function groupName(g) {
@@ -209,121 +213,123 @@ async function start() {
   }
   function theme() {
     document.documentElement.dataset.theme = dark ? "night" : "day";
-    document.documentElement.dataset.contrast = highContrast ? "more" : "standard";
     $('meta[name="theme-color"]').content = dark ? "#111827" : "#ffffff";
   }
-  // Ignore elastic overscroll, minute reversals and horizontal carousels.
-  let prevY = 0,
-    travel = 0,
-    navFrame = 0;
-  function revealNav() {
-    nav.classList.remove("short");
-    travel = 0;
-    prevY = Math.max(0, window.scrollY);
+  function activeTab() {
+    if (sheet.open && $("#eventSearch")) return "search";
+    if (current === "browse" && group === "search") return "search";
+    return "go:" + (current === "browse" ? lastPage : current);
   }
-  function followScroll() {
-    navFrame = 0;
-    const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - innerHeight));
-    const dy = y - prevY;
-    prevY = y;
-    if (sheet.open || dragNav) {
-      travel = 0;
-      return;
-    }
-    if (nav.querySelector(":focus-visible") || y < 40) {
-      revealNav();
-      return;
-    }
-    if (Math.sign(dy) !== Math.sign(travel)) travel = 0;
-    travel += dy;
-    if (travel >= 32 && y > 75) nav.classList.add("short");
-    else if (travel <= -9) nav.classList.remove("short");
-  }
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!navFrame) navFrame = requestAnimationFrame(followScroll);
-    },
-    { passive: true },
-  );
-  nav.addEventListener("focusin", (e) => {
-    if (e.target.matches(":focus-visible")) revealNav();
-  });
-  window.addEventListener("pageshow", revealNav);
   function navBar() {
-    revealNav();
-    const tab = current === "browse" ? lastPage : current;
+    dock.reveal();
+    const active = activeTab();
     if (!nav.children.length)
       nav.innerHTML =
         '<span class="lens"></span>' +
         tabs
           .map(
-            ([key, title]) =>
-              `<button aria-label="${title}" data-do="go:${key}">${ico(key, 24)}<span>${title}</span></button>`,
+            ([action, title, icon]) =>
+              `<button aria-label="${title}" data-do="${action}">${ico(icon, 24)}<span>${title}</span></button>`,
           )
           .join("");
-    nav.style.setProperty(
-      "--active",
-      Math.max(
-        0,
-        tabs.findIndex((t) => t[0] === tab),
-      ),
-    );
-    $$("#nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.do === "go:" + tab ? "page" : "false"));
+    const index = tabs.findIndex(([action]) => action === active);
+    nav.querySelector(".lens").hidden = index < 0;
+    nav.style.setProperty("--active", index);
+    $$("#nav button, .deskBar nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.do === active ? "page" : "false"));
   }
   const profileButton = () => ib("user", "پروفایل", "profile", "avatar");
   function renderHeader() {
     cityMenu?.hide();
     const headMark = MotionUI.mark(header);
-    const active = current === "browse" ? (group === "search" ? "search" : lastPage) : current;
+    const active = activeTab();
     const logo = `<button class="wordmark" data-do="go:home"><img src="assets/logo.svg" alt="هم‌قدم"></button>`;
     const themeButton = ib(dark ? "sun" : "moon", dark ? "حالت روشن" : "حالت تیره", "theme", "circle theme-btn");
     const cityButton = `<button data-do="city" class="location"><small>قرار بعدی در</small><span>${esc(city)}${ico("down", 15)}</span></button>`;
-    const navLinks = [...tabs, ["search", "جست‌وجو"]]
+    const navLinks = tabs
       .map(
-        ([id, name]) =>
-          `<button data-do="${id === "search" ? "deskSearch" : "go:" + id}" ${active === id ? 'aria-current="page"' : ""}>${ico(id, 20)}${name}</button>`,
+        ([action, name, icon]) =>
+          `<button data-do="${action}" ${active === action ? 'aria-current="page"' : ""}>${ico(icon, 20)}${name}</button>`,
       )
       .join("");
     header.dataset.page = current;
     header.innerHTML = `<div class="deskBar">
    ${logo}<nav aria-label="منوی اصلی">${navLinks}</nav>
-   <div class="deskTools"><button data-do="city" class="deskCity" aria-expanded="false">${ico("pin", 18)}${esc(city)}${ico("down", 15)}</button>${themeButton}${profileButton()}</div>
+   <div class="deskTools"><button data-do="city" class="deskCity" aria-expanded="false">${ico("pin", 18)}${esc(activeCity())}${ico("down", 15)}</button>${themeButton}</div>
  </div>
  <div class="identity">${logo}<span></span>${cityButton}</div>
- <div class="tools">${profileButton()}${ib("bell", "اعلان‌ها", "notices", "circle alert-btn")}${themeButton}<a href="${serviceOrigin}/wallet" aria-label="کیف پول" class="circle">${ico("wallet")}</a></div>
- <div class="searchbox">${ico("search", 22)}<input type="search" id="q" autocomplete="off" aria-label="جست‌وجو" placeholder="جست‌وجوی رویداد یا کافه…" value="${esc(query)}"><button class="adjust" data-do="filters" aria-label="فیلترها">${ico("filter", 21)}</button></div>`;
+ <div class="tools">${ib("bell", "اعلان‌ها", "notices", "circle alert-btn")}${themeButton}<a href="${serviceOrigin}/wallet" aria-label="کیف پول" class="circle">${ico("wallet")}</a></div>
+ <div class="searchbox"><button class="openSearch" data-do="search" aria-haspopup="dialog">${ico("search", 22)}<span>${esc(query || "نام برنامه، دسته‌بندی یا مکان")}</span></button><button class="adjust" data-do="filters" aria-label="فیلترها">${ico("filter", 21)}</button></div>`;
     MotionUI.fadeMark(header, headMark);
   }
+  function cityWelcome() {
+    const counts = new Map();
+    for (const e of events) counts.set(e.city, (counts.get(e.city) || 0) + 1);
+    const places = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fa"));
+    const steps = [
+      ["pin", "شهرت را انتخاب کن", "هر وقت خواستی از بالای صفحه شهر دیگری را انتخاب کن."],
+      ["calendar", "برنامه‌ی این هفته را ببین", "با دسته‌بندی و تاریخ جست‌وجو کن یا رویدادهای شهرت را روی نقشه ببین."],
+      ["heart", "برنامه‌ات را ذخیره کن", "روی قلب بزن تا رویداد را در ذخیره‌شده‌های پروفایلت پیدا کنی."],
+    ];
+    return `<section class="cityWelcome">
+      <h1>حوصله‌ت سر رفته؟</h1>
+      <p>ببین اطرافت چه خبره؛ کنسرت، تئاتر، نمایشگاه، کارگاه و تجربه‌های شهری</p>
+      <form id="cityLookup">
+        <label>${ico("search", 19)}<input type="search" aria-label="جست‌وجوی شهر یا رویداد" autocomplete="off" maxlength="160" placeholder="شهر یا رویداد مورد نظرت رو بنویس"></label>
+        <div id="matches" aria-live="polite" hidden></div>
+      </form>
+      <div class="cityChoices" id="cityChoices">${places
+        .map(
+          ([name, count]) =>
+            `<button data-do="setCity:${esc(name)}"><b>${esc(name)}</b><small>${fa(count)} رویداد</small></button>`,
+        )
+        .join("")}</div>
+      ${places.length > 6 ? `<button class="moreCities" data-do="moreCities" aria-expanded="false" aria-controls="cityChoices"><span>نمایش همه شهرها</span>${ico("down", 16)}</button>` : ""}
+      ${!places.length ? '<p role="status">فعلاً رویدادی برای نمایش نداریم.</p>' : ""}
+    </section>
+    <section class="cityGuide"><h2>هم‌قدم چطور کار می‌کند</h2>
+      <div>${steps.map(([icon, title, copy], i) => `<article><span>${ico(icon)}</span><h3>${fa(i + 1)}. ${title}</h3><p>${copy}</p></article>`).join("")}</div>
+    </section>`;
+  }
+  function lookup(value) {
+    const term = norm(value);
+    const results = $("#matches");
+    results.hidden = !term;
+    if (!term) return;
+    const locations = cities
+      .filter((name) => norm(name).includes(term))
+      .map((name) => `<button type="button" data-do="setCity:${esc(name)}">${ico("pin", 16)}${esc(name)}</button>`);
+    const listings = events
+      .filter((e) => matchesQuery(e, term))
+      .slice(0, 8)
+      .map(
+        (e) =>
+          `<a href="${eventLink(e.link)}">${esc(e.name)}<small>${esc([rowTopic(e), e.city].filter(Boolean).join(" · "))}</small></a>`,
+      );
+    results.innerHTML = locations.join("") + listings.join("") || "<p>شهر یا رویدادی با این اسم پیدا نشد.</p>";
+  }
+
   function hero() {
-    const [img, title, cta, g] = banners[slide];
-    let where = city === "همهٔ شهرها" ? "شهرهای ایران" : city;
-    const sub = [
-      `از موسیقی زنده تا کارگاه‌های هنری در ${esc(where)}`,
-      "از اجرای روی صحنه تا نمایش فیلم",
-      "از ساخت زیورآلات تا طراحی روی سفال",
-    ][slide];
+    const [img, title, g] = banners[slide];
     return `<div class="hero slide${slide}" aria-label="پیشنهاد ویژه" aria-roledescription="اسلایدر" role="region">
- <button class="heroTap" data-slide="${slide}" data-do="browse:${g}"><img src="assets/${img}.webp" alt="" loading="lazy"><span class="copy"><span class="kicker">${ico(slide === 2 ? "star" : "calendar", 19)}${["هفت روز آینده", "تئاتر و سینما", "پیشنهاد فندق"][slide]}</span><strong>${title}</strong><span class="subline">${sub}</span><span class="heroCta">${cta}${ico("left", 16)}</span></span></button></div>
- <div class="dots" aria-label="انتخاب بنر">${banners.map((it, i) => `<button aria-pressed="${i === slide}" aria-label="${it[1]}" data-do="slide:${i}"></button>`).join("")}</div>`;
+      <button class="heroTap" data-art="${img}" aria-label="${title}" data-do="browse:${g}">
+        <img src="assets/${img}.webp" alt="" fetchpriority="high"><strong>${title}</strong>
+      </button></div>
+      <div class="dots" aria-label="انتخاب بنر">${banners.map(([, label], i) => `<button aria-pressed="${i === slide}" aria-label="${label}" data-do="slide:${i}"></button>`).join("")}</div>`;
   }
   function switchSlide(n) {
-    const dest = (n + banners.length) % banners.length;
     const sec = $("#banner");
-    if (dest === slide || !sec) return;
+    if (!sec) return;
+    const dest = (n + banners.length) % banners.length;
+    if (dest === slide) return;
     slide = dest;
     MotionUI.banner(sec, hero());
   }
+  main.addEventListener("animationiteration", (e) => {
+    if (e.animationName !== "bannerProgress" || MotionUI.off() || sheet.open) return;
+    if (e.target.getBoundingClientRect().bottom > 0) switchSlide(slide + 1);
+  });
   function heading(title, g = "", stars = false, slider = false) {
     return `<div class="heading"><h2>${stars ? ico("star", 24) : ""}${title}</h2><div class="more">${g ? `<button class="see" data-do="${g.includes(":") ? g : "browse:" + g}">${g === "all" ? "همهٔ رویدادها" : g === "go:date" ? "دیت نایت" : "مشاهدهٔ همه"}${ico("left", 15)}</button>` : ""}${slider ? `<div class="arrows">${ib("right", "موارد قبلی", "rail:1")}${ib("left", "موارد بعدی", "rail:-1")}</div>` : ""}</div></div>`;
-  }
-  function categoryGrid() {
-    let tiles = [0, 1, 3, 6, 4, 5, 2, 7].map((n) => {
-      const cafe = n === 5,
-        count = groupItems(cafe ? "cafes" : "cat" + n).length;
-      return `<button class="category" aria-label="${cats[n]}، ${fa(count)} ${cafe ? "مکان" : "رویداد"}" data-do="${cafe ? "go:cafe" : "browse:cat" + n}"><span><img src="assets/type${n}.webp" alt=""></span><b class="catName">${cats[n]}</b>${[3, 6].includes(n) ? '<b aria-hidden="true" class="briefName">' + (n === 3 ? "کتاب" : "بازی") + "</b>" : ""}<small>${fa(count)} ${cafe ? "مکان" : "رویداد"}</small></button>`;
-    });
-    return `<section class="discover">${heading("کشف", "all")}<div class="categories">${tiles.join("")}</div></section>`;
   }
   function likeButton(e) {
     return `<button class="like" data-do="like:${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="ذخیرهٔ ${esc(e.name)}">${ico("heart", 19)}${ico("heart", 19)}</button>`;
@@ -412,8 +418,7 @@ async function start() {
   function rail(g, action = false, title = "", selection) {
     const list = selection || groupItems(g);
     if (!list.length) return "";
-    const venues = g === "cafes";
-    return `<section class="section ${venues ? "cafes" : ""}">${heading(title || groupName(g), venues ? "go:cafe" : g, false, list.length > 3)}<div class="rail">${list
+    return `<section class="section">${heading(title || groupName(g), g, false, list.length > 3)}<div class="rail">${list
       .slice(0, 12)
       .map((e) => card(e, action))
       .join("")}</div></section>`;
@@ -438,75 +443,109 @@ async function start() {
       })
       .join("")}</div></section>`;
   }
-  let topic = "live",
-    calendarDay = calendar.today;
-  function topics() {
-    const options = ["live", "hands", "play", "show", "club", "city"].filter((k) => groupItems(k).length);
-    if (!options.length) return "";
-    if (!options.includes(topic)) topic = options[0];
-    const list = groupItems(topic);
-    const chips = options
-      .map(
-        (k) =>
-          `<button aria-pressed="${topic === k}" data-do="topic:${k}">${{ live: "موسیقی", hands: "کارگاه", play: "تئاتر", show: "گالری", club: "دورهمی", city: "شهرگردی" }[k]}</button>`,
-      )
-      .join("");
-    return `<section class="section topics">${heading("بر اساس علاقه‌ات", topic, false, list.length > 3)}<div class="chips">${chips}</div><div class="rail">${list
-      .slice(0, 12)
-      .map((e) => card(e))
-      .join("")}</div></section>`;
+  const homeTopicLinks = {
+    all: ["all", "همه"], hands: ["workshops", "کارگاه‌ها"], show: ["galleries", "گالری"],
+    cat0: ["music", "موسیقی"], cat2: ["cinema", "تئاتر و سینما"], art: ["art", "هنر و تجربه"],
+    cat3: ["books", "کتاب و گفت‌وگو"], cat6: ["games", "بازی و دورهمی"], cat7: ["city", "شهرگردی"],
+  };
+  const topics = [...Object.keys(homeTopicLinks).filter(key => key !== "all"), "cat4"];
+  const collectionTopics = { live: "cat0", play: "cat2", club: "cat3", city: "cat7" };
+  function topicIcon(key, size) {
+    if (key === "cat4") return ico("sport", size);
+    const [image] = homeTopicLinks[collectionTopics[key] || key || "all"];
+    return `<img src="/map-discovery/${image}.webp" width="${size}" height="${size}" alt="">`;
+  }
+  function filterTopicLabel(key) {
+    if (key === "cat4" || key in collectionTopics) return groupName(key);
+    const [image] = homeTopicLinks[key];
+    return mapFilters.mapTopics.find(([id]) => id === image)[1];
+  }
+  function homeTopics() {
+    return `<section class="homeTopics">
+      <div><h2>دلت چی می‌خواد؟</h2><a href="/?group=all">${ico("list", 16)}همهٔ رویدادها</a></div>
+      <ul>${Object.entries(homeTopicLinks).map(([group, [, label]]) => `<li><a href="/?group=${group}" class="${group === "all" ? "allTopics" : ""}">
+        <span>${topicIcon(group, 64)}</span><b>${label}</b>
+      </a></li>`).join("")}</ul>
+    </section>`;
+  }
+  function availableTopics() {
+    return topics.filter((key) => groupItems(key).length);
+  }
+  function categoryGrid() {
+    const categories = availableTopics().map(key =>
+      `<a href="/?q=&amp;category=${key}">
+        <span><strong>${groupName(key)}</strong><small>دیدن در ${esc(city)}</small></span>
+        ${topicIcon(key, 48)}
+      </a>`,
+    );
+    if (!categories.length) return "";
+    return `<section class="topicIndex"><h2>دسته‌بندی‌ها</h2><div>${categories.join("")}</div></section>`;
+  }
+  function eventTile(e, compact = false, day = 0) {
+    const where = [e.city !== city && e.place !== e.city ? e.city : "", e.place].filter(Boolean).join("، ");
+    const date = day
+      ? calendar.short(day)
+      : e.first && e.first === e.last
+        ? calendar.parts(e.first).weekday + " " + calendar.short(e.first)
+        : e.date;
+    const when = [date, e.time].filter(Boolean).join(" · ");
+    const charge = priceText(e);
+    const rating = reviewStats(e);
+    const topic = e.isNew ? "جدید" : rowTopic(e);
+    const details = compact
+      ? `<span class="listingInfo"><span>${esc(topic)}</span>${rating ? `<span class="listingScore" dir="ltr" aria-label="${rating.label}">${ico("reviewStar", 13)} ${rating.score} (${rating.votes})</span>` : ""}</span>
+         <h3>${esc(e.name)}</h3><p>${esc([when, where].filter(Boolean).join(" · "))}</p>
+         <strong>${esc(charge || "جزئیات")}</strong>`
+      : `<h3>${esc(e.name)}</h3><p>${esc(where)}</p><p>${esc(when)}</p>`;
+    return `<article class="listing${compact ? " listingRow" : ""}">
+      <a href="${eventLink(e.link)}" data-do="detail:${e.id}">
+        ${Poster.frame(e)}<div class="listingBody">${details}</div>
+      </a>${likeButton(e)}</article>`;
+  }
+  function collection(key, items) {
+    if (!items.length) return "";
+    const arrows = ib("right", "موارد قبلی", "rail:1") + ib("left", "موارد بعدی", "rail:-1");
+    return `<section class="collection">
+      <div class="collectionTitle"><h2>${groupName(key)}</h2>
+        <a href="/?group=${key}">دیدن همه${ico("left", 14)}</a><div class="arrows">${arrows}</div>
+      </div>
+      <div class="rail">${items
+        .slice(0, 12)
+        .map((e) => eventTile(e))
+        .join("")}</div>
+    </section>`;
   }
   function home() {
-    const local = ["تهران", "همهٔ شهرها"].includes(city);
-    const soon = groupItems("soon").slice(0, local ? 8 : 5);
-    const picks = groupItems("picks")
-      .filter((e) => !soon.includes(e))
-      .slice(0, 3);
-    const rec = picks.length
-      ? `<section class="section">${heading("پیشنهاد برای تو", "picks")}<div class="picks">${picks.map((e) => card(e, false, true)).join("")}</div></section>`
-      : "";
-    const week = `<section class="calendarRow">${heading("تقویم هفت روز آینده", "week")}${dayGrid()}<div class="agenda"></div></section>`;
-    const upcoming = soon.length
-      ? rail("soon", false, "", soon)
-      : empty("فعلاً رویدادی در این شهر نداریم", "انتخاب شهر", "city");
-    return (
-      categoryGrid() +
-      upcoming +
-      rec +
-      (local ? `<section id="banner">${hero()}</section>` : "") +
-      (groupItems("week").length ? week : "") +
-      (local ? dateRow(true) + topics() + rail("cafes") + people() : topics())
+    if (showWelcome) return cityWelcome();
+    const local = groupItems("all");
+    if (!local.length) return empty("فعلاً رویدادی در این شهر نداریم", "انتخاب شهر", "city");
+    const weekly = groupItems("week");
+    const pool = weekly.length ? weekly : local;
+    banners = [
+      ["tehran", "برنامه‌ی ۱۴ روز آینده", "schedule"],
+      ["yalda", "تئاتر و سینما", "play"],
+      ["workshop", "کارگاه و تجربه", "hands"],
+    ].filter(([, , key]) => groupItems(key).length);
+    if (!banners.length) banners.push(["tehran", "رویدادهای شهر", "all"]);
+    if (slide >= banners.length) slide = 0;
+    const shelves = eventTypes.map((key) =>
+      collection(
+        key,
+        pool.filter((e) => e.kind === key),
+      ),
     );
-  }
-  function dayGrid() {
-    return `<div class="days">${datesAhead(7)
-      .map(([n, label]) => {
-        const { day, weekday, month } = calendar.parts(n);
-        return `<button data-do="day:${n}" aria-label="${weekday} ${label}"><span>${weekday}</span><span class="shortDay" aria-hidden="true">${weekday[0]}</span><b>${day}</b><small>${month}</small></button>`;
-      })
-      .join("")}</div>`;
-  }
-
-  function agenda(d = calendarDay) {
-    const prior = MotionUI.boxes($(".agenda")),
-      was = MotionUI.mark($(".days"));
-    calendarDay = d;
-    const groups = groupItems("week")
-      .filter((e) => onDay(e, d))
-      .sort((a, b) => a.date.length - b.date.length || (a.time || "").localeCompare(b.time || ""))
-      .slice(0, 3);
-    $$(".days button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.do === "day:" + d));
-    MotionUI.fadeMark($(".days"), was);
-    if (!groups.length) {
-      $(".agenda").innerHTML =
-        `<button class="allDay" data-do="browse:week">برای این روز برنامه‌ای نداریم. دیدن برنامه‌های هفت روز آینده ${ico("left", 17)}</button>`;
-      return;
-    }
-    $(".agenda").classList.add("printAgenda");
-    $(".agenda").innerHTML =
-      groups.map((e) => illustratedEvent(e, "agenda")).join("") +
-      `<button data-do="showDay:${d}" class="allDay">همهٔ برنامه‌های ${calendar.short(d)} ${ico("left", 16)}</button>`;
-    if (prior.size) MotionUI.list($(".agenda"), prior);
+    const other = pool.filter((e) => !e.kind);
+    return `<div class="weekly">
+      <section id="banner">${hero()}</section>
+      ${homeTopics()}
+      <div class="weeklyTitle"><h1>${weekly.length ? "این هفته چه خبر؟" : "رویدادهای پیش رو"}</h1>
+        <a href="/?group=${weekly.length ? "week" : "all"}">${fa(pool.length)} رویداد و تجربه</a>
+      </div>
+      ${shelves.join("")}${collection("soon", other)}
+      <div class="browseLinks"><a href="/?group=all">مشاهده رویدادهای بیشتر</a>
+        <a href="/?group=schedule">${ico("calendar", 18)} برنامه‌ی ۱۴ روز آینده</a></div>
+      ${["تهران", "همهٔ شهرها"].includes(city) ? people() : ""}
+    </div>`;
   }
   function titleBar(t, actions = profileButton()) {
     return `<div class="pageTitle">${ib("arrow", "بازگشت", "back")}<h1>${t}</h1><div>${actions}</div></div>`;
@@ -517,7 +556,6 @@ async function start() {
       `<div class="actions dateTools"><button class="primary" data-do="plan:new">${ico("plus")}ساخت قرار</button><button class="secondary" data-do="lists">${ico("bookmark")}فهرست‌های من</button></div>` +
       dateRow(false) +
       rail("soon", true) +
-      rail("cafes", true) +
       rail("show", true)
     );
   }
@@ -525,112 +563,241 @@ async function start() {
     const h = mood === "tearful" ? 173 : 216;
     return `<div class="empty" role="status"><img class="emptyFace" src="assets/fandogh-${mood}.svg" width="284" height="${h}" alt=""><h3>${t}</h3><button class="secondary" data-do="${c}">${b}</button></div>`;
   }
-  let placeQuery = "";
-  function cafePage() {
-    const local = groupItems("cafes").length > 0;
-    return (
-      titleBar("کافه‌گردی", `<a class="see" href="/cafes">همهٔ مکان‌ها ${ico("left", 16)}</a>`) +
-      `<div class="map-tools"><button data-do="city" class="see">${ico("pin", 18)}${esc(city)}${ico("down", 16)}</button>${local ? `<button class="see" data-do="venueMap">${ico("map", 19)}روی نقشه</button>` : ""}</div>
- <div class="cafeSearch"><div class="searchbox">${ico("search")}<input type="search" id="placeQ" autocomplete="off" aria-label="جست‌وجوی کافه و رستوران" placeholder="کجا بریم؟ نام کافه یا محله…" value="${esc(placeQuery)}"></div>${cafeButton()}${ib("bookmark", "فهرست‌های من", "lists")}</div>
- <div class="chips">${[
-   ["all", "همه"],
-   ["کافه", "کافه"],
-   ["رستوران", "رستوران"],
-   ["saved", "ذخیره‌شده‌ها"],
- ]
-   .map(([a, b]) => `<button aria-pressed="${mode === a}" data-do="kind:${a}">${b}</button>`)
-   .join("")}</div>${local ? '<div id="cafeIdeas">' + dateRow(true, [0, 2, 3]) + "</div>" : ""}<div id="results"></div>`
-    );
-  }
-  function cafeList() {
-    const prev = MotionUI.boxes($("#results"));
-    const arr = cafeResults(cafeFilter, placeQuery, mode);
-    if ($("#cafeIdeas")) $("#cafeIdeas").hidden = !!placeQuery || mode !== "all" || cafeChanged(cafeFilter);
-    $("#results").innerHTML = arr.length
-      ? `<section class="section">${heading({ all: "کافه‌ها و رستوران‌ها", saved: "ذخیره‌شده‌ها", کافه: "کافه‌ها", رستوران: "رستوران‌ها" }[mode])}<div class="grid venues">${arr.map((e) => card(e, true)).join("")}</div></section>`
-      : cafeChanged(cafeFilter)
-        ? empty("مکانی با این فیلترها پیدا نشد", "پاک کردن فیلترها", "clearCafe")
-        : placeQuery
-          ? empty("مکانی با این نام پیدا نشد", "پاک کردن جست‌وجو", "clearPlace")
-          : mode === "saved"
-            ? empty("اینجا هنوز جایی ذخیره نکردی", "همهٔ کافه‌ها", "kind:all", "tearful")
-            : empty("برای این شهر هنوز کافه‌ای ثبت نشده", "انتخاب شهر", "city");
-    MotionUI.list($("#results"), prev);
-  }
+  const sortOptions = [
+    ["", "پیشنهادی"],
+    ["recent", "جدیدترین"],
+    ["price", "کمترین قیمت"],
+  ];
   function browsePage() {
-    return (
-      titleBar(groupName(group), group === "hearts" ? "" : ib("heart", "ذخیره‌شده‌ها", "browse:hearts")) +
-      `<div id="browseTools"></div><div id="results"></div>`
+    return '<div class="catalogPage"><div id="browseTools"></div><div id="results"></div></div>';
+  }
+  function matchesQuery(e, term) {
+    return norm(
+      [e.name, e.place, e.addr, e.city, sections[e.kind]?.[0], ...e.cats.map((n) => cats[n])].join(" "),
+    ).includes(term);
+  }
+  let recentSearches = [];
+  function openSearch(value = "") {
+    const recent = recentSearches.length
+      ? `<section class="recentSearches"><h2>${ico("time", 16)}جست‌وجوهای اخیر</h2>
+        <button data-do="clearRecent">پاک کردن</button><div>${recentSearches.map((text) =>
+          `<button data-do="repeatSearch">${esc(text)}</button>`).join("")}</div></section>`
+      : "";
+    openDialog(
+      "دنبال چه می‌گردی؟",
+      `<form id="eventSearch" role="search">
+        <label>${ico("search", 18)}<input type="search" id="q" name="q" maxlength="160" autocomplete="off" enterkeyhint="search"
+          aria-label="جست‌وجو" placeholder="نام برنامه، دسته‌بندی یا مکان" value="${esc(value)}"></label>
+        <button type="button" class="clearQuery" data-do="clearQuery" aria-label="پاک کردن جست‌وجو">${ico("x", 17)}</button>
+        <button type="submit">برو ${ico("left", 15)}</button>
+      </form>
+      <div class="searchContent">
+        <div id="searchTopics">${recent}${categoryGrid()}</div>
+        <div id="searchSuggestions" aria-live="polite"></div>
+      </div>`,
+      "جست‌وجوی سراسری در " + city,
     );
+    searchSuggestions(value);
+    if (matchMedia("(pointer: fine)").matches) $("#q").focus({ preventScroll: true });
+  }
+  function searchSuggestions(value) {
+    const term = norm(value);
+    $("#searchTopics").hidden = !!term;
+    $("#eventSearch [type=submit]").disabled = !term;
+    $(".clearQuery").hidden = !value;
+    const matches = term
+      ? groupItems("search").filter((e) => matchesQuery(e, term))
+      : groupItems("picks");
+    const rows = matches.slice(0, 6).map((e) => {
+      const meta = [rowTopic(e), e.place].filter(Boolean).join(" · ");
+      return `<a href="${eventLink(e.link)}">
+        <span><img src="${esc(e.thumbSrc || e.src)}" alt=""${Poster.crop(e)}></span>
+        <div><strong>${esc(e.name)}</strong><small>${esc(meta)}</small></div>
+        <b>${esc(priceText(e))}</b></a>`;
+    });
+    $("#searchSuggestions").innerHTML = rows.length
+      ? `<h2 class="suggestions">${ico("star", 18)}${term ? "پیشنهادهای مرتبط" : "پیشنهاد برای شروع"}</h2>${rows.join("")}`
+      : `<p>${term ? "نتیجه‌ای پیدا نشد. نام دیگری را امتحان کن." : "فعلاً پیشنهادی برای این شهر نداریم."}</p>`;
+    $(".searchContent").scrollTop = 0;
+  }
+  function submitSearch(value) {
+    const text = value.trim();
+    const term = norm(text);
+    if (!term) return;
+    recentSearches = [text, ...recentSearches.filter((item) => norm(item) !== term)].slice(0, 5);
+    if (current !== "browse") priorY = scrollY;
+    browse("search", text);
+  }
+  function matchingResults(filters) {
+    const term = norm(query);
+    const { topic, day, when, time, rating, price } = filters;
+    const offsets = mapFilters.mapDayOffsets(when, calendar.dayOfWeek(calendar.today));
+    // A topic link can switch to any other topic in the draft. Keep other collections scoped.
+    const pool = groupItems(inCategory() || !group ? "all" : group);
+    return pool.filter((e) => {
+      if (term && !matchesQuery(e, term)) return false;
+      if (topic && !inTopic(e, topic)) return false;
+      if (day && !onDay(e, day)) return false;
+      if (offsets && !calendar.occurs(e, calendar.today + offsets[0], calendar.today + offsets[1])) return false;
+      if (time && (!e.time || parseInt(en(e.time), 10) < 18 !== (time === "early"))) return false;
+      if (rating === "high" && !(reviewStats(e) && e.rating >= 4)) return false;
+      if (rating === "new" && !e.isNew) return false;
+      if (price === "unknown") return !Number.isFinite(e.priceToman);
+      if (price === "paid" && !(e.priceToman > 0)) return false;
+      return mapFilters.inMapPriceRange(e.priceToman, filters);
+    });
   }
   function filtered() {
-    let list = groupItems(group);
-    if (query)
-      list = list.filter((e) =>
-        norm([e.name, e.full, e.place, e.addr, e.city, e.kind, ...e.cats.map((n) => cats[n])].join(" ")).includes(
-          norm(query),
-        ),
-      );
-    if (selectedCat >= 0) list = list.filter((e) => e.cats.includes(selectedCat));
-    if (selectedDay) list = list.filter((e) => onDay(e, selectedDay));
-    if (filterTime)
-      list = list.filter(
-        (e) => e.time && (filterTime === "early" ? +en(e.time).slice(0, 2) < 18 : +en(e.time).slice(0, 2) >= 18),
-      );
+    const list = matchingResults(resultFilters);
+    if (resultFilters.sort === "recent") list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (resultFilters.sort === "price")
+      list.sort((a, b) => (a.priceToman ?? Number.MAX_SAFE_INTEGER) - (b.priceToman ?? Number.MAX_SAFE_INTEGER));
     return list;
   }
+  function scheduleStrip() {
+    const days = datesAhead(14).map(([n, label], i) => {
+      const { weekday, day, month } = calendar.parts(n);
+      return `<button data-do="day:${n}" aria-pressed="${resultFilters.day === n}" aria-label="${weekday} ${label}">
+        ${["امروز", "فردا"][i] || weekday}<b>${day}</b><small>${month}</small></button>`;
+    });
+    return `<div class="dayStrip" aria-label="برنامه‌ی ۱۴ روز آینده"><button data-do="day:0" aria-pressed="${!resultFilters.day}"><b>همه</b>۱۴ روز پیش رو</button>${days.join("")}</div>`;
+  }
+  function resultToolbar(count, active, category) {
+    const options = topicOptions(category);
+    const chips = options.map(
+      (key) => `<button data-do="narrow:${key}" aria-pressed="${key === category}">${groupName(key)}</button>`,
+    );
+    return `<div class="resultControls">
+        <div class="topicStrip">
+          <button data-do="filters">${ico("filter", 16)}فیلتر${active ? `<b>${fa(active)}</b>` : ""}</button>
+          ${chips.join("")}
+        </div>
+        <div class="matchCount" role="status">${fa(count)} نتیجه
+          ${active || query ? '<button data-do="reset">پاک کردن</button>' : ""}
+        </div>
+        <label class="sortBy">${ico("filter", 14)}<select aria-label="مرتب‌سازی" id="sortBy">
+          ${sortOptions.map(([key, title]) => `<option value="${key}" ${key === resultFilters.sort ? "selected" : ""}>${title}</option>`).join("")}
+        </select>${ico("down", 14)}</label>
+      </div>`;
+  }
+  function appendListings(list) {
+    const results = $("#results");
+    const grid = results.querySelector(".resultGrid");
+    if (group !== "schedule") {
+      (grid || results.querySelector(".resultRows")).insertAdjacentHTML(
+        "beforeend",
+        list.map((e) => eventTile(e, !grid)).join(""),
+      );
+      return;
+    }
+    // A long day can continue on the next page. Keep its heading and lead poster.
+    for (const e of list) {
+      const day = resultFilters.day || e.nextDay;
+      const id = "schedule-" + day;
+      if (!$("#" + id))
+        results.insertAdjacentHTML(
+          "beforeend",
+          `<section class="scheduleGroup"><h2>${calendar.short(day)}</h2><div class="resultRows" id="${id}"></div></section>`,
+        );
+      $("#" + id).insertAdjacentHTML("beforeend", eventTile(e, true, day));
+    }
+  }
+  function renderPage(list, offset) {
+    $(".moreResults")?.remove();
+    appendListings(list.slice(offset, limit));
+    if (list.length > limit)
+      $("#results").insertAdjacentHTML(
+        "beforeend",
+        '<button class="moreResults" data-do="moreResults">دیدن پیشنهادهای بیشتر</button>',
+      );
+    writeBrowseRoute();
+  }
+  const inCategory = () => topics.includes(group) || eventTypes.includes(group);
+  function topicOptions(category) {
+    const options = availableTopics();
+    if (category && !options.includes(category)) options.unshift(category);
+    return options;
+  }
   function showResults() {
-    const prev = MotionUI.boxes($("#results")),
-      scrolled = $("#browseTools .chips")?.scrollLeft || 0;
-    let list = filtered(),
-      canReset = query || selectedDay || selectedCat >= 0 || filterTime;
-    const chips =
-      group === "all" || group === "search" || group === "hearts"
-        ? `<div class="chips">${["همه", ...cats].map((v, i) => `<button aria-pressed="${selectedCat === i - 1}" data-do="narrow:${i - 1}">${v}</button>`).join("")}</div>`
-        : "";
+    const strip = group === "schedule" ? ".dayStrip" : ".topicStrip";
+    const scrolled = $(strip)?.scrollLeft || 0;
+    const { topic: category, day, when, time, rating, price, min, max, sort } = resultFilters;
+    const active = [category, day || when, time, price || min || max, rating, sort].filter(Boolean).length;
+    const schedule = group === "schedule";
+    const list = filtered();
+    const grid = group === "all" && !category;
+    let title = groupName(group);
+    if (schedule) title = "رویدادهای " + city;
+    else if (group === "search" && query) title = "جست‌وجوی «" + query + "»";
+    else if (category) title = groupName(category) + " در " + city;
+    else if (group === "all") title = "همه پیشنهادهای " + city;
     $("#browseTools").innerHTML =
-      chips +
-      `<div class="resultHeader" role="status"><span>${fa(list.length)} نتیجه${selectedDay ? " · " + calendar.short(selectedDay) : ""}${filterTime === "early" ? " · پیش از ۱۸" : filterTime === "late" ? " · از ۱۸ به بعد" : ""}</span>${canReset ? '<button class="see" data-do="reset">پاک کردن فیلترها</button>' : ""}</div>`;
-    let missing;
-    if (group === "hearts" && !liked.size)
-      missing = empty("هنوز چیزی ذخیره نکردی", "کشف رویدادها", "go:home", "tearful");
-    else if (canReset) missing = empty("نتیجه‌ای با این مشخصات پیدا نشد", "پاک کردن فیلترها", "reset");
-    else if (group === "cat4" && city === "تهران")
-      missing = empty("فعلاً رویداد ورزشی در تهران نداریم", "ورزش در شهرهای دیگر", "sport");
-    else missing = empty("فعلاً در این دسته برنامه‌ای برای این شهر نداریم", "دیدن همهٔ شهرها", "everywhere");
-    $("#results").innerHTML = list.length
-      ? `<div class="grid scanList">${list.map((e) => (e.venue ? card(e) : illustratedEvent(e, "row"))).join("")}</div>`
-      : missing;
-    if ($("#browseTools .chips")) $("#browseTools .chips").scrollLeft = scrolled;
-    MotionUI.list($("#results"), prev);
+      `<div class="browseTitle"><div>
+      <small>${schedule ? "برنامه‌ی شهر" : "نتیجه‌های " + esc(city)}</small>
+      <h1>${esc(title)}</h1></div>
+      ${group === "hearts" ? "" : ib("heart", "ذخیره‌شده‌ها", "browse:hearts")}${ib("arrow", "بازگشت", "back")}</div>` +
+      (schedule ? scheduleStrip() : resultToolbar(list.length, active, category));
+    document.title = "هم‌قدم | " + groupName(group);
+    let html;
+    if (group === "hearts" && !liked.size) html = empty("هنوز چیزی ذخیره نکردی", "کشف رویدادها", "go:home", "tearful");
+    else if (!list.length)
+      html =
+        active || query
+          ? empty("نتیجه‌ای با این مشخصات پیدا نشد", "پاک کردن فیلترها", "reset")
+          : empty("فعلاً در این شهر برنامه‌ای نداریم", "انتخاب شهر", "city");
+    else html = schedule ? "" : `<div class="${grid ? "resultGrid" : "resultRows"}"></div>`;
+    $("#results").innerHTML = html;
+    if ($(strip)) $(strip).scrollLeft = scrolled;
+    if (list.length) renderPage(list, 0);
+    else writeBrowseRoute();
+  }
+  function writeBrowseRoute() {
+    const params = new URLSearchParams();
+    if (group === "search") params.set("q", query);
+    else params.set("group", group);
+    if (resultFilters.topic && !inCategory()) params.set("category", resultFilters.topic);
+    for (const key of ["day", "when", "time", "price", "min", "max", "rating", "sort"]) {
+      if (resultFilters[key]) params.set(key, resultFilters[key]);
+    }
+    if (limit > pageSize) params.set("pages", limit / pageSize);
+    history.replaceState(null, "", "/?" + params);
   }
   function resetFilters() {
     query = "";
-    selectedCat = -1;
-    selectedDay = 0;
-    filterTime = "";
+    resultFilters = { ...initialResults };
+    limit = pageSize;
   }
-  function browse(g, d = 0) {
+  function chooseTopic(key) {
+    if (inCategory() || group === "all") group = key || "all";
+    resultFilters.topic = key;
+    limit = pageSize;
+  }
+  function browse(g, text = "") {
     if (current !== "browse") lastPage = current;
     current = "browse";
     group = g;
     resetFilters();
-    selectedDay = d;
+    if (inCategory()) resultFilters.topic = group;
+    query = text;
     render();
   }
-  function openDialog(title, html) {
+  function openDialog(title, html, subtitle = "") {
     const replacing = sheet.open;
     if (!sheet.open) {
       lastFocus = document.activeElement;
       sheet.showModal();
       document.body.classList.add("locked");
     }
-    sheet.innerHTML = `<div class="sheetHead"><h2 id="dlgTitle">${esc(title)}</h2>${ib("x", "بستن", "close")}</div><div class="inside">${html}</div>`;
+    const heading = `<h2 id="dlgTitle">${esc(title)}</h2>`;
+    sheet.innerHTML = `<div class="sheetHead">${subtitle ? `<div><small>${esc(subtitle)}</small>${heading}</div>` : heading}${ib("x", "بستن", "close")}</div><div class="inside">${html}</div>`;
+    navBar();
     if (replacing) MotionUI.enter(sheet.querySelector(".inside"), 10, MotionUI.ms.panel);
     sheet.scrollTop = 0;
     sheet.querySelector(".sheetHead button").focus({ preventScroll: true });
   }
   function closeDialog() {
+    if (sheet.open && $("#eventSearch") && current === "home" && new URLSearchParams(location.search).has("q"))
+      history.replaceState(null, "", "/");
     if (sheet.open) sheet.close();
     document.body.classList.remove("locked");
   }
@@ -641,6 +808,7 @@ async function start() {
   sheet.addEventListener("close", () => {
     if (!sheet.open) {
       document.body.classList.remove("locked");
+      navBar();
       if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
     }
   });
@@ -651,10 +819,12 @@ async function start() {
     }
   });
   function cityItems() {
-    return ["همهٔ شهرها", ...cities]
+    const options = current === "map" ? new Set([...cities, ...mapEvents.map((e) => e.city)]) : cities;
+    const selected = activeCity();
+    return ["همهٔ شهرها", ...options]
       .map(
         (c) =>
-          `<button data-do="setCity:${esc(c)}" aria-current="${c === city}">${ico("pin", 19)}${esc(c)}${c === city ? ico("tick", 20) : ""}</button>`,
+          `<button data-do="setCity:${esc(c)}" aria-current="${c === selected}">${ico("pin", 19)}${esc(c)}${c === selected ? ico("tick", 20) : ""}</button>`,
       )
       .join("");
   }
@@ -665,24 +835,41 @@ async function start() {
   function selectField(label, name, options, chosen) {
     return `<label class="field">${label}<span><select name="${name}">${options.map(([k, v]) => `<option value="${esc(k)}" ${String(chosen) === String(k) ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>${ico("down", 18)}</span></label>`;
   }
-  function filters() {
-    openDialog(
-      "فیلترها",
-      `<form id="filters">
- ${selectField("دسته‌بندی", "cat", [[-1, "همه"], ...cats.map((c, i) => [i, c])], current === "browse" && group.startsWith("cat") ? +group.slice(3) : selectedCat)}
- ${selectField("تاریخ", "day", [[0, "همهٔ تاریخ‌ها"], ...datesAhead(60)], selectedDay)}
- ${selectField(
-   "زمان شروع",
-   "time",
-   [
-     ["", "همهٔ ساعت‌ها"],
-     ["early", "پیش از ساعت ۱۸"],
-     ["late", "از ساعت ۱۸ به بعد"],
-   ],
-   filterTime,
- )}
- <div class="actions"><button class="primary" type="submit">نمایش نتایج</button><button type="button" class="secondary" data-do="reset">پاک کردن</button></div></form>`,
-    );
+  function openResultFilters() {
+    const { topic, day, time, rating, price } = resultFilters;
+    const schedule = group === "schedule";
+    closeFilter = mapFilters.openEventFilterDialog({
+      title: "فیلتر نتیجه‌ها",
+      filters: resultFilters,
+      defaults: initialResults,
+      topics: [["", "همه"], ...topicOptions(topic).map(key => [key, filterTopicLabel(key)])],
+      topicIcon: key => topicIcon(key, 24),
+      sortOptions: schedule ? [] : sortOptions,
+      prices: events.filter(atCity).flatMap(e => e.priceToman > 0 ? [e.priceToman] : []),
+      city: city === "همهٔ شهرها" ? "" : city,
+      moreFields: choices => `
+        <details class="resultFilterMore" ${day || time || rating || price ? "open" : ""}>
+          <summary>فیلترهای بیشتر${ico("down", 18)}</summary>
+          <div class="split">
+            ${selectField("تاریخ دقیق", "day", [[0, "انتخاب تاریخ"], ...datesAhead(schedule ? 14 : 60)], day)}
+            ${selectField("زمان شروع", "time", [["", "همهٔ ساعت‌ها"], ["early", "پیش از ۱۸"], ["late", "از ۱۸ به بعد"]], time)}
+          </div>
+          ${choices("rating", "امتیاز", [["", "همه"], ["high", "۴ به بالا"], ["new", "تازه‌ها"]])}
+          ${choices("price", "قیمت", [["", "همهٔ قیمت‌ها"], ["paid", "پولی"], ["unknown", "قیمت اعلام نشده"]])}
+        </details>`,
+      count: draft => matchingResults(draft).length,
+      apply: draft => {
+        if (current !== "browse") {
+          lastPage = current;
+          priorY = scrollY;
+          group = "all";
+          current = "browse";
+        }
+        resultFilters = draft;
+        chooseTopic(draft.topic);
+        render();
+      },
+    });
   }
   function plan(i = "new", id = "", edit = -1) {
     let p = plans[edit];
@@ -733,12 +920,6 @@ async function start() {
  <button class="primary full" data-do="plan:new">${ico("plus", 20)}ساخت قرار</button><button class="secondary full" data-do="browse:hearts">${ico("heart", 20)}رویدادها و مکان‌های ذخیره‌شده (${fa(liked.size)})</button><small class="note">قرارها در همین مرورگر ذخیره می‌شوند.</small>`,
     );
   }
-  function profile() {
-    openDialog(
-      "پروفایل من",
-      `<div class="menu"><button data-do="browse:hearts">${ico("heart")}ذخیره‌شده‌ها (${fa(liked.size)})</button><button data-do="lists">${ico("date")}قرارهای من (${fa(plans.length)})</button><button data-do="notices">${ico("bell")}اعلان‌ها</button><button data-do="contrast" aria-pressed="${highContrast}">${ico("contrast")}کنتراست بیشتر${highContrast ? ico("tick", 20) : ""}</button><button data-do="theme">${ico(dark ? "sun" : "moon")}${dark ? "حالت روشن" : "حالت تیره"}</button><a href="${serviceOrigin}/wallet">${ico("wallet")}کیف پول</a><a href="${serviceOrigin}/account">${ico("user")}حساب کاربری هم‌قدم</a></div>`,
-    );
-  }
   function notices() {
     location.assign("/notifications");
   }
@@ -767,8 +948,6 @@ async function start() {
         if (animate && !like && item === id) MotionUI.pulse(b);
       });
       if (like && current === "browse" && group === "hearts") showResults();
-      if (like && current === "cafe" && mode === "saved") cafeList();
-      if (like && current === "map" && mapMode === "places" && mode === "saved") refreshMap();
     }
     sync(true);
 
@@ -801,425 +980,138 @@ async function start() {
   function updateLike(id) {
     optimistic("likes", liked, id);
   }
-  let mapPick = "",
-    mapZoom = 1,
-    mapMode = "events",
-    mapQuery = "",
-    mapOrigin = "home";
-  let mapRows = [],
-    clusters = [],
-    mapSize,
-    mapHeight,
-    panFrame;
-
-  const features = {
-    outdoor_space_available: "فضای باز",
-    good_for_groups: "مناسب گروه‌ها",
-    good_for_board_games: "بازی رومیزی",
-    good_for_work_or_study: "کار و مطالعه",
-    cozy: "دنج",
-    spacious: "جادار",
-  };
-  const featureKeys = Object.keys(features);
-
-  const sorts = ["پیشنهادی", "محبوب‌ترین", "بیشترین نظر", "کم‌هزینه‌ترین", "نزدیک به مرکز نقشه"];
-  const cleanCafe = () => ({ tags: [], sort: 0, rating: 0 });
-  let cafeFilter = cleanCafe(),
-    draft,
-    sortCenter = [35.709, 51.416];
-  const cafeChanged = (f) => !!(f.tags.length || f.sort || f.rating);
-  const geo = (e) => e.coordinates;
-  function approval(e) {
-    return (
-      en(e.rate || "")
-        .match(/\d+/g)
-        ?.map(Number) || [0, 0]
-    );
-  }
-  function cafeResults(f, q, kind, source = groupItems("cafes")) {
-    const price = (e) => e.priceLevel,
-      distance = (e) => {
-        const [lat, lng] = geo(e) || [Infinity, Infinity];
-        return Math.hypot(lat - sortCenter[0], (lng - sortCenter[1]) * 0.812);
-      };
-    const list = source.filter((e) => {
-      if (kind !== "all" && !(kind === "saved" ? liked.has(e.id) : e.kind === kind)) return false;
-      if (!norm([e.name, e.place, e.addr].join(" ")).includes(norm(q))) return false;
-      if (f.tags.length && !f.tags.some((k) => e.tags.includes(featureKeys[k]))) return false;
-      return approval(e)[0] >= f.rating;
-    });
-    if (f.sort === 1) list.sort((a, b) => approval(b)[0] - approval(a)[0] || approval(b)[1] - approval(a)[1]);
-    if (f.sort === 2) list.sort((a, b) => approval(b)[1] - approval(a)[1]);
-    if (f.sort === 3) list.sort((a, b) => (price(a) ?? Infinity) - (price(b) ?? Infinity));
-    if (f.sort === 4) list.sort((a, b) => distance(a) - distance(b));
-    return list;
-  }
-  function cafeButton() {
-    return ib(
-      "filter",
-      "فیلتر کافه و رستوران" + (cafeChanged(cafeFilter) ? "، فعال" : ""),
-      "cafeFilter",
-      "circle cafeFilter" + (cafeChanged(cafeFilter) ? " on" : ""),
-    );
-  }
-  function openCafeFilters() {
-    draft = { ...cafeFilter, tags: [...cafeFilter.tags] };
-    const options = (key, names) =>
-      names.map((n, i) => `<button type="button" data-do="${key}:${i}">${n}</button>`).join("");
-    openDialog(
-      "فیلتر کافه و رستوران",
-      `<div id="cafeOptions">
-<h3>ویژگی‌ها</h3><div class="choices">${options("tag", Object.values(features))}</div>
- <h3>مرتب‌سازی</h3><div class="choices">${options("placeSort", sorts.slice(0, current === "map" || draft.sort === 4 ? 5 : 4))}</div>
- <h3>حداقل رضایت</h3><div class="choices rates">${[100, 90, 80, 70, 50].map((n) => `<button type="button" data-do="score:${n}">${fa(n)}٪ ${ico("reviewStar", 13)}</button>`).join("")}</div>
- <div class="actions"><button class="primary" data-do="useCafe"></button><button class="secondary" data-do="resetCafe">پاک کردن</button></div></div>`,
-    );
-    syncCafeOptions();
-  }
-  function syncCafeOptions() {
-    const f = draft;
-    $$("#cafeOptions .choices button").forEach((b) => {
-      const [key, i] = b.dataset.do.split(":");
-      b.setAttribute(
-        "aria-pressed",
-        key === "tag" ? f.tags.includes(+i) : key === "placeSort" ? f.sort === +i : f.rating === +i,
-      );
-    });
-    const count = current === "map" ? mapItems(f).length : cafeResults(f, placeQuery, mode).length;
-    $("#cafeOptions .primary").textContent = "اعمال " + (count ? "(" + fa(count) + " مکان)" : "(بدون نتیجه)");
-  }
-  function applyCafe(f) {
-    cafeFilter = f;
-    closeDialog();
-    if (current === "map") {
-      mapPick = "";
-      refreshMap(true);
-    } else cafeList();
-    const b = $(".cafeFilter");
-    if (b) {
-      b.classList.toggle("on", cafeChanged(f));
-      b.setAttribute("aria-label", "فیلتر کافه و رستوران" + (cafeChanged(f) ? "، فعال" : ""));
-    }
-  }
-  // The event layer uses the catalogue's programme sections, independently of the venue filters.
+  let mapPick = "", mapQuery = "", mapOrigin = null;
+  let mapRows = [], mapView, mapEvents = events, mapCalendar = calendar;
+  let lastFeed = Date.now(), readingFeed = false;
+  const geo = (event) => event.coordinates;
   const eventTypes = ["live", "play", "hands", "show", "club", "city"];
   const categoryIcons = ["music", "brush", "film", "book", "sport", "cafe", "dice", "map"];
-  const priceChoices = [
-    ["", "همهٔ قیمت‌ها"],
-    ["paid", "پولی"],
-    ["unknown", "قیمت اعلام نشده"],
-    ["range", "بازهٔ دلخواه"],
-  ];
-  const mappedEvents = order.filter((e) => !e.venue && e.city === "تهران" && geo(e));
-  const mappedCategories = cats.map((_, i) => i).filter((i) => mappedEvents.some((e) => e.cats.includes(i)));
-  const cleanEventFilter = () => ({ from: null, to: null, cat: -1, price: "", min: null, max: null, kind: "" });
-  let eventFilter = cleanEventFilter();
-  function eventFilterCount(f) {
-    return [f.from !== null, f.cat !== -1, f.price, f.kind].filter(Boolean).length;
-  }
-  function matchTicketPrice(value, f) {
-    if (!f.price) return true;
-    const known = Number.isFinite(value);
-    if (f.price === "unknown") return !known;
-    if (!known) return false;
-    if (f.price === "paid") return value > 0;
-    return (f.min === null || value >= f.min) && (f.max === null || value <= f.max);
-  }
-  function eventMapResults(f) {
+  // Nearby searches span city boundaries without changing the saved home city.
+  const activeCity = () => current === "map" && mapOrigin ? "همهٔ شهرها" : city;
+  const cityEvents = () => mapOrigin ? mapEvents : mapEvents.filter(atCity);
+  let eventFilter, closeFilter;
+  function eventMapResults(filters) {
     const search = norm(mapQuery);
-    return mappedEvents.filter((e) => {
-      if (f.cat !== -1 && !e.cats.includes(f.cat)) return false;
-      if (f.kind && e.kind !== f.kind) return false;
-      if (!matchTicketPrice(e.priceToman, f)) return false;
-      if (f.from !== null && !calendar.occurs(e, f.from, f.to ?? f.from)) return false;
+    const days = filters?.when && mapFilters.mapDayOffsets(filters.when, mapCalendar.dayOfWeek(mapCalendar.today));
+    return cityEvents().filter((e) => {
+      if (filters?.topic && filters.topic !== "all" && mapFilters.eventMapTopic(e.name, e.category) !== filters.topic) return false;
+      if (filters && !mapFilters.inMapPriceRange(e.priceToman, filters)) return false;
+      if (days && !mapCalendar.occurs(e, mapCalendar.today + days[0], mapCalendar.today + days[1])) return false;
       return !search || norm([e.name, e.full, e.addr, e.place].join(" ")).includes(search);
     });
   }
-  function mapItems(f = cafeFilter) {
-    if (mapMode === "places")
-      return cafeResults(f, mapQuery, mode, ordered(sections.cafes[1])).filter((e) => e.map && geo(e));
-    return eventMapResults(eventFilter);
+  function sortMapResults(rows) {
+    if (mapOrigin) rows = DiscoveryMap.byDistance(rows, mapOrigin.coordinates);
+    if (eventFilter?.sort === "recent") rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (eventFilter?.sort === "price") rows.sort((a, b) => (a.priceToman ?? Infinity) - (b.priceToman ?? Infinity));
+    if (eventFilter?.sort === "soon") {
+      const start = mapCalendar.today;
+      const days = mapFilters.mapDayOffsets(eventFilter.when, mapCalendar.dayOfWeek(start));
+      const next = new Map(rows.map(e => [e.id, days
+        ? mapCalendar.nextOccurrence(e, start + days[0], start + days[1])
+        : mapCalendar.nextOccurrence(e, start, e.last ?? Math.max(start, e.first ?? start) + 7)]));
+      rows.sort((a, b) => (next.get(a.id) ?? Infinity) - (next.get(b.id) ?? Infinity));
+    }
+    return rows;
+  }
+  function eventFilterCount() {
+    return eventFilter ? mapFilters.countMapFilters(eventFilter) : 0;
   }
   function eventFilterLabel() {
-    const count = eventFilterCount(eventFilter);
-    return "فیلتر رویدادها" + (count ? "، " + fa(count) + " فیلتر فعال" : "");
+    const count = eventFilterCount();
+    return "فیلترهای نقشه" + (count ? "، " + fa(count) + " فیلتر فعال" : "");
   }
   function eventFilterButton() {
-    return ib(
-      "filter",
-      eventFilterLabel(),
-      "eventFilter",
-      "circle eventFilter" + (eventFilterCount(eventFilter) ? " on" : ""),
-    );
+    return ib("filter", eventFilterLabel(), "eventFilter", "circle eventFilter" + (eventFilterCount() ? " on" : ""));
   }
-  function applyEventFilters(f) {
-    eventFilter = { ...f, to: f.to ?? f.from };
-    if (sheet.open) closeDialog();
+  function applyEventFilters(filters) {
+    eventFilter = filters;
+    mapPick = "";
     const button = $(".mapSearch .eventFilter");
-    button.classList.toggle("on", !!eventFilterCount(f));
+    button.classList.toggle("on", !!eventFilterCount());
     button.title = eventFilterLabel();
     button.setAttribute("aria-label", button.title);
     refreshMap(true);
   }
-  const mapMonths = calendar.months;
-  const monthOf = (n) => mapMonths.findIndex((m) => n >= m.first && n < m.first + m.length);
-  function rangeLabel({ from, to }) {
-    if (from === null) return "همهٔ تاریخ‌ها";
-    return calendar.label(from) + (to !== null && to !== from ? " تا " + calendar.label(to) : "");
+  function openEventFilters() {
+    closeFilter = mapFilters.openMapEventFilters({
+      filters: eventFilter ?? mapFilters.initialMapFilters,
+      prices: cityEvents().flatMap(e => e.priceToman > 0 ? [e.priceToman] : []),
+      city: activeCity() === "همهٔ شهرها" ? "" : city,
+      count: filters => eventMapResults(filters).length,
+      apply: applyEventFilters,
+    });
   }
-  function chooseMapDay({ from, to }, n) {
-    if (from === null || to !== null) return { from: n, to: null };
-    return { from: Math.min(from, n), to: Math.max(from, n) };
+  function chooseOrigin(coordinates, device) {
+    mapOrigin = { coordinates, device };
+    $(".mapCity span").textContent = mapTitle();
+    $("#surface").setAttribute("aria-label", mapTitle());
+    renderHeader();
+    applyEventFilters(eventFilter && { ...eventFilter, sort: "nearest" });
+    if ($(".mapEventBody")?.inert) $(".mapGrip").click();
+    if (mapRows.length) $(".mapStatus").textContent = mapTitle() + "، " + fa(mapRows.length) + " رویداد، " + mapRows[0].name;
   }
-  function monthGrid(index, { from, to }) {
-    const { name, first, length } = mapMonths[index],
-      offset = (calendar.dayOfWeek(first) + 1) % 7;
-    const nav = (step, label, icon) =>
-      `<button type="button" data-do="eventMonth:${step}" aria-label="${label}" ${mapMonths[index + step] ? "" : "disabled"}>${ico(icon, 18)}</button>`;
-    return `<div class="eventMonth">${nav(-1, "ماه قبل", "right")}<strong aria-live="polite">${name}</strong>${nav(1, "ماه بعد", "left")}</div>
- <div class="monthGrid">${["ش", "ی", "د", "س", "چ", "پ", "ج"].map((d) => `<span aria-hidden="true">${d}</span>`).join("")}
- ${Array.from({ length }, (_, i) => {
-   const n = first + i,
-     label = fa(i + 1),
-     edge = n === from || n === to;
-   const between = to !== null && n > from && n < to;
-   return `<button type="button" ${n < calendar.today ? "disabled" : ""} data-do="eventDay:${n}" aria-label="${label} ${name}" aria-pressed="${edge || between}" ${i ? "" : `style="grid-column:${offset + 1}"`} class="${between ? "between" : ""}">${label}</button>`;
- }).join("")}</div>
- <div class="dateTip"><span>${from === null ? "یک روز یا بازه انتخاب کن" : to === null ? "برای بازه، روز پایان را بزن" : "برای تغییر، روز شروع را بزن"}</span><button type="button" class="eventLink" data-do="clearDates">همهٔ تاریخ‌ها</button></div>`;
-  }
-  function readTomans(raw) {
-    const digits = en(raw)
-      .replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632)
-      .replace(/[٬,\s]/g, "");
-    return !digits ? null : /^\d{1,12}$/.test(digits) ? Number(digits) : NaN;
-  }
-  function eventPriceError(f) {
-    if (f.price !== "range") return "";
-    if ([f.min, f.max].some(Number.isNaN)) return "قیمت را به عدد وارد کن.";
-    if (f.min === null && f.max === null) return "حداقل یا حداکثر قیمت را وارد کن.";
-    return f.min !== null && f.max !== null && f.max < f.min ? "حداکثر قیمت از حداقل کمتر است." : "";
-  }
-  function eventCategoryRows(selected) {
-    return [-1, ...mappedCategories]
-      .map(
-        (i) => `<label class="eventCategory">
-  <input type="radio" name="category" value="${i}" ${selected === i ? "checked" : ""}>
-  ${ico(i === -1 ? "bolt" : categoryIcons[i], 19)}${i === -1 ? "همهٔ دسته‌ها" : cats[i]}
-  <span>${ico("tick", 18)}</span></label>`,
-      )
-      .join("");
-  }
-  let eventDraft, calendarMonth;
-  function openEventFilters(f = eventFilter) {
-    eventDraft = { ...f };
-    calendarMonth = monthOf(f.from ?? calendar.today);
-    const budget = (name, label) =>
-      `<label class="field">${label}<input name="${name}" inputmode="numeric" autocomplete="off" placeholder="${name === "min" ? "۰" : "بدون سقف"}" aria-describedby="ticketError" value="${f[name]?.toLocaleString("fa-IR") ?? ""}"></label>`;
-    openDialog(
-      "فیلتر رویدادها",
-      `<form id="eventOptions">
-  <div class="eventFields">
-   <div>
-    <div class="eventHeading"><span id="datesTitle">تاریخ</span></div>
-    <button type="button" class="dateRange" data-do="eventDates" aria-expanded="false" aria-controls="eventCalendar" aria-labelledby="datesTitle dateSummary"><span id="dateSummary"></span>${ico("calendar", 21)}</button>
-    <div id="eventCalendar" hidden></div>
-   </div>
-   <div>
-    <div class="eventHeading"><span id="categoriesTitle">دسته‌بندی</span><button type="button" data-do="moreCategories" class="eventLink" aria-expanded="false" aria-controls="mapCategories">مشاهدهٔ همه</button></div>
-    <div id="mapCategories" role="radiogroup" aria-labelledby="categoriesTitle">${eventCategoryRows(f.cat)}</div>
-   </div>
-   <div class="ticketFilter">
-    ${selectField("قیمت", "price", priceChoices, f.price)}
-    <button type="button" data-do="customPrice" class="eventLink" aria-controls="ticketRange"></button>
-    <div id="ticketRange" hidden>${budget("min", "حداقل (تومان)")}${budget("max", "حداکثر (تومان)")}<p id="ticketError" role="alert"></p></div>
-   </div>
-   ${selectField("نوع رویداد", "kind", [["", "همهٔ انواع"], ...eventTypes.map((k) => [k, sections[k][0]])], f.kind)}
-  </div>
-  <div class="eventApply"><button type="submit" class="primary" aria-live="polite"></button></div>
- </form>`,
-    );
-    $(".sheetHead").insertAdjacentHTML(
-      "beforeend",
-      '<button type="button" class="eventLink" data-do="resetEvents">پاک کردن</button>',
-    );
-    syncEventOptions();
-  }
-  function syncEventOptions(revealBudget = false) {
-    const form = $("#eventOptions"),
-      controls = form.elements,
-      f = eventDraft;
-    f.cat = Number(controls.category.value);
-    f.kind = controls.kind.value;
-    f.price = controls.price.value;
-    const custom = f.price === "range";
-    f.min = custom ? readTomans(controls.min.value) : null;
-    f.max = custom ? readTomans(controls.max.value) : null;
-    $("#ticketRange").hidden = !custom;
-    $('[data-do="customPrice"]').textContent = custom ? "حذف بازه" : "انتخاب بازه";
-    $('[data-do="customPrice"]').setAttribute("aria-expanded", custom);
-    $("#dateSummary").textContent = rangeLabel(f);
-    $('[data-do="resetEvents"]').hidden = !eventFilterCount(f);
-    const error = eventPriceError(f),
-      button = $("#eventOptions .primary");
-    $("#ticketError").textContent = error;
-    button.disabled = !!error;
-    const count = error ? null : eventMapResults(f).length;
-    button.textContent = error
-      ? "اعمال فیلترها"
-      : count
-        ? "اعمال فیلترها (" + fa(count) + " رویداد)"
-        : "اعمال فیلترها (بدون نتیجه)";
-    if (custom && revealBudget) $("#ticketRange").scrollIntoView({ block: "nearest" });
-  }
-  function showEventCalendar(open, focus) {
-    const trigger = $('[data-do="eventDates"]'),
-      cal = $("#eventCalendar");
-    trigger.setAttribute("aria-expanded", open);
-    cal.hidden = !open;
-    if (!open) {
-      trigger.focus({ preventScroll: true });
-      return;
-    }
-    cal.innerHTML = monthGrid(calendarMonth, eventDraft);
-    const target = focus && cal.querySelector('[data-do="' + focus + '"]:enabled');
-    (
-      target ||
-      cal.querySelector("button[aria-pressed=true]") ||
-      cal.querySelector("button[aria-pressed]:enabled")
-    ).focus({ preventScroll: true });
-    cal.scrollIntoView({ block: "nearest" });
-  }
-  function project([lat, lon]) {
-    return [(312 + (lon - 51.395) * 3950) / 850, (333 - (lat - 35.711) * 4870) / 486];
-  }
-  function mapPoints(rows, w, h) {
-    const points = [];
-    for (const e of rows) {
-      const [u, v] = project(geo(e));
-      // Off-sheet locations use directional edge markers, never invented street positions.
-      const edge = v < 0 ? "شمال" : u < 0 ? "غرب" : v > 1 ? "جنوب" : u > 1 ? "شرق" : "";
-      const x = Math.min(w - 52, Math.max(52, u * w)),
-        y = Math.min(h - 20, Math.max(174, v * h));
-      const overlaps = (a, b) => points.find((p) => Math.abs(p.x - a) < 73 && Math.abs(p.y - b) < (e.venue ? 80 : 88));
-      let p = overlaps(x, y);
-      if (p && !e.venue) {
-        // A mixed group no longer lies in a single direction outside the map.
-        if (p.edge !== edge) p.edge = "";
-        p.items.push(e);
-        continue;
-      }
-      let dx = 0,
-        dy = 0;
-      if (p) {
-        // Keep independent venue photos tappable and connect offset pins to their anchors.
-        outer: for (let d = 8; d < 300; d += 8)
-          for (const [i, j] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-            [1, 1],
-            [-1, 1],
-            [1, -1],
-            [-1, -1],
-          ]) {
-            if (
-              x + i * d < 48 ||
-              x + i * d > w - 48 ||
-              y + j * d < 160 ||
-              y + j * d > h - 8 ||
-              overlaps(x + i * d, y + j * d)
-            )
-              continue;
-            dx = i * d;
-            dy = j * d;
-            break outer;
-          }
-      }
-      points.push({ x: x + dx, y: y + dy, dx, dy, edge, items: [e] });
-    }
-    return points;
+  function mapTitle() {
+    return mapOrigin ? (mapOrigin.device ? "نزدیک من" : "نزدیک اینجا") : "نقشهٔ " + city;
   }
   function mapPage() {
-    const places = mapMode === "places",
-      hint = places
-        ? { saved: "جست‌وجو در ذخیره‌شده‌ها…", کافه: "نام کافه یا محله…", رستوران: "نام رستوران یا محله…" }[mode] ||
-          "نام کافه، رستوران یا محله…"
-        : "نام رویداد یا محله…";
-    const credit = '<a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
-    const results = places
-      ? '<div id="near" aria-live="polite"></div>' + credit
-      : `<div class="eventDock"><section id="near" aria-label="رویدادهای روی نقشه"></section><span class="mapStatus" role="status"></span>${credit}</div>`;
+    const label = esc(mapTitle());
+    const title = `<button class="mapCity" data-do="city"><span>${label}</span>${ico("down", 18)}</button>`;
+    const credit = `<div class="credit"><small dir="rtl" role="status">نقشهٔ خیابان‌ها در دسترس نیست</small><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>`;
+    const results = `<div class="eventDock"><section id="near" aria-label="رویدادهای روی نقشه"></section><span class="mapStatus" role="status"></span>${credit}</div>`;
     return (
-      titleBar("نقشهٔ تهران") +
-      `<div class="map-tools layers"><div class="chips"><button aria-pressed="${!places}" data-do="layer:events">رویدادها</button><button aria-pressed="${places}" data-do="layer:places">کافه و رستوران</button></div><a href="${serviceOrigin}/map${places ? "?layer=places" : ""}" class="see">نقشهٔ کامل ${ico("left", 14)}</a></div>
- <div class="mapPanel${places ? "" : " eventMap"}">
- <div id="surface" tabindex="0" aria-label="نقشهٔ تهران"><div class="map-art" style="--zoom:${mapZoom};background-image:url('assets/tehran-map-${dark ? "dark" : "light"}.webp')"><div id="mapPins"></div></div></div>
- <div class="mapSearch"><label class="searchbox">${ico("search", 20)}<input type="search" id="mapQ" aria-label="جست‌وجو روی نقشه" autocomplete="off" placeholder="${hint}" value="${esc(mapQuery)}"></label>${places ? cafeButton() : eventFilterButton()}${ib("target", "مرکز نقشه", "recenter")}</div>
+      titleBar(title) +
+      `<div class="map-tools layers">
+  <button class="myLocation">${ico("target", 18)}موقعیت من</button>
+  <button class="chooseLocation">${ico("pin", 18)}انتخاب موقعیت</button>
+  <a href="${serviceOrigin}/map" class="see">نقشهٔ کامل ${ico("left", 14)}</a>
+  <button class="confirmLocation">${ico("tick", 18)}تأیید موقعیت</button>
+  <button class="cancelLocation">انصراف</button>
+ </div>
+ <div class="mapPanel eventMap">
+ <div id="surface" tabindex="0" role="region" aria-label="${label}">
+  <div class="map-art" style="background-image:url('assets/tehran-map-${dark ? "dark" : "light"}.webp')"></div>
+  <div class="map-base" aria-hidden="true"></div><div id="mapPins"></div>
+  <span class="mapOrigin" role="img" hidden></span>
+  <span class="mapPicker" aria-hidden="true" hidden>${ico("pinSolid", 42)}</span>
+ </div>
+ <p id="pickHelp" class="pickHelp" role="status">روی نقشه بزن یا نقشه را زیر پین جابه‌جا کن.</p>
+ <div class="mapSearch"><label class="searchbox">${ico("search", 20)}<input type="search" id="mapQ" aria-label="جست‌وجو روی نقشه" autocomplete="off" placeholder="نام رویداد یا محله…" value="${esc(mapQuery)}"></label>${eventFilterButton()}${ib("enlarge", "نمایش همه روی نقشه", "recenter")}</div>
  <div class="zoom">${ib("plus", "بزرگ‌نمایی", "zoom:1")}${ib("minus", "کوچک‌نمایی", "zoom:-1")}</div>
- ${results}</div>
- <p class="mapNote">نقشه تقریبی است. مسیر دقیق را در جزئیات ببین.</p>`
+ <button class="mapHint" data-do="recenter" hidden>بازگشت به نتایج ${ico("target", 18)}</button>
+ ${results}
+ </div>`
     );
   }
-  function pinMarkup(p) {
-    const active = p.items.some((e) => e.id === mapPick),
-      e = active ? catalog[mapPick] : p.items[0];
-    const n = p.items.length,
-      badge = e.venue && e.rate ? fa(approval(e)[0]) + "٪" : n > 1 ? fa(n) : "";
-    const label =
-      e.name +
-      (e.venue && e.rate ? "، " + e.rate : "") +
-      (n > 1 ? "، " + fa(n) + " رویداد" : "") +
-      (p.edge ? "، " + p.edge + " محدوده" : "");
-    const leader =
-      p.dx || p.dy
-        ? `<i style="width:${Math.hypot(p.dx, p.dy)}px;transform:rotate(${Math.atan2(-p.dy, -p.dx)}rad)"></i>`
-        : "";
-    return `<button class="pin ${e.venue ? "loc" : "posterPin"}" style="left:${p.x}px;top:${p.y}px" data-do="pin:${p.items[0].id}" aria-label="${esc(label)}" aria-pressed="${active}" title="${esc(label)}">${leader}<img src="${esc(e.thumbSrc || e.src)}" alt="" draggable="false"${Poster.crop(e, false)}>${badge ? `<b>${badge}</b>` : ""}${p.edge ? `<em>${{ غرب: "←", شمال: "↑", جنوب: "↓", شرق: "→" }[p.edge]} ${p.edge}</em>` : ""}</button>`;
-  }
-  function venueMapCard(e, p) {
-    const count = mapRows.length,
-      index = mapRows.indexOf(e);
-    const meta = [e.kind, e.place, features[e.tags.find((tag) => features[tag])]];
-    const pager =
-      count > 1
-        ? `<div class="mapPager">${ib("right", "قبلی", "stepMap:-1")}<span>${fa(index + 1)} از ${fa(count)}</span>${ib("left", "بعدی", "stepMap:1")}</div>`
-        : "";
-    const fact = `${ico("reviewStar", 17)}${esc(e.rate)}`;
-    return `<article class="mapCard"><div class="mapHead"><a href="${eventLink(e.link)}" class="mapPhoto" data-do="detail:${e.id}"><img src="${esc(e.src)}" alt="${esc(e.name)}"></a><div><h2>${esc(e.name)}</h2><p title="${esc(e.addr)}">${esc(e.addr)}</p></div>${likeButton(e)}</div>
- <div class="mapTags">${meta
-   .filter(Boolean)
-   .map((a) => `<span>${esc(a)}</span>`)
-   .join("")}${p.edge ? `<span>${p.edge} محدوده</span>` : ""}</div>
- <div class="mapFacts"><span>${fact}</span>${pager}</div>
- <a href="${eventLink(e.link)}" class="primary" data-do="detail:${e.id}">اطلاعات بیشتر</a></article>`;
+  function describePin(e, count) {
+    const badge = count > 1 ? fa(count) : "";
+    const label = [e.name, badge ? badge + " رویداد" : e.date].filter(Boolean).join("، ");
+    return { badge, label, icon: ico(categoryIcons[e.cats[0]] || "calendar") };
   }
   function eventMapRow(e, index) {
-    const name = esc(e.full || e.name),
-      place = e.place || e.addr || e.city;
-    const label = esc([e.full || e.name, e.date, e.time, place].filter(Boolean).join("، "));
-    return `<li class="mapEventRow">
-  <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}" aria-label="${label}">
-   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}>${dateBadge(e.date)}</span>
-   <strong title="${name}">${esc(e.name)}</strong>
-   <span class="mapEventPlace" title="${esc(e.addr || place)}">${ico("pinSolid", 16)}<span>${esc(place)}</span></span>
+    const name = esc(e.full || e.name);
+    const place = [e.city !== activeCity() && e.place !== e.city ? e.city : "", e.place || e.addr || e.city].filter(Boolean).join("، ");
+    const distance = Number.isFinite(e.distance) ? `<b>${e.distance.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} کیلومتر</b>` : "";
+    const when = [e.date, e.time].filter(Boolean).join(" · ");
+    return `<li class="mapEventRow" data-event="${e.id}" aria-current="${e.id === mapPick}">
+  <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}">
+   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}></span>
+   <strong title="${name}">${name}</strong>
+   <span class="mapWhen">${esc(when)}</span>
+   <span class="mapEventPlace" title="${esc(e.addr || place)}">${distance || ico("pinSolid", 16)}<span>${esc(place)}</span></span>
   </a>
-  <a class="mapJoin" href="${eventLink(e.link)}" aria-label="شرکت در ${name}، باز کردن صفحهٔ رویداد">شرکت</a>
+  ${geo(e) ? `<button class="mapLocate" data-do="locate:${e.id}" aria-label="نمایش ${name} روی نقشه">${ico("target", 21)}</button>` : '<small>بدون مختصات</small>'}
  </li>`;
   }
-  // The selected poster leads its group. Keep neighboring pins together as the list scrolls.
-  function eventsFromPin(p, e) {
-    const distance = (q) => Math.hypot(q.x - p.x, q.y - p.y);
-    const other = clusters.filter((q) => q !== p).sort((a, b) => distance(a) - distance(b));
-    return [e, ...p.items.filter((item) => item.id !== e.id), ...other.flatMap((q) => q.items)];
-  }
-  function eventMapSheet(rows) {
+  function eventMapSheet(rows, collapsed) {
     return `<div class="mapEventSheet">
-  <button type="button" class="mapGrip" aria-expanded="true" aria-controls="mapEvents" aria-label="فهرست رویدادها"></button>
-  <div class="mapEventBody"><ol id="mapEvents" aria-label="${fa(rows.length)} رویداد" tabindex="0">${rows.map(eventMapRow).join("")}</ol></div>
+  <button type="button" class="mapGrip" aria-expanded="${!collapsed}" aria-controls="mapEvents">
+   <span>${fa(rows.length)} رویداد</span><span class="areaCount"></span>
+  </button>
+  <div class="mapEventBody" ${collapsed ? "inert" : ""}><ol id="mapEvents" aria-label="فهرست رویدادها" tabindex="0">${rows.map(eventMapRow).join("")}</ol></div>
  </div>`;
   }
-  function connectEventSheet(rows) {
+  function connectEventSheet() {
     const list = $("#mapEvents"),
       grip = $(".mapGrip"),
       body = list.parentElement;
@@ -1231,8 +1123,6 @@ async function start() {
       body.inert = !open;
       body.style.removeProperty("height");
       body.classList.remove("dragging");
-      const point = activePoint();
-      if (point) focusMap(point, true);
     }
     grip.onclick = (ev) => {
       if (ev.detail && skipClick) return;
@@ -1264,10 +1154,10 @@ async function start() {
         };
     // Update the map only after the list settles. Never rebuild the list under a finger.
     const settle = () => {
-      if (!list.isConnected || body.inert || sheet.open || rows.length < 2) return;
-      const stride = list.children[1].getBoundingClientRect().top - list.children[0].getBoundingClientRect().top;
-      const e = rows[Math.round(list.scrollTop / stride)];
-      if (e && e.id !== mapPick) selectPin(e.id, { fromList: true });
+      if (!list.isConnected || body.inert || sheet.open || list.children.length < 2) return;
+      const stride = list.children[1].offsetTop - list.children[0].offsetTop;
+      const row = list.children[Math.round(list.scrollTop / stride)];
+      if (row && row.dataset.event !== mapPick) locateRow(row.dataset.event);
     };
     if ("onscrollend" in list) list.onscrollend = settle;
     else
@@ -1276,162 +1166,92 @@ async function start() {
         scrollTimer = setTimeout(settle, 150);
       };
   }
-  function activePoint() {
-    return clusters.find((p) => p.items.some((e) => e.id === mapPick));
+  function markEvent(e) {
+    mapPick = e.id;
+    $('#mapEvents [aria-current="true"]')?.setAttribute("aria-current", false);
+    $(`#mapEvents [data-event="${e.id}"]`)?.setAttribute("aria-current", true);
+    $(".mapStatus").textContent = e.name;
   }
-  function selectPin(id, { animate = true, fromList = false } = {}) {
-    mapPick = id;
-    const p = activePoint(),
-      e = catalog[id];
-    if (!p || !e) return;
-    for (const [i, b] of $$("#mapPins .pin").entries()) {
-      const match = clusters[i] === p;
-      b.setAttribute("aria-pressed", match);
-      const group = clusters[i];
-      if (group.items.length > 1) {
-        const cover = match ? e : group.items[0];
-        const photo = b.querySelector("img"),
-          src = cover.thumbSrc || cover.src;
-        if (photo.getAttribute("src") !== src) photo.src = src;
-        photo.style.cssText = Poster.cropCss(cover, false);
-        b.title =
-          cover.name + "، " + fa(group.items.length) + " رویداد" + (group.edge ? "، " + group.edge + " محدوده" : "");
-        b.setAttribute("aria-label", b.title);
-      }
+  function locateRow(id) {
+    const e = mapRows.find((row) => row.id === id);
+    if (!e) return;
+    markEvent(e);
+    mapView.focus(e);
+  }
+  function leadWith(rows) {
+    const list = $("#mapEvents");
+    const nodes = new Map([...list.children].map((node) => [node.dataset.event, node]));
+    list.prepend(...rows.map((e) => nodes.get(e.id)));
+    list.scrollTop = 0;
+    markEvent(rows[0]);
+  }
+  function selectPin(e, group = [e]) {
+    const samePlace = group.length > 1 && group.every((row) => geo(row)[0] === geo(e)[0] && geo(row)[1] === geo(e)[1]);
+    if (samePlace && mapPick === e.id) e = group[(group.indexOf(e) + 1) % group.length];
+    mapPick = e.id;
+    if ($(".mapEventBody").inert) $(".mapGrip").click();
+    leadWith([e, ...group.filter((row) => row !== e)]);
+    MotionUI.enter($("#mapEvents"), 8, MotionUI.ms.card);
+    mapView.focus(e, group.length > 1 && !samePlace);
+  }
+  function exploreMap(rows) {
+    if ((eventFilter && eventFilter.sort !== "nearest") || sheet.open || $(".map-filter-dialog[open]") || $("#mapEvents")?.contains(document.activeElement)) return;
+    leadWith(rows);
+    return true;
+  }
+  function refreshMap(animate = false, preserve = false) {
+    if (!mapView) return;
+    const near = $("#near");
+    const collapsed = !!near.querySelector(".mapEventBody")?.inert;
+    mapRows = sortMapResults(eventMapResults(eventFilter));
+    const preferLocated = !eventFilter || eventFilter.sort === "nearest";
+    const first = mapOrigin ? mapRows[0] : mapRows.find(e => e.id === mapPick) || (preferLocated && mapRows.find(geo)) || mapRows[0];
+    mapPick = first?.id || "";
+    if (!first) {
+      const filtered = eventFilterCount() || mapQuery;
+      near.innerHTML = `<div class="mapNone" role="status">موردی پیدا نشد<button class="secondary" data-do="${filtered ? "clearMap" : "city"}">${filtered ? "پاک کردن جست‌وجو و فیلتر" : "انتخاب شهر"}</button></div>`;
+    } else {
+      const rows = [first, ...mapRows.filter((e) => e !== first)];
+      near.innerHTML = eventMapSheet(rows, collapsed);
+      connectEventSheet();
+      $(".mapStatus").textContent = fa(rows.length) + " رویداد، " + first.name;
     }
-    if (e.venue) {
-      $("#near").innerHTML = venueMapCard(e, p);
-      if (animate) MotionUI.enter($(".mapCard"), 12, MotionUI.ms.move);
-    } else if (!fromList) {
-      const rows = eventsFromPin(p, e);
-      $("#near").innerHTML = eventMapSheet(rows);
-      $(".mapStatus").textContent = fa(rows.length) + " رویداد، " + e.name;
-      connectEventSheet(rows);
-      if (animate) MotionUI.enter($("#mapEvents"), 8, MotionUI.ms.card);
-    }
-    focusMap(p, animate);
+    const all = city === "همهٔ شهرها" || !!mapQuery || !!eventFilterCount();
+    mapView.update(mapRows, mapPick, { animate, preserve, all, origin: mapOrigin });
   }
-  function focusMap(p, animate) {
-    const s = $("#surface"),
-      art = $(".map-art"),
-      card = $("#near");
-    const side = s.clientWidth >= 820;
-    const grip = card.querySelector(".mapGrip");
-    const height = grip
-      ? grip.offsetHeight + (grip.getAttribute("aria-expanded") === "true" ? $("#mapEvents").offsetHeight : 0)
-      : card.offsetHeight;
-    const offsetX = side ? card.offsetWidth / 2 : 0,
-      offsetY = side ? 0 : height / 2;
-    const room = s.clientHeight - (side ? 0 : height) - 24;
-    // Keep the whole local group in view while moving between its photos.
-    const ring = $(".mapRing"),
-      rx = ring.offsetLeft,
-      ry = ring.offsetTop;
-    const lift =
-      mapMode === "places" &&
-      room >= 230 &&
-      Math.abs(p.x - rx) < s.clientWidth * 0.33 &&
-      Math.abs(p.y - ry) < room * 0.34;
-    const shift = lift ? p.x - rx : 0;
-    const left = art.offsetLeft + p.x - s.clientWidth / 2 + offsetX - shift;
-    const pinOffset = grip && !side ? Math.min(74, (s.clientHeight - height) / 2 - 3) : 54;
-    const top = art.offsetTop + (lift ? ry - (room < 310 ? 16 : 26) : p.y - pinOffset) - s.clientHeight / 2 + offsetY;
-    if (panFrame) cancelAnimationFrame(panFrame);
-    const x = s.scrollLeft,
-      y = s.scrollTop,
-      start = performance.now();
-    if (Math.abs(x - left) + Math.abs(y - top) < 1) return;
-    if (!animate || MotionUI.off()) {
-      s.scrollTo(left, top);
-      return;
-    }
-    const tick = (now) => {
-      if (!s.isConnected) return;
-      if (MotionUI.off()) {
-        s.scrollTo(left, top);
-        return;
-      }
-      const t = Math.min(1, Math.max(0, (now - start) / MotionUI.ms.move)),
-        k = t * t * (3 - 2 * t);
-      s.scrollTo(x + (left - x) * k, y + (top - y) * k);
-      if (t < 1) panFrame = requestAnimationFrame(tick);
-    };
-    panFrame = requestAnimationFrame(tick);
-  }
-  function mapCenter() {
-    const s = $("#surface"),
-      art = $(".map-art");
-    const side = s.clientWidth >= 820;
-    const u =
-      (s.scrollLeft + (s.clientWidth - (side ? $("#near").offsetWidth : 0)) / 2 - art.offsetLeft) / art.offsetWidth;
-    const v =
-      (s.scrollTop + (s.clientHeight - (side ? 0 : $("#near").offsetHeight)) / 2 + 25 - art.offsetTop) /
-      art.offsetHeight;
-    return [35.711 - (486 * v - 333) / 4870, 51.395 + (850 * u - 312) / 3950];
-  }
-  function refreshMap(animate = false) {
-    const art = $(".map-art");
-    if (!art) return;
-    cancelAnimationFrame(panFrame);
-    art.style.setProperty("--zoom", mapZoom);
-    mapRows = mapItems();
-    clusters = mapPoints(mapRows, art.offsetWidth, art.offsetHeight);
-    if (!activePoint()) mapPick = mapRows[0]?.id || "";
-    const [u, v] = project([35.7122, 51.4114]);
-    $("#mapPins").innerHTML =
-      `<div class="mapRing" style="left:${u * 100}%;top:${v * 100}%"></div>` + clusters.map(pinMarkup).join("");
-    $('[data-do="zoom:-1"]').disabled = mapZoom <= 0.7;
-    $('[data-do="zoom:1"]').disabled = mapZoom >= 3;
-    if (mapPick) selectPin(mapPick, { animate });
-    else {
-      if (mapMode === "events") $(".mapStatus").textContent = "";
-      const clear =
-        mapMode === "places" || (eventFilterCount(eventFilter) && mapQuery)
-          ? "پاک کردن جست‌وجو و فیلتر"
-          : mapQuery
-            ? "پاک کردن جست‌وجو"
-            : "پاک کردن فیلترها";
-      $("#near").innerHTML =
-        `<div class="mapNone" role="status">موردی پیدا نشد<button class="secondary" data-do="clearMap">${clear}</button></div>`;
+
+  async function refreshMapFeed() {
+    if (document.hidden || !mapView || readingFeed || sheet.open || $(".map-filter-dialog[open]")) return;
+    readingFeed = true;
+    try {
+      const next = await readEventFeed();
+      lastFeed = Date.now();
+      if (next.calendar.today === mapCalendar.today && JSON.stringify(next.events) === JSON.stringify(mapEvents)) return;
+      mapEvents = next.events;
+      mapCalendar = next.calendar;
+      if (mapView) refreshMap(false, true);
+    } catch {
+      // Keep the last successful catalog until the next visible refresh.
+    } finally {
+      readingFeed = false;
     }
   }
+  document.addEventListener("visibilitychange", refreshMapFeed);
+  setInterval(refreshMapFeed, 60000);
   function mountMap() {
-    const s = $("#surface");
-    let drag = null;
-    const stop = () => cancelAnimationFrame(panFrame);
-    s.onwheel = stop;
-    s.onpointerdown = (e) => {
-      stop();
-      if (e.pointerType === "mouse" && e.button === 0)
-        drag = { x: e.clientX, y: e.clientY, l: s.scrollLeft, t: s.scrollTop };
-    };
-    s.onpointermove = (e) => {
-      if (!drag) return;
-      const x = e.clientX - drag.x,
-        y = e.clientY - drag.y;
-      if (!s.hasPointerCapture(e.pointerId) && Math.hypot(x, y) < 5) return;
-      s.setPointerCapture(e.pointerId);
-      s.scrollTo(drag.l - x, drag.t - y);
-    };
-    s.onpointerup = s.onpointercancel = s.onlostpointercapture = () => (drag = null);
+    mapView = DiscoveryMap.mount($("#surface"), { dark, describe: describePin, select: selectPin, explore: exploreMap, choose: chooseOrigin, toast });
     refreshMap();
-    mapSize = s.clientWidth;
-    mapHeight = s.clientHeight;
+    if (Date.now() - lastFeed > 60000) refreshMapFeed();
   }
   let shownPage;
-  function render(toTop = true) {
-    if (shownPage) {
-      const route =
-        current === "browse"
-          ? group === "search"
-            ? "?q=" + encodeURIComponent(query)
-            : "?group=" + group
-          : current === "map"
-            ? "?map=" + mapMode
-            : current === "home"
-              ? ""
-              : "?page=" + current;
-      history.replaceState(null, "", "/" + route);
+  function render(toTop = true, updateHistory = true) {
+    if (updateHistory && current !== "browse") {
+      const route = current === "map" ? "/?map=events" : current === "home" ? "/" : "/?page=" + current;
+      if (shownPage === "home" && current === "map") {
+        history.pushState({ mapFromHome: true }, "", route);
+      } else if (location.pathname + location.search !== route) {
+        history.replaceState(null, "", route);
+      }
     }
 
     const moved = shownPage && current !== shownPage;
@@ -1441,39 +1261,42 @@ async function start() {
     theme();
     renderHeader();
     navBar();
-    main.innerHTML = { home, cafe: cafePage, date: datePage, map: mapPage, browse: browsePage }[current]();
-    if (current === "home" && $(".agenda")) agenda();
+    closeFilter?.();
+    closeFilter = undefined;
+    mapView?.destroy();
+    mapView = null;
+    main.innerHTML = { home, date: datePage, map: mapPage, browse: browsePage }[current]();
+    main.classList.toggle("discovery", current === "home" || current === "browse");
     if (current === "browse") showResults();
-    if (current === "cafe") cafeList();
     if (current === "map") mountMap();
     if (toTop) window.scrollTo(0, 0);
-    document.title = "هم‌قدم | " + (current === "browse" ? groupName(group) : tabs.find((x) => x[0] === current)[1]);
+    document.title = "هم‌قدم | " + (current === "browse" ? groupName(group) : pageTitles[current]);
     syncRails();
-    if (moved && current !== "browse" && current !== "cafe") MotionUI.enter(main, 14, MotionUI.ms.page);
+    if (moved && current !== "browse") MotionUI.enter(main, 14, MotionUI.ms.page);
     MotionUI.observe();
   }
   let priorY = 0;
   function go(page) {
-    placeQuery = "";
+    // Only traverse history when this tab created the preceding Home entry.
+    // Direct map links can have another site or the account page behind them.
+    if (page === "home" && current === "map" && history.state?.mapFromHome) {
+      history.back();
+      return;
+    }
     mapQuery = "";
-    mapOrigin = "home";
     if (page === "home") slide = 0;
+    group = "";
     resetFilters();
+    if (page === "map" && current !== "map") {
+      mapPick = "";
+    }
     current = page;
-    mode = "all";
     lastPage = page;
     render();
   }
   function back() {
     if ($("#planner")) {
       go("date");
-      return;
-    }
-    if (current === "map" && mapOrigin === "cafe") {
-      current = lastPage = "cafe";
-      placeQuery = mapMode === "places" ? mapQuery : placeQuery;
-      mapOrigin = "home";
-      render();
       return;
     }
     let prev = current === "browse" ? lastPage : "home";
@@ -1495,142 +1318,71 @@ async function start() {
     });
   }
   function setCity(c) {
-    placeQuery = "";
-    mode = "all";
+    mapOrigin = null;
     city = c;
     save("city", c);
-    if (current === "map" || current === "date") go("home");
+    showWelcome = false;
+    limit = pageSize;
+    if (current === "map") {
+      mapPick = mapQuery = "";
+      eventFilter = undefined;
+      render();
+    } else if (current === "date") go("home");
     else render();
   }
   document.addEventListener("click", (e) => {
+    if (e.target.form?.id === "cityLookup" && e.target.type === "search") lookup(e.target.value);
+    else if ($("#matches") && !e.target.closest("#cityLookup")) $("#matches").hidden = true;
     let btn = e.target.closest("[data-do]");
     if (!btn) return;
     let [a, k] = btn.dataset.do.split(":");
     if (a !== "detail" && a !== "close") MotionUI.cancelFade();
-    const selector = {
-      topic: ".topics .chips",
-      narrow: "#browseTools .chips",
-      kind: "#main>.chips",
-      layer: ".map-tools .chips",
-    }[a];
-    const start = selector && MotionUI.mark($(selector));
-    if (current === "home" && ["browse", "showDay"].includes(a)) priorY = scrollY;
+    if (current === "home" && a === "browse") priorY = scrollY;
     switch (a) {
-      case "venueMap":
-        mapMode = "places";
-        mapPick = cafeChanged(cafeFilter) ? "" : "c1";
-        mapOrigin = "cafe";
-        mapQuery = placeQuery;
-        current = lastPage = "map";
-        render();
-        break;
-      case "cafeFilter":
-        openCafeFilters();
-        break;
-      case "tag":
-        draft.tags = draft.tags.includes(+k) ? draft.tags.filter((v) => v !== +k) : [...draft.tags, +k];
-        syncCafeOptions();
-        break;
-      case "placeSort":
-        draft.sort = +k;
-        syncCafeOptions();
-        break;
-      case "score":
-        draft.rating = draft.rating === +k ? 0 : +k;
-        syncCafeOptions();
-        break;
-      case "resetCafe":
-        draft = cleanCafe();
-        syncCafeOptions();
-        break;
-      case "useCafe":
-        if (draft.sort === 4 && current === "map") sortCenter = mapCenter();
-        applyCafe(draft);
-        break;
-      case "clearCafe":
-        applyCafe(cleanCafe());
-        break;
       case "eventFilter":
         openEventFilters();
-        break;
-      case "resetEvents":
-        openEventFilters(cleanEventFilter());
-        break;
-      case "moreCategories": {
-        const expanded = $("#mapCategories").classList.toggle("expanded");
-        btn.textContent = expanded ? "نمایش کمتر" : "مشاهدهٔ همه";
-        btn.setAttribute("aria-expanded", expanded);
-        break;
-      }
-      case "customPrice": {
-        const fields = $("#eventOptions").elements;
-        fields.price.value = fields.price.value === "range" ? "" : "range";
-        syncEventOptions(true);
-        if (fields.price.value === "range") fields.min.focus();
-        break;
-      }
-      case "eventDates":
-        showEventCalendar($("#eventCalendar").hidden);
-        break;
-      case "eventMonth":
-        calendarMonth += Number(k);
-        showEventCalendar(true, btn.dataset.do);
-        break;
-      case "eventDay": {
-        Object.assign(eventDraft, chooseMapDay(eventDraft, Number(k)));
-        syncEventOptions();
-        showEventCalendar(eventDraft.to === null, btn.dataset.do);
-        break;
-      }
-      case "clearDates":
-        eventDraft.from = eventDraft.to = null;
-        calendarMonth = monthOf(calendar.today);
-        syncEventOptions();
-        showEventCalendar(false);
         break;
       case "clearMap":
         mapQuery = "";
         $("#mapQ").value = "";
-        if (mapMode === "places") {
-          mode = "all";
-          applyCafe(cleanCafe());
-        } else applyEventFilters(cleanEventFilter());
+        applyEventFilters(undefined);
         break;
-      case "stepMap": {
-        const i = mapRows.findIndex((item) => item.id === mapPick);
-        selectPin(mapRows[(i + mapRows.length + Number(k)) % mapRows.length].id);
-        $('#near [data-do="stepMap:' + k + '"]')?.focus({ preventScroll: true });
+      case "locate":
+        locateRow(k);
+        break;
+      case "recenter":
+        mapView.overview();
+        break;
+      case "moreCities": {
+        const open = $("#cityChoices").classList.toggle("expanded");
+        btn.setAttribute("aria-expanded", open);
+        btn.querySelector("span").textContent = open ? "نمایش کمتر" : "نمایش همه شهرها";
         break;
       }
-      case "recenter":
-        if (activePoint()) focusMap(activePoint(), true);
-        else focusMap({ x: $(".map-art").offsetWidth / 2, y: $(".map-art").offsetHeight / 2 }, true);
-        break;
-      case "clearPlace":
-        placeQuery = "";
-        $("#placeQ").value = "";
-        cafeList();
-        break;
-      case "topic": {
-        const prev = MotionUI.boxes($(".topics"));
-        topic = k;
-        const old = $(".topics .chips").scrollLeft;
-        $(".topics").outerHTML = topics();
-        $(".topics .chips").scrollLeft = old;
-        $(".topics [aria-pressed=true]").focus({ preventScroll: true });
-        syncRails();
-        MotionUI.list($(".topics"), prev);
+      case "moreResults": {
+        const firstNew = limit;
+        limit += pageSize;
+        renderPage(filtered(), firstNew);
+        $$("#results .listing a")[firstNew]?.focus({ preventScroll: true });
         break;
       }
       case "follow":
         optimistic("following", following, +k);
         break;
-      case "deskSearch":
-        if (current !== "browse" || group !== "search") {
-          if (current !== "browse") priorY = scrollY;
-          browse("search");
-        }
-        window.scrollTo(0, 0);
+      case "search":
+        openSearch(btn.matches(".openSearch") ? query : "");
+        break;
+      case "clearQuery":
+        $("#q").value = "";
+        searchSuggestions("");
+        $("#q").focus();
+        break;
+      case "repeatSearch":
+        submitSearch(btn.textContent);
+        break;
+      case "clearRecent":
+        recentSearches = [];
+        $(".recentSearches").remove();
         $("#q").focus();
         break;
       case "go":
@@ -1646,21 +1398,12 @@ async function start() {
       case "close":
         closeDialog();
         break;
-      case "contrast": {
-        highContrast = !highContrast;
-        save("contrast", highContrast);
-        theme();
-        profile();
-        sheet.querySelector('[data-do="contrast"]').focus({ preventScroll: true });
-        break;
-      }
       case "theme": {
         dark = !dark;
-        save("night", dark);
+        try { localStorage.setItem("hg_theme", dark ? "dark" : "light"); } catch { /* Session only. */ }
         theme();
         renderHeader();
         if (current === "map") render(false);
-        if (sheet.open) profile();
         break;
       }
       case "slide":
@@ -1683,40 +1426,39 @@ async function start() {
         setCity("همهٔ شهرها");
         break;
       case "day":
-        agenda(+k);
-        break;
-      case "showDay":
-        browse("week", +k);
+        resultFilters.day = +k;
+        resultFilters.when = "";
+        limit = pageSize;
+        showResults();
+        $(`.dayStrip [data-do="day:${k}"]`).focus({ preventScroll: true });
         break;
       case "profile":
-        profile();
+        location.assign("/account");
         break;
       case "notices":
         notices();
         break;
       case "filters":
-        filters();
+        openResultFilters();
         break;
       case "narrow":
-        selectedCat = +k;
-        {
-          const old = $(".chips").scrollLeft;
-          showResults();
-          $(".chips").scrollLeft = old;
-        }
+        chooseTopic(btn.getAttribute("aria-pressed") === "true" ? "" : k);
+        showResults();
+        $(`.topicStrip [data-do="narrow:${k}"]`)?.focus({ preventScroll: true });
         break;
       case "reset":
+        if (group === "search") {
+          back();
+          openSearch();
+          break;
+        }
         resetFilters();
+        if (inCategory()) group = "all";
         if (current === "browse") render();
         else closeDialog();
         break;
       case "like":
         updateLike(k);
-        break;
-      case "kind":
-        mode = k;
-        $$("#main>.chips button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.do === "kind:" + k));
-        cafeList();
         break;
       case "lists":
         lists();
@@ -1757,80 +1499,38 @@ async function start() {
         });
         break;
       }
-      case "pin": {
-        const p = clusters.find((v) => v.items[0].id === k);
-        const index = p?.items.findIndex((item) => item.id === mapPick) ?? -1;
-        selectPin(index < 0 ? k : p.items[(index + 1) % p.items.length].id);
-        break;
-      }
       case "zoom":
-        mapZoom = Math.min(3, Math.max(0.7, Math.round((mapZoom + 0.3 * +k) * 10) / 10));
-        refreshMap();
+        mapView.zoomBy(Number(k));
         break;
-      case "layer":
-        if (k === mapMode) break;
-        if (mapMode === "places") placeQuery = mapQuery;
-        mapMode = k;
-        mapQuery = k === "places" ? placeQuery : "";
-        mapPick = k === "places" ? (cafeChanged(cafeFilter) ? "" : "c1") : "";
-        render(false);
-        break;
-    }
-    if (selector) {
-      const group = $(selector);
-      MotionUI.fadeMark(group, start);
-      if (!btn.isConnected) group?.querySelector("button[aria-pressed=true]")?.focus({ preventScroll: true });
     }
   });
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "sortBy") return;
+    resultFilters.sort = e.target.value;
+    limit = pageSize;
+    showResults();
+    $("#sortBy").focus({ preventScroll: true });
+  });
   document.addEventListener("input", (e) => {
+    if (e.target.form?.id === "cityLookup") {
+      lookup(e.target.value);
+      return;
+    }
     if (e.target.id === "mapQ") {
       mapQuery = e.target.value;
       refreshMap();
       return;
     }
-    if (e.target.form?.id === "eventOptions") {
-      syncEventOptions(e.target.name === "price");
-      return;
+    if (e.target.id === "q") {
+      MotionUI.cancelFade();
+      searchSuggestions(e.target.value);
     }
-    if (e.target.id === "q" || e.target.id === "placeQ") MotionUI.cancelFade();
-    if (e.target.id === "placeQ") {
-      placeQuery = e.target.value;
-      cafeList();
-      return;
-    }
-    if (e.target.id !== "q") return;
-    query = e.target.value;
-    if (current !== "browse" || group !== "search") {
-      if (current !== "browse") {
-        lastPage = current;
-        priorY = scrollY;
-      }
-      current = "browse";
-      group = "search";
-      selectedDay = 0;
-      selectedCat = -1;
-      filterTime = "";
-      main.innerHTML = browsePage();
-      document.title = "هم‌قدم | جست‌وجو";
-      header.dataset.page = "browse";
-      $(".deskBar nav button").forEach((el) =>
-        el.setAttribute("aria-current", el.dataset.do === "deskSearch" ? "page" : "false"),
-      );
-      navBar();
-    }
-    showResults();
-    window.scrollTo(0, 0);
   });
   document.addEventListener("keydown", (e) => {
-    if (sheet.open) return;
+    if (sheet.open || $(".map-filter-dialog[open]") || e.defaultPrevented) return;
+    if (e.key === "Escape" && mapView?.picking) return mapView.cancelPick();
     if (e.key === "Escape" && current !== "home") back();
-    if (e.target.id === "q" && e.key === "Enter") {
-      e.target.blur();
-      if (current !== "browse") {
-        priorY = scrollY;
-        browse("search");
-      }
-    }
+    if (e.key === "Escape" && $("#matches")) $("#matches").hidden = true;
     if (e.target.closest("#banner") && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
       switchSlide(slide + (e.key === "ArrowLeft" ? 1 : -1));
@@ -1841,21 +1541,10 @@ async function start() {
     e.preventDefault();
     const f = e.target,
       q = Object.fromEntries(new FormData(f));
-    if (f.id === "eventOptions") {
-      syncEventOptions();
-      if (!eventPriceError(eventDraft)) applyEventFilters(eventDraft);
-    } else if (f.id === "filters") {
-      if (current !== "browse") {
-        lastPage = current;
-        priorY = scrollY;
-        group = "search";
-        current = "browse";
-      }
-      if (group.startsWith("cat")) group = +q.cat < 0 ? "search" : "cat" + q.cat;
-      selectedDay = +q.day;
-      selectedCat = group.startsWith("cat") ? -1 : +q.cat;
-      filterTime = q.time;
-      render();
+    if (f.id === "eventSearch") {
+      submitSearch(q.q);
+    } else if (f.id === "cityLookup") {
+      $("#matches:not([hidden]) :is(button,a)")?.click();
     } else if (f.id === "planner") {
       let data = { ...q, i: f.dataset.idea, id: f.dataset.id },
         index = +f.dataset.edit;
@@ -1870,93 +1559,70 @@ async function start() {
     }
   });
   MotionUI.drag(main, (step) => switchSlide(slide + step));
-  window.addEventListener("resize", () => {
-    syncRails();
-    if (current !== "map") return;
-    const surface = $("#surface");
-    if (!surface) return;
-    const changed = surface.clientWidth !== mapSize;
-    if (mapMode === "events") {
-      // The projected street image has a fixed width at each zoom. Keep list scroll and focus.
-      if ((changed || surface.clientHeight !== mapHeight) && activePoint()) focusMap(activePoint(), false);
-    } else if (changed) refreshMap();
-    mapSize = surface.clientWidth;
-    mapHeight = surface.clientHeight;
-  });
+  window.addEventListener("resize", syncRails);
 
-  const initial = new URLSearchParams(location.search);
-  const requested = initial.get("group");
-  const page = initial.get("page");
-  const idea = initial.get("idea");
-  const layer = initial.get("map");
-  if (["events", "places"].includes(layer)) {
-    current = lastPage = "map";
-    mapMode = layer;
-    mapPick = layer === "places" ? "c1" : "";
-  } else if (initial.has("q")) {
-    current = "browse";
-    group = "search";
-    query = initial.get("q").slice(0, 160);
-  } else if (Object.hasOwn(sections, requested) || /^cat[0-7]$/.test(requested)) {
-    current = "browse";
-    group = requested;
-  } else if (tabs.some(([key]) => key === page)) {
-    current = lastPage = page;
+  function restoreRoute() {
+    current = lastPage = "home";
+    group = "";
+    resetFilters();
+    const initial = new URLSearchParams(location.search);
+    const requested = initial.get("group");
+    const page = initial.get("page");
+    const idea = initial.get("idea");
+    const layer = initial.get("map");
+    if (["events", "places"].includes(layer)) {
+      current = lastPage = "map";
+    } else if (initial.has("q")) {
+      current = "browse";
+      group = "search";
+      query = initial.get("q").slice(0, 160).trim();
+    } else if ((requested !== "cafes" && Object.hasOwn(sections, requested)) || /^cat[0-7]$/.test(requested)) {
+      current = "browse";
+      group = requested;
+    } else if (page === "plans") {
+      current = lastPage = "date";
+    } else if (Object.hasOwn(pageTitles, page)) {
+      current = lastPage = page;
+    }
+    if (page === "cities") showWelcome = true;
+    if (page === "home") showWelcome = false;
+    if (current === "browse") {
+      const category = initial.get("category");
+      if (inCategory()) resultFilters.topic = group;
+      else if (topics.includes(category)) chooseTopic(category);
+      const day = Number(initial.get("day"));
+      if (Number.isInteger(day) && day >= calendar.today && day < calendar.today + (group === "schedule" ? 14 : 60))
+        resultFilters.day = day;
+      else if (mapFilters.mapDayOffsets(initial.get("when"), calendar.dayOfWeek(calendar.today)))
+        resultFilters.when = initial.get("when");
+      if (["early", "late"].includes(initial.get("time"))) resultFilters.time = initial.get("time");
+      if (["paid", "unknown"].includes(initial.get("price"))) resultFilters.price = initial.get("price");
+      if (resultFilters.price !== "unknown") {
+        const min = Number(initial.get("min")), max = Number(initial.get("max"));
+        if (Number.isSafeInteger(min) && min > 0) resultFilters.min = min;
+        if (Number.isSafeInteger(max) && max > (resultFilters.min ?? 0)) resultFilters.max = max;
+      }
+      if (["high", "new"].includes(initial.get("rating"))) resultFilters.rating = initial.get("rating");
+      if (group !== "schedule" && ["recent", "price"].includes(initial.get("sort"))) resultFilters.sort = initial.get("sort");
+      const pages = Number(initial.get("pages"));
+      if (Number.isSafeInteger(pages) && pages > 1)
+        limit = Math.min(pages, Math.ceil(events.length / pageSize)) * pageSize;
+    }
+    const startSearch = group === "search" && !query && !Object.values(resultFilters).some(Boolean);
+    if (startSearch) {
+      current = "home";
+      group = "";
+      resetFilters();
+    }
+    render(true, false);
+    if (startSearch) openSearch();
+    else if (page === "plans") {
+      history.replaceState(null, "", "/?page=date");
+      lists();
+    } else if (/^[0-3]$/.test(idea)) plan(idea);
   }
-  render();
-  if (/^[0-3]$/.test(idea)) plan(idea);
-
-  // Drag the active glass highlight between destinations, with native taps as a fallback.
-  let dragNav = null,
-    skipTapUntil = 0;
-  nav.addEventListener("pointerdown", (e) => {
-    const btn = e.target.closest('button[aria-current="page"]');
-    if (!btn || e.button !== 0) return;
-    const lens = nav.querySelector(".lens").getBoundingClientRect(),
-      r = nav.getBoundingClientRect();
-    dragNav = {
-      btn,
-      start: e.clientX,
-      offset: e.clientX - lens.left - lens.width / 2,
-      w: lens.width,
-      right: r.right - 7,
-      p: e.pointerId,
-      active: false,
-    };
-    btn.setPointerCapture(e.pointerId);
-  });
-  nav.addEventListener("pointermove", (e) => {
-    let d = dragNav;
-    if (!d || e.pointerId !== d.p || (!d.active && Math.abs(e.clientX - d.start) < 5)) return;
-    d.active = true;
-    nav.classList.add("dragging");
-    const raw = d.right - e.clientX + d.offset - d.w / 2;
-    const bound = Math.max(0, Math.min(3 * d.w, raw));
-    const distance = bound + (MotionUI.off() ? 0 : MotionUI.rubber(raw - bound, 12));
-    nav.style.setProperty("--move", -distance + "px");
-    d.index = Math.round(bound / d.w);
-  });
-  nav.addEventListener("pointerup", () => {
-    let d = dragNav;
-    dragNav = null;
-    nav.classList.remove("dragging");
-    if (!d?.active) return;
-    skipTapUntil = performance.now() + 350;
-    let next = tabs[d.index][0];
-    if (next === current) navBar();
-    else go(next);
-  });
-  nav.addEventListener("pointercancel", () => {
-    dragNav = null;
-    nav.classList.remove("dragging");
-  });
-  nav.addEventListener(
-    "click",
-    (e) => {
-      if (performance.now() < skipTapUntil && e.detail) e.stopPropagation();
-    },
-    true,
-  );
+  window.addEventListener("popstate", restoreRoute);
+  restoreRoute();
 }
 main.innerHTML = '<p class="note" role="status">در حال دریافت رویدادها…</p>';
 start().catch((error) => {

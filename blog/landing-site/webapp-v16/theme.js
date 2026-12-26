@@ -2,7 +2,8 @@
 (() => {
   let night = false, strong = matchMedia('(prefers-contrast: more)').matches;
   try {
-    night = localStorage.getItem('hg.night') === 'true';
+    const theme = localStorage.getItem('hg_theme');
+    night = theme === null ? localStorage.getItem('hg.night') === 'true' : theme === 'dark';
     const saved = localStorage.getItem('hg.contrast');
     if (saved !== null) strong = saved === 'true';
   } catch {}

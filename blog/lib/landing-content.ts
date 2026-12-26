@@ -1,6 +1,6 @@
 export const eventApp = "https://web.hmghadam.app";
 export const eventCalendar = `${eventApp}/events?view=all`;
-export const eventMap = `${eventApp}/map`;
+export const eventMap = `${eventApp}/?map=events`;
 export const instagram = "https://www.instagram.com/hmghadam.app/";
 export const themeStorageKey = "hmghadam.landing.theme";
 

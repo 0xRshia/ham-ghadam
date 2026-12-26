@@ -13,16 +13,15 @@ import { useAuth } from "@/components/event/auth-context";
 import { useResource } from "@/hooks/use-resource";
 import { useEventCatalog } from "@/hooks/use-event-catalog";
 import { api } from "@/lib/client";
-import { fa, faDigits, type EventItem, type User } from "@/lib/types";
+import { fa, type EventItem, type User } from "@/lib/types";
 import type { Collection, Organizer, Profile } from "@/lib/community-types";
 import { copy } from "@/locales/fa";
-import { walletCopy } from "@/locales/wallet-fa";
 import { organizerBackHref } from "@/lib/organizer-navigation";
 import { Header, Button, LoadingState, ErrorState, useFavorites } from "./primitives";
 import { Illustration, FigmaIcon } from "./source-icon";
 import { EventCard } from "./event-card";
 import { Avatar, AvatarEditor } from "./avatar";
-import { EntryTicketBody, ProfileEntryTickets } from "./entry-ticket";
+import { EntryTicketBody } from "./entry-ticket";
 import type { EmailStatus } from "./email-settings";
 export { Avatar } from "./avatar";
 
@@ -42,30 +41,26 @@ export function CollectionCard({ collection }: { collection: Collection }) {
   const { user } = useAuth();
   return <article className="el-collection-card"><AppLink href={`/collections/${encodeURIComponent(collection.id)}`}><div className="el-collection-image"><OrganizerCover src={collection.image} /></div><div className="el-collection-title"><h3>{collection.title}</h3><p>{copy.by} {collection.owner_name}</p></div></AppLink><div className="el-collection-meta"><span>{fa(collection.event_count)} {copy.upcomingCount}</span><div className="el-avatar-stack" aria-label={`${fa(collection.followers)} ${copy.followers}`}>{collection.follower_preview.map((follower,index)=><Avatar key={index} name={follower.name} src={follower.avatar_url}/>)}</div></div>{user?.id===collection.owner_id ? <AppLink className="el-button el-button-secondary" href={`/collections/${collection.id}/edit`}>{copy.editCollection}</AppLink> : <FollowControl resource="collections" id={collection.id} ownerId={collection.owner_id} following={collection.following} />}</article>;
 }
-export function ProfilePage() {
-  return <main><Header title={copy.profile} actions={<><AppLink className="el-icon-button" href="/account/edit" aria-label={copy.editProfile}><FigmaIcon screen={44} name="edit-2" /></AppLink><AppLink className="el-icon-button" href="/settings" aria-label={copy.settings}><FigmaIcon screen={44} name="settings" /></AppLink></>} /><AccountGate><ProfileContent /></AccountGate></main>;
-}
-function ProfileContent() {
-  const resource = useResource<{ profile: Profile; user: User; counts: { bookings: number; following: number }; wallet: { balance: number } }>("/api/profile");
-  useFollowRefresh(resource.reload);
-  const collections = useResource<{ collections: Collection[] }>("/api/collections");
-  const { catalog } = useEventCatalog(); const { ids } = useFavorites();
+export function ProfileSections({ user, profile, favorites }: {
+  user: User; profile: Profile; favorites: ReturnType<typeof useFavorites>;
+}) {
   const [tab, setTab] = useState("events");
-  const [creating, setCreating] = useState(false); const [error,setError] = useState(""); const navigate = useAppNavigate();
-  if (resource.loading) return <LoadingState />;
-  if (!resource.data || resource.error) return <ErrorState message={resource.error} retry={resource.reload} />;
-  const { profile, user, counts, wallet } = resource.data;
-  const events = catalog?.events.filter(event => ids.includes(event.id)) ?? [];
-  return <>
-    <div className="el-profile-identity"><Avatar large name={user.name} src={profile.avatar_url} /><h2>{user.name || copy.profile}</h2><p><bdi>{faDigits(user.phone)}</bdi></p></div>
-    <div className="el-profile-stats"><AppLink href="/favorites"><strong>{fa(ids.length)}</strong><span>{copy.favorites}</span></AppLink><AppLink href="/following"><strong>{fa(counts.following)}</strong><span>{copy.following}</span></AppLink><AppLink className="el-profile-wallet" href="/wallet" aria-label={`${walletCopy.title}: ${fa(wallet.balance)} ${walletCopy.credits}`}><strong>{fa(wallet.balance)}</strong><span>{walletCopy.title}</span></AppLink></div>
-    <ProfileEntryTickets />
+  const collections = useResource<{ collections: Collection[] }>(tab === "collections" ? "/api/collections" : null);
+  const { catalog, loading, error: catalogError, reload } = useEventCatalog();
+  const events = catalog?.events.filter(event => favorites.ids.includes(event.id)) ?? [];
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useAppNavigate();
+  return (
     <section className="el-profile-panel"><Tabs value={tab} onChange={setTab} /><div id="profile-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-      {tab === "events" && (events.length ? <div className="el-list-stack">{events.map(event => <EventCard key={event.id} event={event} variant="list" />)}</div> : <EmptyContent title={copy.favoriteEmpty} />)}
+      {tab === "events" && (loading || favorites.loading ? <LoadingState />
+        : catalogError ? <ErrorState message={catalogError} retry={reload} />
+        : favorites.error ? <ErrorState message={favorites.error} />
+        : events.length ? <div className="el-list-stack">{events.map(event => <EventCard key={event.id} event={event} variant="list" />)}</div> : <EmptyContent title={copy.favoriteEmpty} />)}
       {tab === "collections" && <div className="el-list-stack">{collections.error && <ErrorState message={collections.error} retry={collections.reload} />}<div className="el-collection-carousel">{collections.data?.collections.map(collection => <CollectionCard key={collection.id} collection={collection} />)}</div><form className="el-collection-create" onSubmit={async event => { event.preventDefault(); const title = String(new FormData(event.currentTarget).get("title") ?? ""); setCreating(true);setError("");try { const result = await api<{ id: string }>("/api/collections",{title});navigate(`/collections/${result.id}/edit`); } catch(error){setError((error as Error).message);}finally{setCreating(false);} }}><label className="el-input-field"><span>{copy.newCollection}</span><input name="title" required minLength={2} maxLength={100} /></label><Button disabled={creating}>{copy.createCollection}</Button></form>{error && <ErrorState message={error} />}</div>}
       {tab === "about" && <div className="el-list-stack"><p>{profile.bio || copy.noBiography}</p><p className="el-muted">{profile.city}</p>{user.isHost && <AppLink className="el-button el-button-secondary" href="/host">{copy.hostDashboard}</AppLink>}{user.isAdmin && <AppLink className="el-button el-button-secondary" href="/admin">{copy.adminDashboard}</AppLink>}</div>}
     </div></section>
-  </>;
+  );
 }
 export function EditProfilePage() {
   return <main><Header title={copy.editProfile} back="/account" /><AccountGate><EditProfileContent /></AccountGate></main>;

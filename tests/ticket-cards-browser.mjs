@@ -83,6 +83,15 @@ try {
   await page.addInitScript(() => localStorage.setItem("hg_map_introduction_completed", "1"));
   await page.goto("/account");
   await page.locator(".el-booking-card").first().waitFor();
+  assert.equal(await page.locator("h1").innerText(), "حساب من");
+  assert.equal(await page.locator(".el-ticket-calendar").count(), 0);
+  assert.equal(await page.getByRole("link", { name: "سفارش‌های من" }).getAttribute("href"), "/reservations");
+  assert.equal(await page.locator('.el-profile-identity a').getAttribute("href"), "/account/edit");
+  assert.match(await page.locator('.el-account-page a[href="/wallet"]').innerText(), /۰ اعتبار/);
+  await page.getByRole("tab", { name: "مجموعه‌ها" }).click();
+  await page.locator(".el-collection-create").waitFor();
+  await page.getByRole("tab", { name: "درباره" }).click();
+  await page.locator("#profile-panel").getByText("معرفی ثبت نشده است.").waitFor();
   assert.equal(await page.locator(".el-booking-card").count(), 3);
   assert.equal(await page.getByRole("img", { name: /QR/ }).count(), 0);
   await page.getByRole("link", { name: /نفر دوم/ }).click();
@@ -91,6 +100,11 @@ try {
   await page.getByRole("img", { name: /QR.*نفر اول/ }).waitFor();
 
   await page.goto("/reservations");
+  assert.equal(await page.locator("h1").innerText(), "سفارش‌های من");
+  const order = page.locator('.el-booking-card a[href="/reservations/upcoming"]');
+  await order.locator("img").waitFor();
+  assert.match(await order.innerText(), /۴۵۰٬۰۰۰ تومان/);
+  assert.match(await order.innerText(), /تالار، نشانی/);
   await page.getByRole("button", { name: "گذشته", exact: true }).click();
   await page.locator(".el-booking-past").filter({ hasText: "کنسرت" }).waitFor();
   await page.getByRole("button", { name: "پیش رو", exact: true }).click();
@@ -113,6 +127,22 @@ try {
   await page.locator(".el-ticket-paper").waitFor();
 
   await page.setViewportSize({ width: 320, height: 812 });
+  const orders = new DatabaseSync(env.DATABASE_PATH);
+  try {
+    orders.prepare("UPDATE reservations SET status='hold',payment_state='pending',expires_at=? WHERE id='upcoming'")
+      .run(Date.now() + 6000);
+  } finally { orders.close(); }
+  await page.goto("/reservations");
+  await order.getByRole("timer").waitFor();
+  assert.match(await order.innerText(), /مبلغ قابل پرداخت/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.getByRole("button", { name: "لغوشده", exact: true }).click();
+  await order.getByText("منقضی‌شده").waitFor();
+  assert.equal(await order.getByRole("timer").count(), 0);
+  await order.click();
+  await page.getByRole("button", { name: "بررسی وضعیت پرداخت" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "ادامهٔ پرداخت" }).count(), 0);
+
   await page.goto("/?layout=v2");
   const card = page.locator(".el-event-feature").getByRole("link", { name: title, exact: true });
   await card.waitFor();

@@ -2488,7 +2488,7 @@ button[aria-busy="true"] { cursor: progress; }
   body:has(.receipt-print-page) .receipt-paper * { visibility: visible !important; }
   body:has(.receipt-print-page) .receipt-paper { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; box-shadow: none; background: #fff !important; color: #111 !important; }
   body:has(.receipt-print-page) .receipt-paper * { color: #111 !important; }
-  body:has(.receipt-print-page) .receipt-paper header { background: #f49851 !important; }
+  body:has(.receipt-print-page) .receipt-paper header { background: var(--el-accent) !important; }
   body:has(.receipt-print-page) .receipt-paper dt, body:has(.receipt-print-page) .receipt-disclaimer { color: #555 !important; }
   .receipt-print-actions { display: none !important; }
 }

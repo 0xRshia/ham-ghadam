@@ -23,6 +23,16 @@
   box-shadow: 0 3px 10px rgb(0 0 0 / 24%);
 }
 
+.photos :global([data-event-count] .el-map-category-badge) {
+  inline-size: 47px;
+  block-size: auto;
+  aspect-ratio: 1 / var(--el-a4-height);
+  border-radius: 12px;
+  flex: none;
+}
+
+.photos :global([data-event-count] .el-map-category-count) { inset-inline-start: 5px; }
+
 .photos :global(.el-map-category-badge) img {
   position: absolute;
   inset: 0;

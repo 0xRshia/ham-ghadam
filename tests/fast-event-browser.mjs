@@ -143,7 +143,7 @@ try {
     assert.equal(await pricedCard.locator('.el-event-image > img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
     if(width===320)await pricedCard.screenshot({path:'/tmp/hamghadam-price-card-mobile.png'});
   }
-  await page.getByRole('link',{name:'کافه‌گردی',exact:true}).click();
+  await page.goto(origin+'/cafes');
   const catalogResponse = await page.request.get(origin+'/data/venues.json',{headers:{'Accept-Encoding':'gzip'}});
   assert.equal(catalogResponse.headers()['content-encoding'],'gzip','Standalone serves the public venue snapshot compressed');
   const venueData = await catalogResponse.json();
@@ -187,8 +187,10 @@ try {
 
   assert.equal(await page.locator('.el-navigation a').count(),4);
   assert.equal(await page.locator('header a[aria-label="پروفایل"]').getAttribute('href'),'/account');
-  assert.equal(await page.getByRole('link',{name:'دیت نایت',exact:true}).getAttribute('href'),'/date-night');
-  assert.equal(await page.getByRole('link',{name:'کافه‌گردی',exact:true}).getAttribute('aria-current'),'page');
+  const navigation = page.locator('.el-navigation');
+  assert.equal(await navigation.getByRole('link',{name:copy.searchTab,exact:true}).getAttribute('href'),'/?q=');
+  assert.equal(await navigation.getByRole('link',{name:copy.profile,exact:true}).getAttribute('href'),'/account');
+  assert.equal(await navigation.locator('a[href="/cafes"], a[href="/date-night"]').count(),0);
   assert.equal(await page.getByRole('link',{name:'نقشهٔ کافه‌ها و رستوران‌ها',exact:true}).getAttribute('href'),'/map?layer=places');
   await page.getByRole('button',{name:'فیلترها',exact:true}).click();
   await page.getByRole('checkbox',{name:'فضای دنج و خلوت',exact:true}).check();
@@ -316,20 +318,11 @@ try {
   await marker.click();
   await page.waitForFunction(()=>document.querySelector('.el-map-category-pin')?.getAttribute('aria-pressed')==='true');
   assert.equal(await marker.locator('.el-map-category-distance').innerText(),'۰ کیلومتر','Selecting the real event marker centers its saved coordinates');
-  const layers = page.getByRole('group',{name:'نمای نقشه'});
-  const eventsLayer = layers.getByRole('button',{name:'رویدادها',exact:true});
-  const placesLayer = layers.getByRole('button',{name:'کافه‌ها و رستوران‌ها',exact:true});
-  await placesLayer.click();
-  assert.equal(await placesLayer.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('group',{name:'نمای نقشه'}).count(),0);
+  await page.goto(origin+'/map?layer=places');
   const mapVenueRows = page.locator('.el-map-drawer .el-venue-results > [data-venue-id]');
   await mapVenueRows.first().waitFor();
-  await marker.waitFor({state:'detached'});
-  assert.equal(await page.locator('.el-map-result-list').count(),0,'Event cards stay out of the café and restaurant layer');
-  await eventsLayer.click();
-  assert.equal(await eventsLayer.getAttribute('aria-pressed'),'true');
-  await marker.waitFor();
-  assert.equal(await marker.locator('.el-map-category-distance').innerText(),'۰ کیلومتر','Switching map layers preserves the map center');
-  await placesLayer.click();
+  assert.equal(await page.locator('.el-map-result-list').count(),0,'The direct venue map contains only places');
   const venueMarkers = page.locator('.el-map-category-pin[data-venue-count]');
   await venueMarkers.first().waitFor();
   await page.getByRole('button',{name:'فیلتر کافه‌ها و رستوران‌ها',exact:true}).click();
@@ -341,10 +334,8 @@ try {
   await page.getByRole('button',{name:'اعمال فیلترها',exact:true}).click();
   await mapVenueRows.first().getByRole('button',{name:/^روی نقشه،/}).click();
   await venueMarkers.locator('xpath=self::*[@aria-pressed="true" and @data-venue-category="restaurant"]').waitFor();
-  await eventsLayer.click();
-  await page.getByRole('button',{name:'فیلترها',exact:true}).click();
+  await page.goto(origin+'/map');
   await page.getByRole('searchbox',{name:'جستجوی رویداد',exact:true}).fill('عبارت بدون نتیجه روی نقشه');
-  await page.getByRole('button',{name:'اعمال',exact:true}).click();
   await page.getByRole('button',{name:'پاک کردن جستجو و فیلترها',exact:true}).click();
   await marker.waitFor();
   db.prepare("INSERT INTO users(id,phone,name,created_at) VALUES('legacy-reader','09990000001','خوانندهٔ آزمون',?)").run(Date.now());

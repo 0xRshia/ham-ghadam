@@ -88,6 +88,7 @@ export type Reservation = {
   payment_state: string;
   title: string;
   venue: string;
+  address?: string;
   maps_url: string | null;
   lat: number | null;
   lng: number | null;

@@ -32,14 +32,14 @@ Use Persian/Jalali dates in Asia/Tehran, Persian displayed digits and toman pric
 
 ## Layout and geometry
 
-The reference frame is 375×812 with 24px content gutters and a 327px content width. The browser omits the drawn 44px status bar and 34px gesture area; real `safe-area-inset-*` values are honored. Most screens keep a 375px maximum width. Discovery, the venue directory and Date Night use up to 1080px. Carousels preserve fixed card sizes and native RTL scrolling, including source gutter-aware scroll snapping.
+The reference frame is 375×812 with 24px content gutters and a 327px content width. The browser omits the drawn 44px status bar and 34px gesture area; real `safe-area-inset-*` values are honored. Most screens keep a 375px maximum width. The account and orders screens expand to 580px, with 14–20px gutters. Discovery, the venue directory and Date Night use up to 1080px. Carousels preserve fixed card sizes and native RTL scrolling, including source gutter-aware scroll snapping.
 
-List-card footers keep the details action on the left in the same row as the city and time. Metadata can shrink and truncate; the action stays intact. Bottom-navigation controls have 16px additional clearance above the device's bottom safe area, and the page reserves the same increased dock height so its final content can scroll clear.
+List-card footers keep the details action on the left in the same row as the city and time. Metadata can shrink and truncate; the action stays intact. Discovery and the account shell use the same floating navigation, icons and scroll behavior from `blog/landing-site/webapp-v16/navigation.css` and `navigation.js`. The dock contracts to icons while scrolling down and reveals labels on upward scroll or keyboard focus. Keep the final content clear of the dock and the device's bottom safe area. On mobile, topic and event rows scroll to both viewport edges with the first card aligned to the heading.
 
 | Component | Visible geometry |
 | --- | --- |
 | Header / home header | 56 / 72px high |
-| Bottom navigation | 64px plus 16px clearance and real bottom inset |
+| Bottom navigation | 69px on mobile, 54px when compact, plus 12px clearance and the bottom safe area |
 | Search, input, primary button | 56px high; radius 16 |
 | Event card V1 | 272×270; image 248×140 |
 | Event card V2 | 250×290; radius 20; inset 226×106 |

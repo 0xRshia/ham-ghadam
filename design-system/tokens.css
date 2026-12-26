@@ -4,7 +4,8 @@
   --el-primary-200: rgb(255 213.000003 192.000004);
   --el-primary-300: rgb(255 184.000004 149.000006);
   --el-primary-400: rgb(254.745003 155.644193 106.093803);
-  --el-primary-base: #ff8142;
+  --el-primary-base: #FF8142;
+  --el-a4-height: 1.41421356;
   --el-secondary-100: rgb(245.000001 251 255);
   --el-secondary-200: rgb(186.000004 231.000001 255);
   --el-secondary-300: rgb(87.399399 170.176711 214.000002);
@@ -118,8 +119,8 @@
   --el-border: var(--el-greyscale-100);
   --el-price-bg: var(--el-primary-100);
   --el-highlight-bg: #fff0e5;
-  --el-highlight-border: #f4a06b;
-  --el-highlight-text: #913b10;
+  --el-highlight-border: var(--el-primary-base);
+  --el-highlight-text: var(--el-greyscale-900);
   --el-accent: var(--el-primary-base);
   --el-on-accent: var(--el-others-white);
   --el-selected: var(--el-secondary-base);
@@ -136,7 +137,7 @@
   --el-border: var(--el-greyscale-700);
   --el-price-bg: var(--el-greyscale-700);
   --el-highlight-bg: #3b2b25;
-  --el-highlight-border: #cf7949;
-  --el-highlight-text: #ffbd91;
+  --el-highlight-border: var(--el-primary-base);
+  --el-highlight-text: var(--el-primary-base);
   --el-nav-muted: var(--el-greyscale-500);
 }

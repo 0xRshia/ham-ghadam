@@ -192,8 +192,8 @@ function tehranCalendar(now) {
     months.push({ first, length: end - first, name: month + " " + year });
     first = end;
   }
-  function occurs(item, from, to = from) {
-    if (item.venue || (!item.first && !item.last && !item.weekdays.length)) return false;
+  function nextOccurrence(item, from, to) {
+    if (item.venue || (!item.first && !item.last && !item.weekdays.length)) return null;
     const end = Math.min(to, item.last ?? to);
     for (let day = Math.max(from, item.first ?? from); day <= end; day++) {
       const dow = dayOfWeek(day);
@@ -211,11 +211,23 @@ function tehranCalendar(now) {
         )
       )
         continue;
-      return true;
+      return day;
     }
-    return false;
+    return null;
   }
-  return { today, dayOf, dayOfWeek, parts, short, label, months, occurs, time: (ms) => timeFormat.format(ms) };
+  const occurs = (item, from, to = from) => nextOccurrence(item, from, to) !== null;
+  return {
+    today,
+    dayOf,
+    dayOfWeek,
+    parts,
+    short,
+    label,
+    months,
+    occurs,
+    nextOccurrence,
+    time: (ms) => timeFormat.format(ms),
+  };
 }
 
 function toLiveEvent(row, calendar) {
@@ -225,10 +237,14 @@ function toLiveEvent(row, calendar) {
     !/^[\w-]{5,120}$/.test(row.id) ||
     typeof row.title !== "string" ||
     !row.title.trim() ||
-    row.sample ||
     !row.published
   )
     return;
+  const sampleArt = row.sample && window.location?.origin === "https://stage.hmghadam.app" &&
+    row.id.startsWith("temp-discovery-202612-") && /^\/webapp-v16\/assets\/(?:type[0-7]|workshop|idea1)\.webp$/.test(row.image)
+      ? row.image
+      : null;
+  if (row.sample && !sampleArt) return;
   const { title, category } = row;
   const schedule = row.schedule || {};
   const dates = (schedule.dates || [])
@@ -268,8 +284,6 @@ function toLiveEvent(row, calendar) {
   const validCoordinates =
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
-    lat !== 0 &&
-    lng !== 0 &&
     Math.abs(lat) <= 90 &&
     Math.abs(lng) <= 180;
   const date =
@@ -277,8 +291,11 @@ function toLiveEvent(row, calendar) {
     (first ? calendar.short(first) + (last && last !== first ? " تا " + calendar.short(last) : "") : "");
   const hours = schedule.time_text || (row.starts_at ? calendar.time(row.starts_at) : "");
   const startTime = hours.match(/[۰-۹0-9]{1,2}:[۰-۹0-9]{2}/)?.[0] || "";
-  return {
+  const created = calendar.dayOf(row.created_at);
+  const event = {
     id: row.id,
+    createdAt: row.created_at,
+    isNew: created !== null && created <= calendar.today && created > calendar.today - 7,
     name: title,
     full: title,
     link: "/events/" + row.id,
@@ -286,7 +303,7 @@ function toLiveEvent(row, calendar) {
     place: row.venue || row.city || "",
     addr: row.address || "",
     coordinates: validCoordinates ? [lat, lng] : null,
-    src: file ? file + "?poster=1&w=640&v=1" : "assets/fandogh-face.webp",
+    src: file ? file + "?poster=1&w=640&v=1" : sampleArt || "assets/fandogh-face.webp",
     cardSrc: cover ? cover + "?poster=1&w=640&v=1" : null,
     thumbSrc: file ? (cover || file) + "?poster=1&w=384&v=1" : null,
     // A smaller rendition of the same poster, not separately prepared 3:4 art.
@@ -296,6 +313,7 @@ function toLiveEvent(row, calendar) {
     reviewCount: row.rating_count,
     priceToman: price > 0 ? price : null,
     priceLabel: row.remaining === 0 ? "تکمیل ظرفیت" : "",
+    category,
     cats,
     kind,
     first,
@@ -308,6 +326,8 @@ function toLiveEvent(row, calendar) {
     manual: schedule.source === "manual",
     sessions: schedule.sessions || [],
   };
+  event.nextDay = calendar.nextOccurrence(event, calendar.today, calendar.today + 13);
+  return event;
 }
 
 async function readLiveData(path, timeout = 12000) {
@@ -322,11 +342,16 @@ async function readLiveData(path, timeout = 12000) {
   }
 }
 
-window.liveCatalog = async function () {
-  const organizerRequest = readLiveData("/api/organizers", 3600).catch(() => null);
+async function readEventFeed() {
   const feed = await readLiveData("/api/events");
   const calendar = tehranCalendar(feed.serverNow || Date.now());
   const events = feed.events.map((row) => toLiveEvent(row, calendar)).filter(Boolean);
+  return { feed, calendar, events };
+}
+
+window.liveCatalog = async function () {
+  const organizerRequest = readLiveData("/api/organizers", 3600).catch(() => null);
+  const { feed, calendar, events } = await readEventFeed();
   const catalog = Object.assign(Object.create(null), illustratedVenues);
   for (const event of events) catalog[event.id] = event;
   for (const venue of Object.values(illustratedVenues))

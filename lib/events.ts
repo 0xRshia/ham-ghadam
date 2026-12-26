@@ -1,13 +1,17 @@
 import { decodeEvent } from "./event-schedule";
 import { database, config } from "@/db";
-import { sampleEvents } from "./sample-events";
+import { discoverySamples, sampleEvents } from "./sample-events";
 import type { EventItem, EventDetailData } from "./types";
-export async function seedSamples() {
-  if (config().SEED_SAMPLE_EVENTS !== "true") return;
+export async function seedSamples(now = Date.now()) {
+  const { APP_ORIGIN, SEED_SAMPLE_EVENTS } = config();
+  if (SEED_SAMPLE_EVENTS !== "true") return;
   const db = database();
-  if (await db.prepare("SELECT id FROM events WHERE sample=1 LIMIT 1").first())
-    return;
-  const rows = sampleEvents();
+  const preview = APP_ORIGIN === "https://stage.hmghadam.app" && now < Date.UTC(2027, 0, 5);
+  const existing = preview
+    ? "SELECT id FROM events WHERE sample=1 AND id GLOB 'temp-discovery-202612-*' LIMIT 1"
+    : "SELECT id FROM events WHERE sample=1 LIMIT 1";
+  if (await db.prepare(existing).first()) return;
+  const rows = preview ? discoverySamples(now) : sampleEvents(now);
   await db.batch(
     rows.map((e) =>
       db

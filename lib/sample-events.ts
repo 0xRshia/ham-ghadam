@@ -1,5 +1,33 @@
 import type { EventItem } from "./types";
 import { googleMapsUrl } from "./google-maps";
+
+// Fixed dates let this staging batch age out without renewing it on deployments.
+export function discoverySamples(now: number): EventItem[] {
+  const rows = [
+    ["workshop", "کارگاه سفال و رنگ", "art", "خیابان ویلا", 35.7052, 51.4154],
+    ["idea1", "نمایشگاه پوسترهای شهر", "art", "کریم‌خان", 35.7143, 51.4193],
+    ["type0", "عصر موسیقی آکوستیک", "music", "ونک", 35.7581, 51.4102],
+    ["type2", "سینمای کوتاه؛ قصه‌های زمستان", "art", "تجریش", 35.8045, 51.4337],
+    ["type1", "طراحی با آبرنگ", "art", "پارک لاله", 35.7123, 51.3905],
+    ["type3", "نشست کتاب‌خوانی", "books", "انقلاب", 35.7012, 51.3932],
+    ["type6", "شب بازی‌های رومیزی", "games", "وصال", 35.7022, 51.4009],
+    ["type5", "از دانه تا فنجان قهوه", "coffee", "پارک ساعی", 35.7338, 51.4103],
+    ["type7", "شهرگردی در بافت تاریخی تهران", "uncategorized", "میدان مشق", 35.6887, 51.4154],
+    ["type4", "دویدن گروهی در پارک", "sports", "پارک ملت", 35.7784, 51.4107],
+  ] as const;
+  return rows.map(([art, title, category, area, lat, lng], index) => {
+    const start = Date.UTC(2026, 11, 26 + index, 15, 30);
+    const image = `/webapp-v16/assets/${art}.webp`;
+    return {
+      id: `temp-discovery-202612-${art}`, host_id: null, title: `[نمونه] ${title}`, category,
+      description: "این رویداد فقط برای آزمایش جست‌وجو و نقشه است و برگزار نمی‌شود.",
+      venue: `مکان آزمایشی در ${area}`, address: area, city: "تهران", lat, lng, maps_url: googleMapsUrl(lat, lng),
+      image, thumbnail: image, starts_at: start, ends_at: start + 7200000, registration_ends_at: null,
+      price: 0, capacity: null, remaining: null, attendees: 0, published: 1, sample: 1, created_at: now,
+    };
+  });
+}
+
 // Explicitly requested sample Tehran events. Times are fixed when first seeded in the database.
 export function sampleEvents(now = Date.now()): EventItem[] {
   const start = new Date(now);
