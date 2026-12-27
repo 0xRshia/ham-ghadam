@@ -122,14 +122,15 @@ window.DiscoveryMap = (() => {
     return { x: (xs[0] + xs.at(-1)) / 2, y: (ys[0] + ys.at(-1)) / 2, zoom };
   }
 
-  function groupPosters(points, selected) {
+  function groupPosters(points, scale) {
+    const width = 65 / scale, height = 80 / scale;
     const groups = [];
     for (const { x, y, item } of points) {
       const group = { x, y, items: [item] };
       // A centroid shift can create another collision. Keep the full weight
       // of previously merged groups, including events at the same address.
       let index;
-      while ((index = groups.findIndex((g) => Math.abs(g.x - group.x) < 65 && Math.abs(g.y - group.y) < 80)) >= 0) {
+      while ((index = groups.findIndex((g) => Math.abs(g.x - group.x) < width && Math.abs(g.y - group.y) < height)) >= 0) {
         const [other] = groups.splice(index, 1);
         const ratio = other.items.length / (other.items.length + group.items.length);
         group.x += (other.x - group.x) * ratio;
@@ -139,9 +140,64 @@ window.DiscoveryMap = (() => {
       groups.push(group);
     }
     for (const group of groups) {
-      group.cover = group.items.find((e) => e.id === selected) || group.items.find((e) => e.thumbSrc) || group.items[0];
+      group.cover = group.items.find((e) => e.thumbSrc) || group.items[0];
     }
     return groups;
+  }
+
+  // Cluster in Mercator space before clipping. Panning past a control or a
+  // screen edge must never move a centroid, swap a cover or split a group.
+  function posterLayout(points) {
+    let groups, level;
+    function at(zoom) {
+      // Round down so posters still fit at the smallest zoom in each step.
+      const next = Math.floor(zoom * 4) / 4;
+      if (level !== next) {
+        level = next;
+        groups = groupPosters(points, world(level));
+      }
+      return groups;
+    }
+    function onScreen(camera, box, selected) {
+      const scale = world(camera.zoom);
+      const result = [];
+      for (const group of at(camera.zoom)) {
+        const x = box.x + (group.x - camera.x) * scale;
+        const y = box.y + (group.y - camera.y) * scale;
+        if (x < 30 || x > box.right - 38 || y < box.top + 78 || y > box.bottom) continue;
+        if (x < 88 && y < box.controls) continue;
+        const cover = group.items.find(item => item.id === selected) || group.cover;
+        result.push({ x, y, cover, items: group.items });
+      }
+      return result;
+    }
+    // On short screens a group's centroid can be behind the results sheet
+    // even when the selected venue is dead center. Pan only as far as needed.
+    function centered(target, box, item) {
+      const group = at(target.zoom).find(group => group.items.includes(item));
+      if (!group) return target;
+      const scale = world(target.zoom);
+      const dx = box.width / (2 * scale), dy = box.height / (2 * scale);
+      return {
+        x: clamp(target.x, group.x - dx, group.x + dx),
+        y: clamp(target.y, group.y - dy, group.y + dy),
+        zoom: target.zoom,
+      };
+    }
+    function nearby(position, box) {
+      const nearest = points[0];
+      if (!nearest) return { ...position, zoom: 14 };
+      const scale = Math.min(box.width / (2 * Math.abs(nearest.x - position.x)),
+        box.height / (2 * Math.abs(nearest.y - position.y)));
+      const view = { ...position, zoom: clamp(Math.log2(scale / 512), 1, 14) };
+      // The origin must stay centered. A group can be farther away than its
+      // nearest venue, so check the actual poster before settling on a zoom.
+      while (view.zoom > 1 && !onScreen(view, box, nearest.item.id).some(pin => pin.cover === nearest.item)) {
+        view.zoom = Math.max(1, view.zoom - 0.5);
+      }
+      return view;
+    }
+    return { onScreen, centered, nearby };
   }
 
   let sdkReady;
@@ -173,7 +229,7 @@ window.DiscoveryMap = (() => {
     const pins = new Map();
     const pointers = new Map();
     let camera = { ...tehran, zoom: 12 };
-    let items = [], selected = "", visible = [], box, gesture, map, ready = false;
+    let items = [], layout = posterLayout(items), selected = "", visible = [], box, gesture, map, ready = false;
     let animation, pending, settle, timeout, destroyed = false;
     let raster, request;
 
@@ -286,11 +342,15 @@ window.DiscoveryMap = (() => {
           pins.set(e.id, pin);
         }
         keep.add(e.id);
-        pin.onclick = () => select(e, group.items);
         pin.style.left = group.x + "px";
         pin.style.top = group.y + "px";
         pin.setAttribute("aria-pressed", e.id === selected);
-        if (pin.item === e && pin.count === group.items.length) continue;
+        if (pin.item === e && pin.members === group.items) continue;
+        pin.members = group.items;
+        pin.onclick = (event) => {
+          if (event.detail && gesture?.dragging) return;
+          select(e, group.items);
+        };
         pin.item = e;
         pin.count = group.items.length;
         const { label, badge, icon } = describe(e, pin.count);
@@ -300,10 +360,12 @@ window.DiscoveryMap = (() => {
         const src = e.thumbSrc || e.src;
         if (photo.getAttribute("src") !== src) {
           pin.querySelector("svg")?.remove();
-          photo.hidden = false;
-          photo.onerror = () => {
-            photo.hidden = true;
-            photo.insertAdjacentHTML("afterend", icon);
+          // A newly exposed pin stays recognizable even on a slow or failed request.
+          photo.hidden = true;
+          photo.insertAdjacentHTML("afterend", icon);
+          photo.onload = () => {
+            photo.hidden = false;
+            pin.querySelector("svg")?.remove();
           };
           photo.src = src;
         }
@@ -321,10 +383,12 @@ window.DiscoveryMap = (() => {
     function draw() {
       if (destroyed) return;
       const scale = world(camera.zoom);
-      const { x, y, w, h, right, top, bottom } = box;
+      const { x, y, w, h } = box;
       camera.x = clamp(camera.x, -0.5, 0.5);
       camera.y = clamp(camera.y, -0.5, 0.5);
-      if (ready) map.jumpTo(mapView());
+      // draw() already runs on the gesture frame. Waiting for MapLibre's next
+      // frame would leave the streets one frame behind the posters.
+      if (ready) map.jumpTo(mapView()).redraw();
       else {
         const ratio = scale / imageScale;
         const left = x + (tehran.x - camera.x) * scale - 312 * ratio;
@@ -337,25 +401,23 @@ window.DiscoveryMap = (() => {
         dot.style.left = x + (position.x - camera.x) * scale + "px";
         dot.style.top = y + (position.y - camera.y) * scale + "px";
       }
-      const points = [];
-      for (const point of items) {
-        const px = x + (point.x - camera.x) * scale, py = y + (point.y - camera.y) * scale;
-        if (px < 30 || px > right - 38 || py < top + 78 || py > bottom) continue;
-        if (px < 88 && py < box.controls) continue;
-        points.push({ x: px, y: py, item: point.item });
-      }
-      visible = points.map((p) => p.item);
-      syncPins(groupPosters(points, selected));
+      const groups = layout.onScreen(camera, box, selected);
+      visible = groups.flatMap(group => group.items);
+      syncPins(groups);
       minus.disabled = camera.zoom <= 1;
       plus.disabled = camera.zoom >= 18;
       fit.disabled = !items.length;
       hint.hidden = !items.length || !!visible.length;
       const count = panel.querySelector(".areaCount");
-      if (count) count.textContent = items.length ? fa(visible.length) + " در این محدوده" : "بدون مختصات";
+      const label = items.length ? fa(visible.length) + " در این محدوده" : "بدون مختصات";
+      if (count && count.textContent !== label) count.textContent = label;
     }
     function queue() {
-      cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(draw);
+      if (pending) return;
+      pending = requestAnimationFrame(() => {
+        pending = null;
+        draw();
+      });
     }
     function stop() {
       cancelAnimationFrame(animation);
@@ -387,14 +449,14 @@ window.DiscoveryMap = (() => {
       if (next.lead && next.lead.id !== selected && explore([next.lead])) {
         selected = next.lead.id;
       }
-      move(next, animate);
+      move(next.lead ? layout.centered(next, box, next.lead) : next, animate);
     }
     function focus(item, zoomIn = false) {
       selected = item.id;
       stop();
       if (!item.coordinates) return draw();
       const zoom = zoomIn ? Math.min(camera.zoom + 1.5, 18) : Math.max(camera.zoom, 13);
-      move({ ...project(item.coordinates), zoom });
+      move(layout.centered({ ...project(item.coordinates), zoom }, box, item));
     }
     function exploreArea() {
       clearTimeout(settle);
@@ -562,16 +624,12 @@ window.DiscoveryMap = (() => {
           dot.setAttribute("aria-label", origin.device ? "موقعیت من" : "موقعیت انتخاب‌شده");
         }
         items = rows.filter((item) => item.coordinates).map((item) => ({ item, ...project(item.coordinates) }));
+        layout = posterLayout(items);
         selected = id;
         measure();
         if (beforePick || (preserve && !initial)) draw();
-        else if (position) {
-          // Keep the chosen point centered and the closest poster in view.
-          const nearest = items[0] || position;
-          const scale = Math.min(box.width / (2 * Math.abs(nearest.x - position.x)),
-            box.height / (2 * Math.abs(nearest.y - position.y)));
-          move({ ...position, zoom: clamp(Math.log2(scale / 512), 1, 14) }, animate);
-        } else overview(animate, all);
+        else if (position) move(layout.nearby(position, box), animate);
+        else overview(animate, all);
       },
       destroy() {
         destroyed = true;
@@ -586,5 +644,5 @@ window.DiscoveryMap = (() => {
       },
     };
   }
-  return { mount, project, coordinates, frame, groupPosters, byDistance, visibleTiles };
+  return { mount, project, coordinates, frame, posterLayout, byDistance, visibleTiles };
 })();

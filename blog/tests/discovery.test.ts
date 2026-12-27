@@ -131,7 +131,7 @@ test("posters fill their frame and use the crop saved by an admin", () => {
 });
 
 const mapCode = readFileSync(new URL("../landing-site/webapp-v16/discovery-map.js", import.meta.url), "utf8");
-const { project, coordinates, frame, groupPosters, byDistance } = runInNewContext(mapCode + "\nwindow.DiscoveryMap", { window: {} });
+const { project, coordinates, frame, posterLayout, byDistance } = runInNewContext(mapCode + "\nwindow.DiscoveryMap", { window: {} });
 
 test("nearby ranking uses the chosen point and keeps missing coordinates last", () => {
   const rows = [
@@ -167,13 +167,15 @@ test("fit-all retains outlying events and clusters keep their exact membership a
     id: i, at: [35.62 + (i % 20) * .011, 51.2 + Math.floor(i / 20) * .026],
   }));
   const points = events.map((item) => ({ ...project(item.at), item }));
+  const layout = posterLayout(points);
   let previous = 0;
   for (const [w, h] of [[160, 50], [850, 486], [2550, 1458]]) {
     const view = frame(points, w, h, true);
     const scale = 512 * 2 ** view.zoom;
     const pixels = points.map(({ x, y, item }) => ({ x: (x - view.x) * scale, y: (y - view.y) * scale, item }));
     assert.ok(pixels.every(({ x, y }) => Math.abs(x) <= w / 2 + 1e-6 && Math.abs(y) <= h / 2 + 1e-6));
-    const groups = groupPosters(pixels, 51);
+    const box = { x: w / 2 + 104, y: h / 2 + 150, right: w + 150, top: 60, bottom: h + 151, controls: 220 };
+    const groups = layout.onScreen(view, box, 51);
     assert.ok(groups.length > previous);
     previous = groups.length;
     const members = groups.flatMap((p: { items: unknown[] }) => p.items);
@@ -185,9 +187,48 @@ test("fit-all retains outlying events and clusters keep their exact membership a
   }
   const initial = frame(points, 160, 50, false);
   assert.ok(events.includes(initial.lead), "A dense city opens on an event");
-  const shared = points.slice(0, 3).map((point) => ({ ...point, x: 70, y: 80 }));
-  const [pin] = groupPosters(shared, 1);
+  const shared = points.slice(0, 3).map(({ item }) => ({ ...points[0], item }));
+  const camera = frame(shared, 150, 150, true);
+  const [pin] = posterLayout(shared).onScreen(camera, { x: 180, y: 200, right: 360, top: 60, bottom: 350, controls: 220 }, 1);
   assert.equal(pin.items.length, 3);
   assert.equal(pin.cover, events[1]);
-  assert.equal(frame(shared, 150, 150, true).zoom, 15);
+  assert.equal(camera.zoom, 15);
+});
+
+test("dragging across the viewport and zoom controls moves whole groups without changing their covers or counts", () => {
+  const camera = { ...project([35.70757, 51.41809]), zoom: 13 };
+  const scale = 512 * 2 ** camera.zoom;
+  const box = { x: 205, y: 205, right: 360, top: 60, bottom: 278, controls: 243 };
+  const points = [-25, 0, 25].map(dx => ({ x: camera.x + dx / scale, y: camera.y, item: { id: dx } }));
+  const layout = posterLayout(points);
+  const [initial] = layout.onScreen(camera, box, 0);
+  assert.equal(initial.items.length, 3);
+  for (const [dx, dy] of [[105, 0], [-106, 0], [-153, 58], [0, 0]]) {
+    const view = { ...camera, x: camera.x - dx / scale, y: camera.y - dy / scale };
+    const [pin] = layout.onScreen(view, box, 0);
+    assert.equal(pin.items, initial.items);
+    assert.equal(pin.cover, points[1].item);
+    assert.ok(Math.abs(pin.x - initial.x - dx) < 1e-6 && Math.abs(pin.y - initial.y - dy) < 1e-6);
+  }
+  assert.equal(layout.onScreen({ ...camera, x: camera.x - 140 / scale }, box, 0).length, 0);
+  assert.equal(layout.onScreen(camera, box, 25)[0].cover, points[2].item);
+  assert.equal(layout.onScreen({ ...camera, zoom: 15 }, box, 0).length, 3);
+  assert.equal(posterLayout(points.slice(0, 2)).onScreen(camera, box, 0)[0].items.length, 2);
+});
+
+test("locating an event keeps its group above the results sheet on short phones", () => {
+  const camera = { ...project([35.70757, 51.41809]), zoom: 13 };
+  const box = { x: 175, y: 158, right: 296, top: 48, bottom: 192, controls: 221, width: 150, height: 42 };
+  const points = [0, 70, 70, 70].map((dy, id) => ({ x: camera.x, y: camera.y + dy / (512 * 2 ** 13), item: { id } }));
+  const layout = posterLayout(points);
+  const target = layout.centered(camera, box, points[0].item);
+  const [pin] = layout.onScreen(target, box, 0);
+  assert.equal(pin.cover, points[0].item);
+  assert.equal(pin.items.length, 4);
+  assert.ok(pin.y <= box.bottom);
+  const origin = { x: camera.x, y: camera.y - 21 / (512 * 2 ** 13) };
+  const nearby = layout.nearby(origin, box);
+  assert.equal(nearby.x, origin.x);
+  assert.equal(nearby.y, origin.y);
+  assert.equal(layout.onScreen(nearby, box, 0)[0].cover, points[0].item);
 });
