@@ -7,6 +7,25 @@ const root = fileURLToPath(new URL("../landing-site/", import.meta.url));
 const read = (path: string) => readFileSync(root + path, "utf8");
 const pages = ["index.html", ...globSync("magazine/**/index.html", { cwd: root })];
 
+test("the landing head links the homepage, website and publisher in JSON-LD", () => {
+  const head = read("index.html").match(/<head>(.*?)<\/head>/s)?.[1] ?? "";
+  const scripts = [...head.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+  assert.equal(scripts.length, 1);
+  const schema = JSON.parse(scripts[0][1]);
+  assert.equal(schema["@context"], "https://schema.org");
+  const graph: Record<string, unknown>[] = schema["@graph"];
+  const nodes = new Map(graph.map(node => [node["@type"], node]));
+  assert.equal(nodes.size, graph.length);
+  const url = "https://hmghadam.app/";
+  for (const type of ["Organization", "WebSite", "WebPage"]) {
+    assert.equal(nodes.get(type)?.url, url);
+    assert.equal(nodes.get(type)?.["@id"], url + "#" + type.toLowerCase());
+  }
+  assert.deepEqual(nodes.get("WebSite")?.publisher, { "@id": url + "#organization" });
+  assert.deepEqual(nodes.get("WebPage")?.isPartOf, { "@id": url + "#website" });
+  assert.deepEqual(nodes.get("WebPage")?.about, { "@id": url + "#organization" });
+});
+
 test("the landing and web app use the same filter sheet", () => {
   // Nginx serves the two trees on different hosts, and releases reject symlinks.
   for (const file of ["filters.js", "filters.css"])
