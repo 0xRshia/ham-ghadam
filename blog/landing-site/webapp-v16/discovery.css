@@ -53,15 +53,15 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
 
 /* Weekly collections */
 .weekly #banner { max-width: none; margin: 0; }
-.weekly #banner .hero { border-radius: 16px; aspect-ratio: 3; }
-.weekly #banner .heroTap { display: flex; align-items: center; justify-content: center; padding-inline-end: 42%; }
-.weekly #banner .heroTap > img { width: 46%; inset: 0 auto 0 0; border-radius: 0; object-position: center; mask-image: linear-gradient(to right, black 84%, transparent); }
-.weekly .heroTap strong { font-size: clamp(1.75rem, 4.5vw, 3.75rem); color: #fff1cc; font-weight: 880; }
-.weekly .heroTap[data-art="tehran"] { background: #ffe69f; }
-.weekly .heroTap[data-art="tehran"] strong { color: #0c3180; }
-.weekly .heroTap[data-art="yalda"] { background: #163c9d; }
+.weekly #banner .hero { border-radius: 16px; aspect-ratio: 2000 / 667; }
+.weekly #banner .heroTap { display: flex; align-items: center; justify-content: center; padding-inline: 4% 52%; }
+.weekly #banner .heroTap[data-art="theatre"] { padding-inline: 6% 57%; background: #ffebc6; }
+.weekly .heroTap picture { position: absolute; inset: 0; z-index: -1; }
+.weekly .heroTap img { width: 100%; height: 100%; object-fit: cover; }
+.weekly .heroTap strong { font-size: clamp(1.5rem, 3.8vw, 3rem); color: #102b6b; font-weight: 880; text-align: center; }
+.weekly .heroTap strong svg { display: none; }
+.weekly .heroTap[data-art="calendar"] { background: #ffe69f; }
 .weekly .heroTap[data-art="workshop"] { background: var(--orange); }
-.weekly .heroTap[data-art="workshop"] strong { color: #102b6b; }
 .weekly #banner .dots { height: 36px; }
 .weekly .dots button { width: 24px; height: 36px; }
 .weekly .dots button::before { width: 8px; height: 8px; background: #b6b6b6; }
@@ -308,10 +308,15 @@ body:has(.cityWelcome) #header > .searchbox { display: none; }
   .cityChoices:not(.expanded) button:nth-child(n+7) { display: none; }
   .cityChoices:has(:nth-child(7)) + .moreCities { display: inline-flex; }
   .cityGuide > div { grid-template-columns: 1fr; }
-  .weekly #banner .hero { aspect-ratio: 1.4142; }
-  .weekly #banner .heroTap { padding: 0; }
-  .weekly #banner .heroTap > img { width: 100%; mask-image: none; object-position: center; }
-  .weekly .heroTap strong { display: none; }
+  .weekly #banner .hero { aspect-ratio: auto; background: var(--paper); border-radius: 0; }
+  .weekly #banner .heroTap[data-art] { display: block; height: auto; padding: 0; background: var(--paper); }
+  .weekly .heroTap picture { display: block; position: static; aspect-ratio: 1484 / 1060; border-radius: 16px; overflow: hidden; }
+  .weekly .heroTap strong {
+    display: flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 4px 104px;
+    text-align: start; font-size: .95rem; font-weight: 650; color: var(--primary-text);
+  }
+  .weekly .heroTap strong svg { display: block; color: var(--orange); }
+  .weekly #banner .dots { position: absolute; inset-inline-end: 0; bottom: 4px; }
   .weeklyTitle { margin-top: 20px; }
   .weeklyTitle h1 { font-size: clamp(1.15rem, 6vw, 1.5rem); }
   .weeklyTitle a { font-size: .82rem; }

@@ -3,7 +3,7 @@
 
   // Keep the bundled editorial cards readable while loading and offline.
   const feature = document.getElementById("archive-feature");
-  const row = document.querySelector("#archive-stories, .home-issues");
+  const row = document.querySelector("#archive-stories, #stories");
   if (!row) return;
   const originals = new Map(Array.from(row.querySelectorAll("[data-post]"), card => [card.dataset.post, card]));
   const topics = new Map(Array.from(document.querySelectorAll("[data-topic]"), tag => [tag.textContent, tag]));
@@ -54,6 +54,8 @@
     card.querySelector(".issue-info span:first-child").textContent = label;
     card.querySelector(".issue-info span:last-child").textContent = post.minutes.toLocaleString("fa-IR") + " دقیقه";
     card.querySelector(".issue-cover").replaceChildren(artwork(post));
+    const author = card.querySelector(".issue-author span");
+    if (author) author.textContent = post.author || "هم‌قدم";
     if (feature && !topic) {
       const tag = document.createElement("a");
       tag.className = "archive-topic";

@@ -18,16 +18,17 @@ const norm = (s) =>
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
     .replace(/[\s\u200c\u064B-\u065F]/g, "");
+const guestFavorites = "hmghadam:favorite-events"; // Shared with the event detail and account pages.
 const read = (k, v) => {
   try {
-    return JSON.parse(localStorage.getItem("hg." + k)) ?? v;
+    return JSON.parse(localStorage.getItem(k)) ?? v;
   } catch {
     return v;
   }
 };
 const save = (k, v) => {
   try {
-    localStorage.setItem("hg." + k, JSON.stringify(v));
+    localStorage.setItem(k, JSON.stringify(v));
     return true;
   } catch {
     return false;
@@ -85,7 +86,7 @@ function ib(name, label, cmd, cls = "circle") {
   return `<button class="${cls}" aria-label="${label}" title="${label}" data-do="${cmd}">${ico(name)}</button>`;
 }
 async function start() {
-  const [{ catalog, calendar, events, organizers, picks, signedIn, favorites }, { connectNavigation, navigationPaths }, mapFilters] =
+  const [{ catalog, calendar, events, picks, signedIn, loadFavorites, watchOrganizers }, { connectNavigation, navigationPaths }, mapFilters] =
     await Promise.all([window.liveCatalog(), import("./navigation.js"), import("./filters.js")]);
   for (const [key, path] of Object.entries(navigationPaths)) icons[key] = `<path d="${path}"/>`;
   const dock = connectNavigation(nav);
@@ -117,7 +118,18 @@ async function start() {
     ["شب بازی", "یک دور بازی در کافه بیستروپاپ", "سفارش یک دسر دونفره", "c5"],
     ["شام دونفره", "شام در رستوران بنفشی", "انتخاب مقصد سفر بعدی با هم", "c3"],
   ];
-  const following = new Set(organizers.flatMap((o, i) => (o.following ? [i] : [])));
+  let organizers;
+  const following = new Set();
+  const observePeople = watchOrganizers((rows) => {
+    organizers = rows;
+    rows.forEach((o, i) => { if (o.following) following.add(i); });
+    // Navigation may have replaced the page while the request was in flight.
+    const slot = $("#organizerSlot");
+    if (slot) {
+      slot.outerHTML = people();
+      syncRails();
+    }
+  });
   const prices = Object.fromEntries(
     all.filter((e) => Number.isFinite(e.priceToman)).map((e) => [e.id, e.priceToman.toLocaleString("fa-IR")]),
   );
@@ -146,7 +158,7 @@ async function start() {
     hearts: ["ذخیره‌شده‌ها", []],
   };
 
-  const loc = read("city", "");
+  const loc = read("hg.city", "");
   let showWelcome = !cities.includes(loc) && loc !== "همهٔ شهرها";
   const readList = (key) => {
     const value = read(key, []);
@@ -155,10 +167,10 @@ async function start() {
   let city = cities.includes(loc) || loc === "همهٔ شهرها" ? loc : "تهران",
     dark = document.documentElement.dataset.theme === "night",
     liked = new Set([
-      ...favorites,
-      ...readList("likes").filter((id) => catalog[id]?.venue || (!signedIn && catalog[id])),
+      ...readList("hg.likes").filter((id) => catalog[id]?.venue || (!signedIn && catalog[id])),
+      ...(signedIn ? [] : readList(guestFavorites).filter((id) => catalog[id])),
     ]),
-    plans = readList("v16.plans").filter(
+    plans = readList("hg.v16.plans").filter(
       (p) =>
         p &&
         typeof p.name === "string" &&
@@ -166,6 +178,21 @@ async function start() {
         /^(new|[0-3])$/.test(p.i),
     ),
     slide = 0;
+  let favoritesStatus = signedIn ? "idle" : "ready";
+  async function ensureFavorites() {
+    if (favoritesStatus !== "idle") return;
+    favoritesStatus = "loading";
+    try {
+      const ids = await loadFavorites();
+      liked = new Set([...ids, ...liked]);
+      favoritesStatus = "ready";
+      const count = $("#favoriteCount");
+      if (count) count.textContent = `(${fa(liked.size)})`;
+    } catch {
+      favoritesStatus = "failed";
+    }
+    if (current === "browse" && group === "hearts") showResults();
+  }
   const pageSize = 24;
   const initialResults = {
     topic: "", sort: "", when: "", day: 0, time: "", rating: "", price: "", min: null, max: null,
@@ -268,7 +295,7 @@ async function start() {
     const steps = [
       ["pin", "شهرت را انتخاب کن", "هر وقت خواستی از بالای صفحه شهر دیگری را انتخاب کن."],
       ["calendar", "برنامه‌ی این هفته را ببین", "با دسته‌بندی و تاریخ جست‌وجو کن یا رویدادهای شهرت را روی نقشه ببین."],
-      ["heart", "برنامه‌ات را ذخیره کن", "روی قلب بزن تا رویداد را در ذخیره‌شده‌های پروفایلت پیدا کنی."],
+      ["heart", "برنامه‌ات را ذخیره کن", "در صفحهٔ رویداد روی قلب بزن تا آن را در ذخیره‌شده‌های پروفایلت پیدا کنی."],
     ];
     return `<section class="cityWelcome">
       <h1>حوصله‌ت سر رفته؟</h1>
@@ -312,7 +339,11 @@ async function start() {
     const [img, title, g] = banners[slide];
     return `<div class="hero slide${slide}" aria-label="پیشنهاد ویژه" aria-roledescription="اسلایدر" role="region">
       <button class="heroTap" data-art="${img}" aria-label="${title}" data-do="browse:${g}">
-        <img src="assets/${img}.webp" alt="" fetchpriority="high"><strong>${title}</strong>
+        <picture>
+          <source media="(max-width: 650px)" srcset="assets/banner-${img}-mobile.webp" width="1484" height="1060">
+          <img src="assets/banner-${img}-desktop.webp" width="2000" height="667" alt="" fetchpriority="high">
+        </picture>
+        <strong>${title}${ico("left", 16)}</strong>
       </button></div>
       <div class="dots" aria-label="انتخاب بنر">${banners.map(([, label], i) => `<button aria-pressed="${i === slide}" aria-label="${label}" data-do="slide:${i}"></button>`).join("")}</div>`;
   }
@@ -403,7 +434,7 @@ async function start() {
       ? `<button class="linkbtn" data-do="planItem:${e.id}">${ico("plus", 17)}قرار در این رویداد</button>`
       : "";
     return `<article class="eventPrint ${discovery ? "posterCard" : "rowPrint"} ${layout === "agenda" ? "onDay" : ""}">
- <div class="printCore"><a href="${eventLink(e.link)}" class="openPrint" data-do="detail:${e.id}" aria-label="${label}">${media}${eventCopy(e, layout, esc(address))}</a>${likeButton(e)}</div>${plan}</article>`;
+ <div class="printCore"><a href="${eventLink(e.link)}" class="openPrint" data-do="detail:${e.id}" aria-label="${label}">${media}${eventCopy(e, layout, esc(address))}</a></div>${plan}</article>`;
   }
   function card(e, action = false, compact = false) {
     if (!e.venue) return illustratedEvent(e, compact ? "row" : "shelf", action);
@@ -432,6 +463,7 @@ async function start() {
     return `<section class="section ideaSection">${heading(compact ? "ایده‌های قرار دونفره" : "ایده‌های قرار", compact ? "go:date" : "", false, ids.length > 3)}<div class="dateRail rail">${ids.map((i) => dateCard(i, compact)).join("")}</div></section>`;
   }
   function people() {
+    if (!organizers) return '<div id="organizerSlot"></div>';
     if (!organizers.length) return "";
     return `<section class="section people">${heading("چه کسانی را دنبال کنی؟", "", false, true)}<div class="rail">${organizers
       .map((o, i) => {
@@ -500,7 +532,7 @@ async function start() {
     return `<article class="listing${compact ? " listingRow" : ""}">
       <a href="${eventLink(e.link)}" data-do="detail:${e.id}">
         ${Poster.frame(e)}<div class="listingBody">${details}</div>
-      </a>${likeButton(e)}</article>`;
+      </a>${group === "hearts" ? likeButton(e) : ""}</article>`;
   }
   function collection(key, items) {
     if (!items.length) return "";
@@ -522,11 +554,11 @@ async function start() {
     const weekly = groupItems("week");
     const pool = weekly.length ? weekly : local;
     banners = [
-      ["tehran", "برنامه‌ی ۱۴ روز آینده", "schedule"],
-      ["yalda", "تئاتر و سینما", "play"],
+      ["calendar", "برنامه‌ی ۱۴ روز آینده", "schedule"],
+      ["theatre", "تئاتر و سینما", "play"],
       ["workshop", "کارگاه و تجربه", "hands"],
     ].filter(([, , key]) => groupItems(key).length);
-    if (!banners.length) banners.push(["tehran", "رویدادهای شهر", "all"]);
+    if (!banners.length) banners.push(["calendar", "رویدادهای شهر", "all"]);
     if (slide >= banners.length) slide = 0;
     const shelves = eventTypes.map((key) =>
       collection(
@@ -724,7 +756,8 @@ async function start() {
     const { topic: category, day, when, time, rating, price, min, max, sort } = resultFilters;
     const active = [category, day || when, time, price || min || max, rating, sort].filter(Boolean).length;
     const schedule = group === "schedule";
-    const list = filtered();
+    const waitingForFavorites = group === "hearts" && favoritesStatus !== "ready";
+    const list = waitingForFavorites ? [] : filtered();
     const grid = group === "all" && !category;
     let title = groupName(group);
     if (schedule) title = "رویدادهای " + city;
@@ -736,8 +769,16 @@ async function start() {
       <small>${schedule ? "برنامه‌ی شهر" : "نتیجه‌های " + esc(city)}</small>
       <h1>${esc(title)}</h1></div>
       ${group === "hearts" ? "" : ib("heart", "ذخیره‌شده‌ها", "browse:hearts")}${ib("arrow", "بازگشت", "back")}</div>` +
-      (schedule ? scheduleStrip() : resultToolbar(list.length, active, category));
+      (waitingForFavorites ? "" : schedule ? scheduleStrip() : resultToolbar(list.length, active, category));
     document.title = "هم‌قدم | " + groupName(group);
+    if (waitingForFavorites) {
+      ensureFavorites();
+      $("#results").innerHTML = favoritesStatus === "failed"
+        ? empty("دریافت ذخیره‌شده‌ها ممکن نشد", "تلاش دوباره", "retryFavorites")
+        : '<p class="note" role="status">در حال دریافت ذخیره‌شده‌ها…</p>';
+      writeBrowseRoute();
+      return;
+    }
     let html;
     if (group === "hearts" && !liked.size) html = empty("هنوز چیزی ذخیره نکردی", "کشف رویدادها", "go:home", "tearful");
     else if (!list.length)
@@ -914,10 +955,11 @@ async function start() {
     MotionUI.enter(main, 14, MotionUI.ms.page);
   }
   function lists() {
+    ensureFavorites();
     openDialog(
       "فهرست‌های من",
       `<div class="savedPlans">${plans.length ? plans.map((p, i) => `<div class="planned"><button data-do="edit:${i}">${ideas[p.i] ? `<img src="assets/idea${esc(p.i)}.webp" alt="">` : ico("date", 32)}<span><b>${esc(p.name)}</b><small>${esc(p.place)}</small><small>${p.day ? calendar.label(Number(p.day)) : "روز نامشخص"} ${p.time ? " · " + esc(fa(p.time)) : ""}</small></span></button>${ib("trash", "حذف قرار", "remove:" + i)}</div>`).join("") : "<p>هنوز قراری ذخیره نکردی.</p>"}</div>
- <button class="primary full" data-do="plan:new">${ico("plus", 20)}ساخت قرار</button><button class="secondary full" data-do="browse:hearts">${ico("heart", 20)}رویدادها و مکان‌های ذخیره‌شده (${fa(liked.size)})</button><small class="note">قرارها در همین مرورگر ذخیره می‌شوند.</small>`,
+ <button class="primary full" data-do="plan:new">${ico("plus", 20)}ساخت قرار</button><button class="secondary full" data-do="browse:hearts">${ico("heart", 20)}رویدادها و مکان‌های ذخیره‌شده <span id="favoriteCount">${favoritesStatus === "ready" ? "(" + fa(liked.size) + ")" : ""}</span></button><small class="note">قرارها در همین مرورگر ذخیره می‌شوند.</small>`,
     );
   }
   function notices() {
@@ -959,13 +1001,16 @@ async function start() {
         const response = await fetch(path, { method: set.has(id) ? "PUT" : "DELETE", credentials: "same-origin" });
         if (!response.ok) throw Error("HTTP " + response.status);
       } else {
-        if (
-          !save(
-            key,
-            [...set].filter((k) => !signedIn || catalog[k].venue),
-          )
-        )
-          throw Error("Storage unavailable");
+        // Remove saved events from either source without dropping unrelated or expired entries.
+        const keys = catalog[id].venue ? ["hg.likes"] : [guestFavorites, "hg.likes"];
+        for (const storageKey of keys) {
+          const ids = readList(storageKey);
+          if (set.has(id)) {
+            if (!save(storageKey, [...ids, id])) throw Error("Storage unavailable");
+            break;
+          }
+          if (ids.includes(id) && !save(storageKey, ids.filter((entry) => entry !== id))) throw Error("Storage unavailable");
+        }
       }
       if (like) toast(set.has(id) ? "به ذخیره‌شده‌ها اضافه شد" : "از ذخیره‌شده‌ها حذف شد");
     } catch {
@@ -981,7 +1026,7 @@ async function start() {
     optimistic("likes", liked, id);
   }
   let mapPick = "", mapQuery = "", mapOrigin = null;
-  let mapRows = [], mapView, mapEvents = events, mapCalendar = calendar;
+  let mapRows = [], mapView, mapPosterObserver, mapEvents = events, mapCalendar = calendar;
   let lastFeed = Date.now(), readingFeed = false;
   const geo = (event) => event.coordinates;
   const eventTypes = ["live", "play", "hands", "show", "club", "city"];
@@ -1057,7 +1102,7 @@ async function start() {
   function mapPage() {
     const label = esc(mapTitle());
     const title = `<button class="mapCity" data-do="city"><span>${label}</span>${ico("down", 18)}</button>`;
-    const credit = `<div class="credit"><small dir="rtl" role="status">نقشهٔ خیابان‌ها در دسترس نیست</small><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>`;
+    const credit = `<div class="credit"><small dir="rtl" role="status">نقشه کامل بارگیری نشد</small><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>`;
     const results = `<div class="eventDock"><section id="near" aria-label="رویدادهای روی نقشه"></section><span class="mapStatus" role="status"></span>${credit}</div>`;
     return (
       titleBar(title) +
@@ -1078,6 +1123,7 @@ async function start() {
  <p id="pickHelp" class="pickHelp" role="status">روی نقشه بزن یا نقشه را زیر پین جابه‌جا کن.</p>
  <div class="mapSearch"><label class="searchbox">${ico("search", 20)}<input type="search" id="mapQ" aria-label="جست‌وجو روی نقشه" autocomplete="off" placeholder="نام رویداد یا محله…" value="${esc(mapQuery)}"></label>${eventFilterButton()}${ib("enlarge", "نمایش همه روی نقشه", "recenter")}</div>
  <div class="zoom">${ib("plus", "بزرگ‌نمایی", "zoom:1")}${ib("minus", "کوچک‌نمایی", "zoom:-1")}</div>
+ <button class="mapRetry" aria-label="بارگیری دوبارهٔ نقشه">تلاش دوباره</button>
  <button class="mapHint" data-do="recenter" hidden>بازگشت به نتایج ${ico("target", 18)}</button>
  ${results}
  </div>`
@@ -1088,14 +1134,14 @@ async function start() {
     const label = [e.name, badge ? badge + " رویداد" : e.date].filter(Boolean).join("، ");
     return { badge, label, icon: ico(categoryIcons[e.cats[0]] || "calendar") };
   }
-  function eventMapRow(e, index) {
+  function eventMapRow(e) {
     const name = esc(e.full || e.name);
     const place = [e.city !== activeCity() && e.place !== e.city ? e.city : "", e.place || e.addr || e.city].filter(Boolean).join("، ");
     const distance = Number.isFinite(e.distance) ? `<b>${e.distance.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} کیلومتر</b>` : "";
     const when = [e.date, e.time].filter(Boolean).join(" · ");
     return `<li class="mapEventRow" data-event="${e.id}" aria-current="${e.id === mapPick}">
   <a href="${eventLink(e.link)}" class="mapEventInfo" data-do="detail:${e.id}">
-   <span class="mapEventPoster"><img src="${esc(e.thumbSrc || e.src)}" alt="" loading="${index < 2 ? "eager" : "lazy"}"${Poster.crop(e)}></span>
+   <span class="mapEventPoster"><img data-src="${esc(e.thumbSrc || e.src)}" alt="" decoding="async"${Poster.crop(e)}></span>
    <strong title="${name}">${name}</strong>
    <span class="mapWhen">${esc(when)}</span>
    <span class="mapEventPlace" title="${esc(e.addr || place)}">${distance || ico("pinSolid", 16)}<span>${esc(place)}</span></span>
@@ -1115,6 +1161,24 @@ async function start() {
     const list = $("#mapEvents"),
       grip = $(".mapGrip"),
       body = list.parentElement;
+    // Native lazy loading fetches multiple screenfuls of images even in this
+    // one-row scroller. Load one nearby row on either side of the visible rows.
+    const posters = list.querySelectorAll("[data-src]");
+    if (typeof IntersectionObserver === "undefined") {
+      for (const image of posters) {
+        image.loading = "lazy";
+        image.src = image.dataset.src;
+      }
+    } else {
+      mapPosterObserver = new IntersectionObserver((entries, observer) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || !target.isConnected) continue;
+          observer.unobserve(target);
+          target.src = target.dataset.src;
+        }
+      }, { root: list, rootMargin: "145px 0px" });
+      for (const image of posters) mapPosterObserver.observe(image);
+    }
     let drag = null,
       scrollTimer,
       skipClick = false;
@@ -1201,6 +1265,7 @@ async function start() {
   }
   function refreshMap(animate = false, preserve = false) {
     if (!mapView) return;
+    mapPosterObserver?.disconnect();
     const near = $("#near");
     const collapsed = !!near.querySelector(".mapEventBody")?.inert;
     mapRows = sortMapResults(eventMapResults(eventFilter));
@@ -1263,6 +1328,8 @@ async function start() {
     navBar();
     closeFilter?.();
     closeFilter = undefined;
+    mapPosterObserver?.disconnect();
+    mapPosterObserver = undefined;
     mapView?.destroy();
     mapView = null;
     main.innerHTML = { home, date: datePage, map: mapPage, browse: browsePage }[current]();
@@ -1272,6 +1339,7 @@ async function start() {
     if (toTop) window.scrollTo(0, 0);
     document.title = "هم‌قدم | " + (current === "browse" ? groupName(group) : pageTitles[current]);
     syncRails();
+    observePeople($("#organizerSlot"));
     if (moved && current !== "browse") MotionUI.enter(main, 14, MotionUI.ms.page);
     MotionUI.observe();
   }
@@ -1320,7 +1388,7 @@ async function start() {
   function setCity(c) {
     mapOrigin = null;
     city = c;
-    save("city", c);
+    save("hg.city", c);
     showWelcome = false;
     limit = pageSize;
     if (current === "map") {
@@ -1460,6 +1528,10 @@ async function start() {
       case "like":
         updateLike(k);
         break;
+      case "retryFavorites":
+        favoritesStatus = "idle";
+        showResults();
+        break;
       case "lists":
         lists();
         break;
@@ -1480,7 +1552,7 @@ async function start() {
         break;
       case "delete":
         plans.splice(+k, 1);
-        save("v16.plans", plans);
+        save("hg.v16.plans", plans);
         if (current === "date") render(false);
         lists();
         break;
@@ -1550,7 +1622,7 @@ async function start() {
         index = +f.dataset.edit;
       if (index < 0) plans.unshift(data);
       else plans[index] = data;
-      let ok = save("v16.plans", plans);
+      let ok = save("hg.v16.plans", plans);
       if (current === "date") render(false);
       lists();
       if (!ok)

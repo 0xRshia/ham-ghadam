@@ -16,6 +16,81 @@ window.DiscoveryMap = (() => {
   const imageScale = 3950 * 360;
   const world = (zoom) => 512 * 2 ** zoom;
 
+  // Raster tiles use the same Mercator projection, with a 256px tile instead
+  // of MapLibre's 512px tile. Never request tiles beyond the visible surface.
+  function visibleTiles(camera, box) {
+    const zoom = Math.floor(camera.zoom) + 1;
+    const side = 2 ** zoom;
+    const size = world(camera.zoom) / side;
+    const x0 = (camera.x + 0.5) * side - box.x / size;
+    const y0 = (camera.y + 0.5) * side - box.y / size;
+    const tiles = [];
+    for (let x = Math.max(0, Math.floor(x0)); x < Math.min(side, x0 + box.w / size); x++) {
+      for (let y = Math.max(0, Math.floor(y0)); y < Math.min(side, y0 + box.bottom / size); y++) {
+        tiles.push({ key: `${zoom}/${x}/${y}`, x: x / side - 0.5, y: y / side - 0.5, side });
+      }
+    }
+    return tiles;
+  }
+
+  // Use the app's OpenStreetMap raster fallback without requiring WebGL. Keep
+  // the current tiles aligned during gestures and load only the settled view.
+  function rasterLayer(base, panel) {
+    const images = new Map();
+    let timer;
+    function position({ x, y, side, image }, camera, box) {
+      const scale = world(camera.zoom);
+      const left = box.x + (x - camera.x) * scale;
+      const top = box.y + (y - camera.y) * scale;
+      const size = scale / side;
+      image.style.left = Math.round(left) + "px";
+      image.style.top = Math.round(top) + "px";
+      image.width = Math.round(left + size) - Math.round(left);
+      image.height = Math.round(top + size) - Math.round(top);
+    }
+    function check() {
+      const missing = [...images.values()].some(({ image }) => image.complete && !image.naturalWidth);
+      panel.classList.toggle("map-unavailable", missing);
+    }
+    function load(camera, box) {
+      const tiles = visibleTiles(camera, box);
+      const keep = new Set(tiles.map(tile => tile.key));
+      for (const [key, tile] of images) {
+        if (keep.has(key)) continue;
+        tile.image.remove();
+        images.delete(key);
+      }
+      for (const tile of tiles) {
+        if (images.has(tile.key)) continue;
+        const image = new Image();
+        image.alt = "";
+        image.onload = image.onerror = () => {
+          if (!image.isConnected) return;
+          image.hidden = !image.naturalWidth;
+          check();
+        };
+        image.src = "https://tile.openstreetmap.org/" + tile.key + ".png";
+        tile.image = image;
+        images.set(tile.key, tile);
+        position(tile, camera, box);
+        base.append(image);
+      }
+      check();
+    }
+    return {
+      draw(camera, box) {
+        for (const tile of images.values()) position(tile, camera, box);
+        clearTimeout(timer);
+        timer = setTimeout(() => load(camera, box), 120);
+      },
+      destroy() {
+        clearTimeout(timer);
+        base.replaceChildren();
+        images.clear();
+      },
+    };
+  }
+
   // Use great-circle distances for rankings, independent of the camera and zoom.
   function distanceKm([lat, lng], [a, b]) {
     const h = Math.sin((a - lat) / (2 * degrees)) ** 2 +
@@ -100,6 +175,7 @@ window.DiscoveryMap = (() => {
     let camera = { ...tehran, zoom: 12 };
     let items = [], selected = "", visible = [], box, gesture, map, ready = false;
     let animation, pending, settle, timeout, destroyed = false;
+    let raster, request;
 
     function measure() {
       const w = surface.clientWidth, h = surface.clientHeight;
@@ -128,50 +204,73 @@ window.DiscoveryMap = (() => {
       });
       return { center: center.reverse(), zoom: camera.zoom };
     }
-    function unavailable() {
+    function startRaster() {
+      if (destroyed || raster) return;
+      request.abort();
       clearTimeout(timeout);
       ready = false;
       panel.classList.remove("live-map");
-      panel.classList.add("map-unavailable");
+      panel.classList.add("raster-map");
       const instance = map;
       map = null;
       instance?.remove();
+      raster = rasterLayer(base, panel);
       draw();
     }
     async function startBase() {
+      const controller = new AbortController();
+      request = controller;
+      const { signal } = controller;
+      timeout = setTimeout(startRaster, 12000);
       try {
-        const sdk = await loadSdk();
-        if (destroyed) return;
-        map = new sdk.Map({
+        const url = "https://tiles.openfreemap.org/styles/" + (dark ? "dark" : "positron");
+        const [sdk, style] = await Promise.all([
+          loadSdk(),
+          fetch(url, { signal }).then(response => {
+            if (!response.ok) throw new Error("Map style HTTP " + response.status);
+            return response.json();
+          }),
+        ]);
+        if (signal.aborted) return;
+        const instance = new sdk.Map({
           container: base, ...mapView(), interactive: false, attributionControl: false, renderWorldCopies: false,
-          style: "https://tiles.openfreemap.org/styles/" + (dark ? "dark" : "positron"),
+          style,
         });
-        map.on("style.load", () => {
-          for (const layer of map.getStyle().layers) {
+        map = instance;
+        instance.on("style.load", () => {
+          for (const layer of instance.getStyle().layers) {
             if (layer.type === "symbol" && (/shield/i.test(layer.id) || layer.id === "highway_name_motorway"))
-              map.setLayoutProperty(layer.id, "visibility", "none");
+              instance.setLayoutProperty(layer.id, "visibility", "none");
           }
         });
-        let tiles = 0, failed = 0;
-        map.on("sourcedata", ({ tile }) => { if (tile?.state === "loaded") tiles++; });
-        map.on("error", ({ tile }) => {
-          if (tile) failed++;
-          else if (!ready && map) unavailable();
+        // A missing glyph or sprite should not discard a usable street map.
+        const needsTiles = Object.keys(style.sources).length > 0;
+        let loadedTile = false;
+        instance.on("sourcedata", ({ tile }) => {
+          if (tile?.state === "loaded") loadedTile = true;
         });
-        map.once("webglcontextlost", unavailable);
-        map.once("load", () => {
-          if (!map || destroyed) return;
-          if (!tiles && failed) return unavailable();
+        instance.on("error", ({ tile, sourceId }) => {
+          if (!signal.aborted && (tile || sourceId) && (!loadedTile || ready)) startRaster();
+        });
+        instance.once("webglcontextlost", startRaster);
+        instance.once("load", () => {
+          if (signal.aborted) return;
+          if (needsTiles && !loadedTile) return startRaster();
           clearTimeout(timeout);
           ready = true;
           panel.classList.add("live-map");
           draw();
         });
-        timeout = setTimeout(unavailable, 16000);
       } catch {
-        if (!destroyed) unavailable();
+        if (!signal.aborted) startRaster();
       }
     }
+    panel.querySelector(".mapRetry").onclick = () => {
+      raster?.destroy();
+      raster = null;
+      panel.classList.remove("map-unavailable", "raster-map");
+      startBase();
+    };
 
     function syncPins(groups) {
       const keep = new Set();
@@ -232,6 +331,7 @@ window.DiscoveryMap = (() => {
         const up = y + (tehran.y - camera.y) * scale - 333 * ratio;
         paper.style.transform = `translate(${left}px,${up}px) scale(${ratio})`;
         paper.hidden = left >= w || up >= h || left + 850 * ratio <= 0 || up + 486 * ratio <= 0;
+        raster?.draw(camera, box);
       }
       if (position) {
         dot.style.left = x + (position.x - camera.x) * scale + "px";
@@ -265,7 +365,7 @@ window.DiscoveryMap = (() => {
       stop();
       // Avoid requesting streets along the entire journey between distant cities.
       const travel = Math.hypot(next.x - camera.x, next.y - camera.y) * world(Math.min(next.zoom, camera.zoom));
-      if (!animate || MotionUI.off() || travel > 2 * Math.max(box.w, box.h)) {
+      if (!animate || MotionUI.off() || travel > 2 * Math.max(box.w, box.h) || Math.abs(next.zoom - camera.zoom) > 2) {
         camera = next;
         draw();
         return;
@@ -477,12 +577,14 @@ window.DiscoveryMap = (() => {
         destroyed = true;
         stop();
         clearTimeout(timeout);
+        request.abort();
         cancelAnimationFrame(pending);
         resize.disconnect();
         map?.remove();
+        raster?.destroy();
         pins.clear();
       },
     };
   }
-  return { mount, project, coordinates, frame, groupPosters, byDistance };
+  return { mount, project, coordinates, frame, groupPosters, byDistance, visibleTiles };
 })();

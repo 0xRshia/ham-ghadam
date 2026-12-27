@@ -20,11 +20,11 @@
   <link rel="icon" id="favicon-dark" type="image/png" sizes="128x128" href="/hamghadam-landing/v13/assets/favicon-dark.png" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/hamghadam-landing/v13/assets/darbareh.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/hamghadam-landing/v13/theme.js"></script>
-  <link rel="stylesheet" href="/hamghadam-landing/v13/landing.css">
-  <link rel="stylesheet" href="/hamghadam-landing/v13/phone-nav.css">
-  <link rel="stylesheet" href="/hamghadam-landing/v13/journal-covers.css">
+  <link rel="stylesheet" href="/hamghadam-landing/v13/landing.css?v=14">
+  <link rel="stylesheet" href="/hamghadam-landing/v13/phone-nav.css?v=14">
+  <link rel="stylesheet" href="/hamghadam-landing/v13/journal-covers.css?v=14">
   <link rel="stylesheet" href="/hamghadam-landing/v13/journal-index.css">
-  <script src="/hamghadam-landing/v13/phone-nav.js" defer></script>
+  <script src="/hamghadam-landing/v13/phone-nav.js?v=14" defer></script>
   <script src="/hamghadam-landing/v13/site-ui.js" defer></script>
   <script src="/hamghadam-landing/v13/journal.js" defer></script>
   <link rel="stylesheet" href="/hamghadam-landing/v13/article.css">
@@ -61,13 +61,11 @@
     <div class="brand-area">
       <button type="button" class="bare hamburger" aria-label="باز کردن منو" aria-controls="site-menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <a class="logo" href="/" aria-label="صفحهٔ اصلی هم‌قدم"><img src="/hamghadam-landing/v13/assets/logo.svg" width="100" height="40" alt="هم‌قدم"></a>
-      <a class="city" href="/#places"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span>تهران</span></a>
+      <a class="city" href="/#area" aria-label="انتخاب محله، تهران"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span>تهران</span></a>
     </div>
     <nav class="links" id="site-menu" aria-label="منوی اصلی">
+      <a href="/#discover">دسته‌بندی‌ها</a>
       <a href="/#experiences">رویدادها</a>
-      <a href="/#dates">دیت نایت</a>
-      <a href="/#cafes">کافه‌گردی</a>
-      <a href="/#places">نقشه</a>
       <a href="/#clubs">دورهمی‌ها</a>
       <a href="/magazine/" aria-current="location">مجله</a>
     </nav>
@@ -135,7 +133,7 @@
 <p>یه طرف، کسی بود که دنبال یه کارگاه سفال می‌گشت. اون طرف، کسی که گل و ابزار و میز رو آماده کرده بود و هنوز چند تا صندلی خالی داشت. ما می‌خواستیم این دو نفر قبل از شروع کارگاه همدیگه رو پیدا کنن.</p>
 
 <h2 id="what-is-hmghadam" tabindex="-1">هم‌قدم چیه؟</h2>
-<p>اینجا می‌تونی برای یه عصر خالی برنامه پیدا کنی. از یه <a href="/?kind=hands#experiences">کارگاه هنری</a> و یه اجرای زنده تا <a href="/#dates">قرار دونفره</a> یا دورهمی کتاب‌خوانی.</p>
+<p>اینجا می‌تونی برای یه عصر خالی برنامه پیدا کنی. از یه <a href="/?cat=workshops#experiences">کارگاه هنری</a> و یه اجرای زنده تا <a href="https://web.hmghadam.app/?page=date">قرار دونفره</a> یا دورهمی کتاب‌خوانی.</p>
 <p>برای ما هر کاری که آدم‌ها رو دور هم جمع کنه می‌تونه یه رویداد باشه. حتی وقتی همهٔ جمع دور یه میز جا می‌شن.</p>
 
 <h2 id="our-story" tabindex="-1">وقتی خودمون میزبان شدیم</h2>
@@ -143,10 +141,10 @@
 <p><a href="/magazine/first-event-origin-of-ghosts/">روایت شب «منشأ ارواح» رو بخون.</a></p>
 
 <h2 id="discover-events" tabindex="-1">از کجا شروع کنم؟</h2>
-<p>ببین کدوم سؤال برات مهم‌تره. «پنجشنبه چی هست؟» یا «نزدیک من چه خبره؟» برای اولی <a href="/#experiences">رویدادها</a> رو بر اساس تاریخ ببین. برای دومی روی <a href="/#places">نقشه</a> اسم محله‌ت رو بنویس.</p>
+<p>ببین کدوم سؤال برات مهم‌تره. «پنجشنبه چی هست؟» یا «نزدیک من چه خبره؟» برای اولی <a href="/#experiences">رویدادها</a> رو بر اساس تاریخ ببین. برای دومی روی <a href="https://web.hmghadam.app/map">نقشه</a> اسم محله‌ت رو بنویس.</p>
 
 <h2 id="cafes" tabindex="-1">بعد از برنامه کجا بریم؟</h2>
-<p>گاهی تازه وقتی از گالری بیرون میاین، حرف‌هاتون شروع می‌شه. توی بخش <a href="/#cafes">کافه‌گردی</a> یه جای نزدیک پیدا کنین و ببینین کدوم تابلو بیشتر توی ذهن هر کدومتون مونده.</p>
+<p>گاهی تازه وقتی از گالری بیرون میاین، حرف‌هاتون شروع می‌شه. توی بخش <a href="https://web.hmghadam.app/?page=cafe">کافه‌گردی</a> یه جای نزدیک پیدا کنین و ببینین کدوم تابلو بیشتر توی ذهن هر کدومتون مونده.</p>
 
 <h2 id="for-hosts" tabindex="-1">اگه میزبان باشم چی؟</h2>
 <p>اسم، زمان و جای برنامه‌ت رو <a href="/#hosts">برای هم‌قدم بفرست</a>. بگو جمع چند نفره‌ست، قراره چه کار کنین و اگه کسی اولین بارشه، چی همراهش بیاره. همین جزئیات کمک می‌کنه آدم‌ها راحت‌تر تصمیم بگیرن.</p>
@@ -212,12 +210,12 @@
 
   </div>
 <p class="wrap preview-note"><a href="/blog">آرشیو وبلاگ هم‌قدم</a></p></footer>
-<nav class="mobile" id="nav" aria-label="میان‌برها" style="--active:0">
+<nav class="mobile" id="nav" aria-label="میان‌برها" style="--active:3">
   <span class="lens" aria-hidden="true"></span>
-  <a aria-label="خانه" href="/#top" data-do="go:home" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/></svg><span>خانه</span></a>
-  <a aria-label="کافه‌گردی" href="/#cafes" data-do="go:cafe"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h14v5q0 6-7 6t-7-6zm14 1h1a3 3 0 1 1 0 6h-1M2 21h18M6 2q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2m4-4q-1 1 0 2t0 2"/></svg><span>کافه‌گردی</span></a>
-  <a aria-label="دیت نایت" href="/#dates" data-do="go:date"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="5"/><path d="M7.5 2v5m9-5v5M12 12c-2-3-6-.3-3.7 2.4L12 18l3.7-3.6C18 11.7 14 9 12 12Z"/></svg><span>دیت نایت</span></a>
-  <a aria-label="نقشه" href="/#places" data-do="go:map"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/></svg><span>نقشه</span></a>
+  <a aria-label="خانه" href="/#top" data-do="go:home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q0-1 1-2l6-5q2-1.6 4 0l6 5q1 1 1 2v8q0 3-3 3h-3v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H6q-3 0-3-3z"/></svg><span>خانه</span></a>
+  <a aria-label="رویدادها" href="/#experiences" data-do="go:events"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v3.4a2.7 2.7 0 0 0 0 5.2V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.4a2.7 2.7 0 0 0 0-5.2V6a1 1 0 0 1 1-1Z"/><path d="m12 9 .9 2.1 2.1.9-2.1.9L12 15l-.9-2.1L9 12l2.1-.9z"/></svg><span>رویدادها</span></a>
+  <a aria-label="دورهمی‌ها" href="/#clubs" data-do="go:clubs"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.6" r="3.2"/><path d="M5.8 19q1.6-4 6.2-4t6.2 4"/></svg><span>دورهمی‌ها</span></a>
+  <a aria-label="مجله" href="/magazine/" data-do="go:press" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2.5-10-1.5v14c4-1 7-.5 10 1.5m0-14c3-2 6-2.5 10-1.5v14c-4-1-7-.5-10 1.5m0-14v14"/></svg><span>مجله</span></a>
 </nav>
 <p id="notice" role="status" aria-live="polite" hidden></p>
 </body>

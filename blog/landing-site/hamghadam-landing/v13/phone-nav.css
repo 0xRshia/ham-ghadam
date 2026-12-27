@@ -29,7 +29,6 @@
 #nav a[aria-current=page]{color:var(--selected);font-weight:550}
 #nav a[aria-current=page] svg{stroke-width:2.1}
 #nav a[aria-current=page][data-do="go:home"] svg{fill:currentColor}
-#nav a[aria-current=page][data-do="go:cafe"] svg path,#nav a[aria-current=page][data-do="go:date"] path{fill:currentColor}
 .lens{position:absolute;inset:5px 6px 5px auto;width:calc((100% - 12px) / 4);transform:translateX(calc(var(--active) * -100%));transition:transform var(--page) var(--travel),box-shadow var(--control);border-radius:45px;background:var(--lens);box-shadow:inset 0 0 0 1px var(--lens-edge),0 1px 6px #191b2114;pointer-events:none;will-change:transform}
 #nav.dragging .lens{transition:none;transform:translateX(var(--slide-x)) scale(1.06,1.03);box-shadow:inset 0 2px 4px var(--rim),inset 0 -1px 1px var(--lens-edge),0 2px 6px #0002}
 @media(max-width:760px){
@@ -46,7 +45,6 @@
 #nav.short a svg{height:22px;width:22px}
 #nav svg{transition:width var(--select),height var(--select)}
 
-#nav a[aria-current=page][data-do="go:map"] svg{fill:color-mix(in srgb,var(--orange) 16%,transparent)}
 #nav a:focus-visible{outline-offset:-1px}
 #nav.dragging{transition:none}
 #nav a{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;white-space:nowrap}

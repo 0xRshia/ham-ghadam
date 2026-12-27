@@ -1,4 +1,4 @@
-// Use the web app's four destinations, lens and scroll thresholds on article pages too.
+// The homepage and magazine share four destinations, one lens and the same scroll thresholds.
 (() => {
   "use strict";
   const nav = document.getElementById("nav");
@@ -8,8 +8,9 @@
   const phone = matchMedia("(max-width:959.98px)");
   const motionOff = matchMedia("(prefers-reduced-motion:reduce)");
   const landing = !!document.getElementById("experiences");
-  const sections = ["clubs", "places", "cafes", "dates"].map((id) => document.getElementById(id));
-  let active = 0,
+  // The last section above the threshold is the current destination.
+  const sections = landing ? tabs.map((a) => document.getElementById(a.hash.slice(1))).reverse() : [];
+  let active = Math.max(0, tabs.findIndex((a) => a.hasAttribute("aria-current"))),
     drag = null,
     skipUntil = 0,
     travel = 0,

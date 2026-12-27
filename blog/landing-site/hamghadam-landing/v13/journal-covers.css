@@ -39,31 +39,23 @@
 }
 @media(max-width:740px){
  .press-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .home-issues,.next-reading .press-grid{grid-template-columns:1fr;gap:15px}
- :is(.home-issues,.next-reading) .issue a{display:grid;grid-template-columns:clamp(110px,29vw,155px) 1fr;column-gap:14px;align-items:start}
- :is(.home-issues,.next-reading) .issue-cover{grid-row:span 2;aspect-ratio:1.25;width:100%;border-radius:13px}
- :is(.home-issues,.next-reading) .issue-info{margin:0;align-self:end}
- :is(.home-issues,.next-reading) .issue h3{font-size:1.04rem;margin-top:4px}
- :is(.home-issues,.next-reading) .artwork:is(.clay,.paperplane)>img{object-fit:contain}
- :is(.home-issues,.next-reading) .letter-text{font-size:10cqw}
+ .next-reading .press-grid{grid-template-columns:1fr;gap:15px}
+ .next-reading .issue a{display:grid;grid-template-columns:clamp(110px,29vw,155px) 1fr;column-gap:14px;align-items:start}
+ .next-reading .issue-cover{grid-row:span 2;aspect-ratio:1.25;width:100%;border-radius:13px}
+ .next-reading .issue-info{margin:0;align-self:end}
+ .next-reading .issue h3{font-size:1.04rem;margin-top:4px}
+ .next-reading .artwork:is(.clay,.paperplane)>img{object-fit:contain}
+ .next-reading .letter-text{font-size:10cqw}
  .next-reading .issue .journal-save{grid-area:auto;position:static;align-self:center;box-shadow:none;background:var(--soft)}
  .next-reading .issue{display:grid;grid-template-columns:minmax(0,1fr) 33px;align-items:center;gap:9px}
 }
 @media(max-width:560px){.press-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:389px){
- :is(.home-issues,.next-reading) .issue a{grid-template-columns:93px minmax(0,1fr);column-gap:10px}
- :is(.home-issues,.next-reading) .issue-info{font-size:.83rem;gap:6px}
- :is(.home-issues,.next-reading) .issue h3{font-size:.97rem}
+ .next-reading .issue a{grid-template-columns:93px minmax(0,1fr);column-gap:10px}
+ .next-reading .issue-info{font-size:.83rem;gap:6px}
+ .next-reading .issue h3{font-size:.97rem}
  .next-reading .issue{gap:4px}
 }
 .artwork.magazine-photo>img:first-child{object-fit:cover}
 .issue h3,.issue-info>span{overflow-wrap:anywhere}
 .issue-info>span:last-child{flex-shrink:0}
-
-/* Show the latest CMS report alongside the three illustrated guides. */
-@media (min-width:741px) {
- .home-issues:has(>.issue:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media (min-width:1000px) {
- .home-issues:has(>.issue:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
-}

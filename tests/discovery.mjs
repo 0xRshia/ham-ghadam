@@ -275,6 +275,28 @@ try {
   assert.ok(visibleOrganizers.every(organizer => !["name:draft-only", "name:sample-only"].includes(organizer.id)));
   console.log("PASS encoded organizer navigation and follow requests still hide draft-only and sample-only identities");
 
+  db.exec(`
+    INSERT INTO organizers(id,name,created_at) VALUES('old-host','میزبان',1),('assigned','برگزارکننده',1);
+    INSERT INTO events(id,host_id,organizer_id,title,description,category,venue,address,city,price,starts_at,image)
+      VALUES('legacy-cover','old-host',NULL,'قدیمی','','books','','','تهران',0,100,'legacy.webp'),
+            ('same-owner','old-host','old-host','تازه','','books','','','کرج',0,200,NULL),
+            ('assigned-event','old-host','assigned','مستقل','','books','','','شیراز',0,300,'assigned.webp');
+  `);
+  const mixedDirectory = (await call(publicDirectory.GET, "GET", "/api/organizers", undefined, undefined, 200, "")).result.organizers;
+  const summary = id => {
+    const { event_count, city, cover_image } = mixedDirectory.find(organizer => organizer.id === id);
+    return [event_count, city, cover_image];
+  };
+  assert.deepEqual(summary("old-host"), [2, "کرج", "legacy.webp"]);
+  assert.deepEqual(summary("assigned"), [1, "شیراز", "assigned.webp"]);
+  const { organizerSelect } = await load("lib/organizers.ts");
+  const plan = db.prepare("EXPLAIN QUERY PLAN " + organizerSelect + " ORDER BY followers DESC,name,o.id LIMIT 100")
+    .all({ "?1": null }).map(row => row.detail).join("\n");
+  assert.match(plan, /idx_events_organizer/);
+  assert.match(plan, /idx_events_host/);
+  assert.doesNotMatch(plan, /SCAN events\b/);
+  console.log("PASS organizer directory uses indexed lookups for assigned organizers and legacy hosts");
+
   const reservationCount = db.prepare("SELECT COUNT(*) n FROM reservations").get().n;
   const { eventPurchasable } = await load("lib/product-mode.ts");
   assert.equal(eventPurchasable({ price: 0, starts_at: 1, ends_at: 2 }), false, "Unpriced events are informational");

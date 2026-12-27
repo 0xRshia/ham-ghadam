@@ -342,31 +342,61 @@ async function readLiveData(path, timeout = 12000) {
   }
 }
 
+// Start the first request as soon as this script runs in the document head.
+// A fast failure can arrive before app.js attaches its own error handler.
+let initialFeed = window.document && readLiveData("/api/events");
+initialFeed?.catch(() => {});
+
 async function readEventFeed() {
-  const feed = await readLiveData("/api/events");
+  const request = initialFeed ?? readLiveData("/api/events");
+  initialFeed = null;
+  const feed = await request;
   const calendar = tehranCalendar(feed.serverNow || Date.now());
   const events = feed.events.map((row) => toLiveEvent(row, calendar)).filter(Boolean);
   return { feed, calendar, events };
 }
 
+// Suggestions are the last section on the weekly page. Avoid requesting them
+// when a visitor opens a map, search, or the city chooser instead.
+function watchOrganizers(onReady) {
+  let requested = false;
+  async function load() {
+    if (requested) return;
+    requested = true;
+    observer?.disconnect();
+    const data = await readLiveData("/api/organizers").catch(() => null);
+    const rows = Array.isArray(data?.organizers) ? data.organizers : [];
+    onReady(rows.filter((o) => o?.event_count > 0 && typeof o.id === "string" && /^[\w:-]+$/.test(o.id)).slice(0, 10));
+  }
+  const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting && entry.target.isConnected)) load();
+  }, { rootMargin: "800px 0px" });
+  return (slot) => {
+    observer?.disconnect();
+    if (requested || !slot) return;
+    if (observer) observer.observe(slot);
+    else load();
+  };
+}
+
 window.liveCatalog = async function () {
-  const organizerRequest = readLiveData("/api/organizers", 3600).catch(() => null);
   const { feed, calendar, events } = await readEventFeed();
   const catalog = Object.assign(Object.create(null), illustratedVenues);
   for (const event of events) catalog[event.id] = event;
   for (const venue of Object.values(illustratedVenues))
     venue.coordinates = new URL(venue.map).searchParams.get("query").split(",").map(Number);
-  const saved = feed.viewerId ? await readLiveData("/api/favorites", 5000).catch(() => null) : null;
-  const favorites = (saved?.ids || []).filter((id) => catalog[id]);
-  const organizers =
-    (await organizerRequest)?.organizers?.filter((o) => o.event_count > 0 && /^[\w:-]+$/.test(o.id)).slice(0, 10) || [];
+  const signedIn = !!feed.viewerId;
   return {
     calendar,
     catalog,
     events,
-    organizers,
-    favorites,
-    signedIn: !!feed.viewerId,
+    signedIn,
+    watchOrganizers,
+    async loadFavorites() {
+      if (!signedIn) return [];
+      const saved = await readLiveData("/api/favorites", 5000);
+      return saved.ids.filter((id) => catalog[id]);
+    },
     picks: (feed.suggestions || []).map((s) => s.eventId).filter((id) => catalog[id]),
   };
 };
