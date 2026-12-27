@@ -380,8 +380,15 @@ try {
   // At zoom 15 these two venues are 47px apart. Drag one past the
   // right-hand cutoff while their shared poster remains fully visible.
   db.prepare("UPDATE events SET lng = 52.581 WHERE id = ?").run(landscape.id);
-  await page.reload();
+  const mediaPattern = origin + "/api/media/**";
+  const photos = Promise.withResolvers();
+  await page.route(mediaPattern, async route => {
+    await photos.promise;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await marker.locator("b").filter({ hasText: "۲" }).waitFor();
+  assert.ok(await marker.locator("svg").isVisible(), "Pins show the category while the poster is pending");
   const start = await marker.evaluate(pin => {
     const rect = pin.getBoundingClientRect();
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, left: pin.offsetLeft, label: pin.title };
@@ -397,6 +404,10 @@ try {
     assert.match(await page.locator(".areaCount").innerText(), /^۲ /);
   }
   await page.mouse.up();
+  photos.resolve();
+  await marker.locator("img").waitFor();
+  assert.equal(await marker.locator("svg").count(), 0, "The loaded poster replaces the category icon");
+  await page.unroute(mediaPattern);
   console.log("PASS discovery map keeps group counts, posters and coordinates stable while panning");
 
   db.prepare("UPDATE events SET price = 100000 WHERE id = ?").run(portrait.id);

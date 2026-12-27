@@ -360,10 +360,12 @@ window.DiscoveryMap = (() => {
         const src = e.thumbSrc || e.src;
         if (photo.getAttribute("src") !== src) {
           pin.querySelector("svg")?.remove();
-          photo.hidden = false;
-          photo.onerror = () => {
-            photo.hidden = true;
-            photo.insertAdjacentHTML("afterend", icon);
+          // A newly exposed pin stays recognizable even on a slow or failed request.
+          photo.hidden = true;
+          photo.insertAdjacentHTML("afterend", icon);
+          photo.onload = () => {
+            photo.hidden = false;
+            pin.querySelector("svg")?.remove();
           };
           photo.src = src;
         }
