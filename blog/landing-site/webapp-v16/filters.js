@@ -138,7 +138,7 @@ export function openEventFilterDialog({
       summary.textContent = number.format(draft.min) + " تا " + amount(draft.max);
     else if (draft.min !== null) summary.textContent = "از " + amount(draft.min);
     else if (draft.max !== null) summary.textContent = "تا " + amount(draft.max);
-    else summary.textContent = draft.price === "paid" ? "پولی" : "همهٔ قیمت‌ها";
+    else summary.textContent = { free: "رایگان", paid: "پولی" }[draft.price] || "همهٔ قیمت‌ها";
     submit.textContent = "اعمال فیلترها (" + number.format(count(draft)) + ")";
   }
   function selectDraft() {
@@ -166,6 +166,7 @@ export function openEventFilterDialog({
     } else {
       draft[input.name] = input.value;
       if (input.name === "when" && "day" in draft) draft.day = 0;
+      if (input.name === "when" && "until" in draft) draft.until = 0;
       if (input.name === "price") draft.min = draft.max = null;
     }
     selectDraft();

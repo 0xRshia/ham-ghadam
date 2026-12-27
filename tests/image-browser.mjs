@@ -228,8 +228,14 @@ try {
   await page.locator(".el-catalog-v2").waitFor();
   assert.equal(page.url(), origin + "/?layout=v2", "Explicit layout links still open their requested catalog");
   console.log("PASS profile map tab, full map home, discovery Back and Forward without legacy onboarding");
+  const rename = db.prepare("UPDATE events SET title = ? WHERE id = ?");
+  rename.run("تئاتر کتاب", portrait.id);
+  rename.run("کارگاه کتاب", landscape.id);
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 844 });
+    const requests = [];
+    const collect = request => requests.push(new URL(request.url()).pathname);
+    page.on("request", collect);
     await page.goto(origin + "/?page=home");
     const nav = page.locator(width < 960 ? "#nav" : ".deskBar nav");
     await nav.locator("button").first().waitFor();
@@ -238,6 +244,25 @@ try {
       buttons.every(button => button.getBoundingClientRect().left >= buttons.at(-1).getBoundingClientRect().left)));
     const topics = page.locator(".homeTopics");
     await topics.waitFor();
+    assert.equal(requests.filter(path => path === "/api/events").length, 1, "Home reuses the first catalog request");
+    assert.equal(await page.locator(".collection .listing").count(), 2);
+    assert.equal(await page.locator(".collection .like").count(), 0);
+    const variant = width === 320 ? "mobile" : "desktop";
+    const banners = ["calendar", "theatre", "workshop"];
+    for (const [index, name] of banners.entries()) {
+      await page.locator(`[data-do="slide:${index}"]`).click();
+      const banner = page.locator(`.heroTap[data-art="${name}"]:not(.lastSlide)`);
+      assert.ok(await banner.locator("strong").isVisible());
+      const image = await banner.locator("img").evaluate(async img => {
+        await img.decode();
+        return { src: new URL(img.currentSrc).pathname, ratio: img.clientWidth / img.clientHeight };
+      });
+      assert.equal(image.src, `/webapp-v16/assets/banner-${name}-${variant}.webp`);
+      assert.ok(Math.abs(image.ratio - (width === 320 ? 1484 / 1060 : 2000 / 667)) < 0.01);
+    }
+    page.off("request", collect);
+    assert.ok(requests.filter(path => path.includes("/assets/banner-")).every(path => path.endsWith(`-${variant}.webp`)),
+      "Switching slides only downloads the appropriate artwork for this viewport");
     assert.equal(await topics.locator("li").count(), 9);
     assert.ok(await topics.evaluate(section => section.previousElementSibling.id === "banner"
       && section.nextElementSibling.classList.contains("weeklyTitle")));
@@ -284,6 +309,7 @@ try {
     await resultsDialog.getByRole("button", { name: "اعمال فیلترها (۲)" }).click();
     assert.equal(new URL(page.url()).searchParams.get("when"), "tomorrow");
     assert.equal(await page.locator("#results .listing").count(), 2);
+    assert.equal(await page.locator("#results .listing .like").count(), 0);
     await filters.click();
     await resultsDialog.getByRole("button", { name: "پاک کردن" }).click();
     assert.ok(await resultsDialog.locator('[name="topic"][value=""]').isChecked());
@@ -300,8 +326,20 @@ try {
     }
     await page.locator('a[href="/?page=plans"]').click();
     await page.locator(".savedPlans").waitFor();
+    assert.equal(await page.locator(".eventPrint .like").count(), 0);
   }
-  console.log("PASS guest profile, leftmost mobile and desktop navigation, orange search and saved plans");
+  for (const { id } of [portrait, landscape]) rename.run("آزمون تصویر", id);
+  await page.goto(origin + "/events/" + portrait.id);
+  await page.locator(".el-favorite-button").click();
+  await page.locator('.el-favorite-button[aria-pressed="true"]').waitFor();
+  await page.evaluate(id => localStorage.setItem("hg.likes", JSON.stringify([id])), landscape.id);
+  await page.goto(origin + "/account");
+  await page.locator('a[href="/?group=hearts"]').click();
+  await page.locator(`[data-do="like:${portrait.id}"]`).click();
+  await page.reload();
+  await page.locator(`[data-do="like:${landscape.id}"]`).waitFor();
+  assert.equal(await page.locator("#results .listing").count(), 1, "Removing a guest favorite preserves older saves");
+  console.log("PASS responsive banners, guest profile, card actions, search and saved plans");
 
   const settings = await page.goto(origin + "/settings");
   const initiallyDisabled = await page.evaluate(html => new DOMParser().parseFromString(html, "text/html")

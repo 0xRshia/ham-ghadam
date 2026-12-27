@@ -26,14 +26,21 @@ test("discovery reads current listings, original and cover art, and the viewer's
       ],
     },
     "/api/favorites": { ids: ["active-1", "past-1"] },
-    "/api/organizers": {},
   };
+  const requests: string[] = [];
   const load = runInNewContext(source + "\nwindow.liveCatalog", {
-    window: {}, URL, AbortController, setTimeout, clearTimeout,
+    window: { document: {} }, URL, AbortController, setTimeout, clearTimeout,
     en,
-    fetch: async (path: string) => Response.json(responses[path]),
+    fetch: async (path: string) => {
+      requests.push(path);
+      return Response.json(responses[path]);
+    },
   });
-  const { events, calendar, favorites } = await load();
+  assert.deepEqual(requests, ["/api/events"], "the browser starts loading the feed before app.js");
+  const { events, calendar, loadFavorites } = await load();
+  assert.deepEqual(requests, ["/api/events"], "the first render reuses the request and skips optional data");
+  const favorites = await loadFavorites();
+  assert.deepEqual(requests, ["/api/events", "/api/favorites"]);
   assert.equal(events.length, 2);
   assert.equal(events[0].link, "/events/active-1");
   assert.match(events[0].src, /^\/api\/media\/original\?/);
@@ -50,6 +57,19 @@ test("discovery reads current listings, original and cover art, and the viewer's
   assert.equal(calendar.occurs(events[0], calendar.today + 1), false);
   assert.equal(events[0].nextDay, calendar.today);
   assert.equal(events[0].isNew, false, "Missing publication time does not imply a new listing");
+});
+
+test("a failed early feed is handled once and subsequent map refreshes use a fresh request", async () => {
+  let attempts = 0;
+  const { liveCatalog, readEventFeed } = runInNewContext(source + "\n({ liveCatalog: window.liveCatalog, readEventFeed })", {
+    window: { document: {} }, URL, AbortController, setTimeout, clearTimeout, en,
+    fetch: () => ++attempts === 1 ? new Response(null, { status: 503 }) : Response.json({ events: [] }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  await assert.rejects(liveCatalog(), /Catalog HTTP 503/);
+  assert.equal(attempts, 1);
+  await readEventFeed();
+  assert.equal(attempts, 2);
 });
 
 test("only the temporary discovery batch is visible on the staging origin", () => {
