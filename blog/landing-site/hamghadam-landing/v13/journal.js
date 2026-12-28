@@ -1,7 +1,24 @@
-(() => {
-  "use strict";
-  const key = "hmghadam.journal.bookmarks";
-  const library = document.querySelector(".library-toggle");
+import { setupArchive } from "./journal-index.js";
+import { setupReader } from "./article.js";
+
+const key = "hmghadam.magazine.saved";
+const themeKey = "hmghadam.landing.theme";
+
+function load() {
+  try {
+    // Only migrate once so removing the last bookmark cannot restore an old list.
+    const previous = localStorage.getItem("hmghadam.journal.bookmarks");
+    const saved = localStorage.getItem(key);
+    const items = JSON.parse(saved ?? previous ?? "[]");
+    if (!Array.isArray(items)) return new Set();
+    if (saved === null && previous) localStorage.setItem(key, JSON.stringify(items));
+    return new Set(items.filter(item => typeof item === "string"));
+  } catch { return new Set(); }
+}
+
+export function setupJournal() {
+  const controller = new AbortController();
+  const { signal } = controller;
   const message = document.getElementById("notice");
   let timer;
   function note(text) {
@@ -10,109 +27,97 @@
     clearTimeout(timer);
     timer = setTimeout(() => (message.hidden = true), 2400);
   }
-  function load() {
-    try {
-      const items = JSON.parse(localStorage.getItem(key) || "[]");
-      return new Set(Array.isArray(items) ? items : []);
-    } catch {
-      return new Set();
-    }
-  }
+  signal.addEventListener("abort", () => clearTimeout(timer));
   let ids = load();
   function update() {
-    library.classList.toggle("has", ids.size > 0);
-    library.hidden = false;
-    document.querySelectorAll("[data-save-story]").forEach((b) => {
-      b.hidden = false;
-      const active = ids.has(b.dataset.saveStory);
-      b.setAttribute("aria-pressed", String(active));
-      b.title = active ? "حذف از ذخیره‌شده‌ها" : "ذخیرهٔ نوشته";
-      b.setAttribute("aria-label", (active ? "حذف از ذخیره‌شده‌ها، " : "ذخیرهٔ ") + b.dataset.storyTitle);
+    document.querySelectorAll(".library-toggle").forEach(link => {
+      link.classList.toggle("has", ids.size > 0);
+      link.hidden = false;
+    });
+    document.querySelectorAll("[data-save-story]").forEach(button => {
+      button.hidden = false;
+      const active = ids.has(button.dataset.saveStory);
+      button.setAttribute("aria-pressed", String(active));
+      button.title = active ? "حذف از ذخیره‌شده‌ها" : "ذخیرهٔ نوشته";
+      button.setAttribute("aria-label", (active ? "حذف از ذخیره‌شده‌ها، " : "ذخیرهٔ ") + button.dataset.storyTitle);
     });
     document.dispatchEvent(new Event("journalchange"));
   }
-  document.addEventListener("journalfeed", update);
-  document.addEventListener("click", (event) => {
+  document.addEventListener("journalfeed", update, { signal });
+  document.addEventListener("click", event => {
     const button = event.target.closest("[data-save-story]");
     if (!button) return;
+    ids = load();
     const slug = button.dataset.saveStory;
     const added = !ids.has(slug);
     if (added) ids.add(slug);
     else ids.delete(slug);
-    try {
-      localStorage.setItem(key, JSON.stringify(Array.from(ids)));
-    } catch {
-      if (added) ids.delete(slug);
-      else ids.add(slug);
-      note("ذخیره در این مرورگر ممکن نیست.");
-      return;
-    }
+    try { localStorage.setItem(key, JSON.stringify([...ids])); }
+    catch { note("ذخیره در این مرورگر ممکن نیست."); return; }
     update();
     note(added ? "در همین مرورگر ذخیره شد." : "از ذخیره‌شده‌ها حذف شد.");
-  });
-  window.addEventListener("storage", (e) => {
-    if (!e.key || e.key === key) {
-      ids = load();
-      update();
-    }
-  });
-  window.addEventListener("pageshow", () => {
-    ids = load();
-    update();
-  });
-  update();
-  const share = document.querySelector(".share-article");
-  if (share) {
-    share.hidden = false;
-    share.addEventListener("click", async () => {
-      const url = location.origin + location.pathname;
-      try {
-        await navigator.clipboard.writeText(url);
-        note("لینک مقاله کپی شد.");
-      } catch {
-        window.prompt("لینک مقاله رو کپی کن", url);
-      }
-    });
+  }, { signal });
+
+  const theme = document.getElementById("theme-toggle");
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  function applyTheme(mode) {
+    document.documentElement.dataset.theme = mode;
+    const dark = mode === "dark";
+    theme.setAttribute("aria-label", dark ? "تغییر به حالت روشن" : "تغییر به حالت تیره");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#111827" : "#ffffff");
   }
-  const hamburger = document.querySelector(".hamburger"),
-    menu = document.getElementById("site-menu");
+  function preference() {
+    let value;
+    try { value = localStorage.getItem(themeKey); } catch {}
+    applyTheme(["dark", "light"].includes(value) ? value : system.matches ? "dark" : "light");
+  }
+  theme.hidden = false;
+  theme.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem(themeKey, next); } catch {}
+  }, { signal });
+  system.addEventListener("change", preference, { signal });
+  window.addEventListener("storage", event => {
+    if (!event.key || event.key === key) { ids = load(); update(); }
+    if (!event.key || event.key === themeKey) preference();
+  }, { signal });
+  window.addEventListener("pageshow", () => { ids = load(); update(); preference(); }, { signal });
+  update();
+  preference();
+
+  const hamburger = document.querySelector(".hamburger");
+  const menu = document.getElementById("site-menu");
   function toggle(show) {
     menu.classList.toggle("open", show);
     hamburger.setAttribute("aria-expanded", String(show));
     hamburger.setAttribute("aria-label", show ? "بستن منو" : "باز کردن منو");
-    hamburger.querySelector("use").setAttribute("href", show ? "#i-close" : "#i-menu");
   }
-  hamburger.addEventListener("click", () => toggle(!menu.classList.contains("open")));
-  document.addEventListener("click", (e) => {
-    if (!hamburger.contains(e.target)) toggle(false);
-  });
-  document.addEventListener("focusin", (e) => {
+  hamburger.addEventListener("click", () => toggle(!menu.classList.contains("open")), { signal });
+  document.addEventListener("click", e => { if (!hamburger.contains(e.target)) toggle(false); }, { signal });
+  document.addEventListener("focusin", e => {
     if (!hamburger.contains(e.target) && !menu.contains(e.target)) toggle(false);
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && menu.classList.contains("open")) {
-      toggle(false);
-      hamburger.focus();
-    }
-  });
-  matchMedia("(max-width:1010px)").addEventListener("change", () => toggle(false));
+  }, { signal });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && menu.classList.contains("open")) { toggle(false); hamburger.focus(); }
+  }, { signal });
+  matchMedia("(max-width:1010px)").addEventListener("change", () => toggle(false), { signal });
+  document.getElementById("install-app").addEventListener("click", () => {
+    document.getElementById("install-guide").showModal();
+  }, { signal });
+
   const boxes = Array.from(document.querySelectorAll(".checklist input"));
-  const checklist = "hmghadam.journal.checks." + document.body.dataset.article;
-  function restore() {
-    let values = [];
-    try {
-      values = JSON.parse(localStorage.getItem(checklist) || "[]");
-    } catch {}
-    if (Array.isArray(values)) for (const b of boxes) b.checked = values.includes(b.value);
-  }
+  const checklist = "hmghadam.journal.checks." + document.querySelector("[data-article]")?.dataset.article;
   if (boxes.length) {
-    restore();
-    boxes.forEach((b) =>
-      b.addEventListener("change", () => {
-        try {
-          localStorage.setItem(checklist, JSON.stringify(boxes.filter((x) => x.checked).map((x) => x.value)));
-        } catch {}
-      }),
-    );
+    try {
+      const values = JSON.parse(localStorage.getItem(checklist) || "[]");
+      if (Array.isArray(values)) for (const box of boxes) box.checked = values.includes(box.value);
+    } catch {}
+    boxes.forEach(box => box.addEventListener("change", () => {
+      try { localStorage.setItem(checklist, JSON.stringify(boxes.filter(x => x.checked).map(x => x.value))); } catch {}
+    }, { signal }));
   }
-})();
+  if (document.getElementById("archive-stories")) setupArchive(signal);
+  if (document.getElementById("article-text")) setupReader(signal, note);
+  return () => controller.abort();
+}

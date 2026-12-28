@@ -23,11 +23,16 @@ function recoverPastedPhoto() {
 export function Markdown({ children, headingIds }: { children: string; headingIds?: Map<number, string> }) {
   const heading: Components["h2"] = ({ node, children }) => {
     const id = headingIds?.get(node?.position?.start.line ?? 0);
-    return <h2 id={id} tabIndex={id ? -1 : undefined}>{children}</h2>;
+    const Tag = node?.tagName === "h3" || node?.tagName === "h4" || node?.tagName === "h5" || node?.tagName === "h6" ? node.tagName : "h2";
+    return <Tag id={id} tabIndex={id ? -1 : undefined}>{children}</Tag>;
   };
   return <div className="prose"><ReactMarkdown skipHtml remarkPlugins={[recoverPastedPhoto]} urlTransform={defaultUrlTransform} components={{
     h1: heading,
     h2: heading,
+    h3: heading,
+    h4: heading,
+    h5: heading,
+    h6: heading,
     a: ({ href, children }) => <a href={href} rel={href?.startsWith("https://") ? "noopener noreferrer" : undefined}>{children}</a>,
     img: ({ src, alt }) => typeof src === "string" && localPhoto.test(src)
       ? <img src={src} alt={alt || ""} loading="lazy" decoding="async" width={1200} height={800} /> : null,

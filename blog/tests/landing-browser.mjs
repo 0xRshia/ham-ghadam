@@ -6,7 +6,8 @@ import {chromium} from 'playwright';
 
 const root = new URL('../landing-site/', import.meta.url);
 const types = {html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
-const day = 86400000, now = Date.now();
+// Keep the one-hour-ahead fixtures on the same Tehran date even during late-night runs.
+const day = 86400000, now = Date.UTC(2026, 11, 28, 9);
 const event = (i, title, category, extra = {}) => ({
   id:'event-'+String(i).padStart(4,'0'),title,category,city:'تهران',venue:i%2?'انقلاب - تهران':'تجریش - تهران',address:'',
   starts_at:now+3600000,ends_at:now+20*day,created_at:now-i*day,price:0,minimum_price:0,schedule:null,...extra,
@@ -36,6 +37,7 @@ const errors = [];
 async function open(options, path='/') {
   const context = await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',...options});
   const page = await context.newPage();
+  await page.clock.setFixedTime(now);
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('https://**',route=>route.abort());
   await page.goto(origin+path);
