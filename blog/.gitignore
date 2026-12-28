@@ -13,3 +13,4 @@ next-env.d.ts
 !.env.stage.example
 *.tsbuildinfo
 /test-results/
+/public/hamghadam-landing/

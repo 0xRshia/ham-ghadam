@@ -38,7 +38,7 @@ test("every bundled asset on the public pages exists", () => {
     for (const [, path] of html.matchAll(/(?:href|src)="(\/hamghadam-landing\/[^"?#]+)/g))
       if (path !== "/hamghadam-landing/events.json") assert.ok(existsSync(root + path.slice(1)), page + " needs " + path);
   }
-  for (const file of ["home.css", "landing.css", "journal-covers.css"])
+  for (const file of ["home.css", "landing.css", "journal-covers.css", "journal-index.css", "article.css"])
     for (const [, path] of read("hamghadam-landing/v13/" + file).matchAll(/url\(['"]?((?:assets|weekend)\/[^'")]+)/g))
       assert.ok(existsSync(root + "hamghadam-landing/v13/" + path), file + " needs " + path);
 });
@@ -51,4 +51,28 @@ test("public pages only link to sections that exist on the homepage", () => {
     if (!id.startsWith("i-")) assert.ok(ids.has(id), "Homepage links to missing #" + id);
   for (const page of pages)
     for (const [, id] of read(page).matchAll(/href="\/(?:\?[^"#]*)?#([^"]+)"/g)) assert.ok(ids.has(id), page + " links to missing #" + id);
+});
+
+
+test("magazine indexes are newest first and every static story has working anchors and recommendations", () => {
+  const archive = read("magazine/index.html");
+  const stories = [...archive.matchAll(/data-post="([^"]+)" data-category="([^"]+)" data-date="([^"]+)"/g)];
+  const dates = stories.map(story => Date.parse(story[3]));
+  assert.equal(stories.length, 5);
+  assert.deepEqual(dates, dates.toSorted((a, b) => b - a));
+  for (const [, slug, category] of stories) {
+    const url = `/magazine/${slug}/`;
+    const article = read(url.slice(1) + "index.html");
+    assert.ok(archive.includes(`href="${url}"`));
+    assert.ok(article.includes(`rel="canonical" href="https://hmghadam.app${url}"`));
+    const anchors = [...article.matchAll(/<h2 id="([^"]+)" tabindex="-1">/g)].map(match => match[1]);
+    assert.ok(anchors.length > 0);
+    assert.equal(new Set(anchors).size, anchors.length);
+    for (const id of anchors) assert.ok(article.includes(`href="#${id}"`));
+    const related = [...article.matchAll(/data-post="([^"]+)" data-category="([^"]+)"/g)];
+    assert.equal(related.length, 3);
+    assert.ok(!related.some(item => item[1] === slug));
+    if (stories.some(item => item[1] !== slug && item[2] === category))
+      assert.equal(related[0][2], category);
+  }
 });

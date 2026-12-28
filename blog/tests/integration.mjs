@@ -119,7 +119,11 @@ try {
   post = (await ok('/api/admin/posts/'+post.id,{method:'PUT',body:{post:{...post,status:'published'}}})).post;
   const magazine = await call('/api/magazine?view=home', {auth:false});
   const [entry] = (await ok('/api/magazine', {auth:false})).posts;
+  assert.equal(entry.publishedAt, post.publishedAt);
   assert.match(entry.searchTerms, /کومر/);
+  const [related] = (await ok('/api/magazine?view=related', {auth:false})).posts;
+  assert.equal(related.publishedAt, entry.publishedAt);
+  assert.ok(!("searchTerms" in related));
   assert.ok(!entry.searchTerms.includes(inlineMedia.url.split('/').pop().split('-')[0]));
   assert.ok(!('body' in entry));
   assert.match(magazine.headers.get('cache-control'), /no-store/);

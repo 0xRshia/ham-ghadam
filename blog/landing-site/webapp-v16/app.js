@@ -501,12 +501,14 @@ async function start() {
     </section>`;
   }
   function availableTopics() {
-    return topics.filter((key) => groupItems(key).length);
+    const local = groupItems("all");
+    return topics.map(key => ({ key, count: local.filter(event => inTopic(event, key)).length }))
+      .filter(topic => topic.count);
   }
   function categoryGrid() {
-    const categories = availableTopics().map(key =>
+    const categories = availableTopics().map(({ key, count }) =>
       `<a href="/?q=&amp;category=${key}">
-        <span><strong>${groupName(key)}</strong><small>دیدن در ${esc(city)}</small></span>
+        <span><strong>${groupName(key)}</strong><small>${fa(count)} رویداد</small></span>
         ${topicIcon(key, 48)}
       </a>`,
     );
@@ -746,7 +748,7 @@ async function start() {
   }
   const inCategory = () => topics.includes(group) || eventTypes.includes(group);
   function topicOptions(category) {
-    const options = availableTopics();
+    const options = availableTopics().map(topic => topic.key);
     if (category && !options.includes(category)) options.unshift(category);
     return options;
   }

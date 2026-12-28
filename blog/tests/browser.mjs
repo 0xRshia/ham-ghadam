@@ -110,8 +110,10 @@ async function verifyPublicMagazine(browser, origin, post) {
   const page = await browser.newPage({viewport:{width:390,height:844}});
   try {
     const landing = new URL('../landing-site/', import.meta.url);
-    await page.route(origin+'/magazine/', route =>
-      route.fulfill({path:fileURLToPath(new URL('magazine/index.html', landing))}));
+    await page.route(origin+'/magazine/**', route => {
+      const path = new URL(route.request().url()).pathname.slice(1);
+      return route.fulfill({path:fileURLToPath(new URL(path+'index.html', landing))});
+    });
     await page.route(origin+'/hamghadam-landing/**', route => {
       const asset = new URL(route.request().url()).pathname.slice(1);
       return route.fulfill({path:fileURLToPath(new URL(asset, landing))});
@@ -120,12 +122,52 @@ async function verifyPublicMagazine(browser, origin, post) {
     await page.goto(origin+'/magazine/');
     const {posts} = await (await response).json();
     const href = '/blog/'+encodeURIComponent(post.slug);
-    await page.locator('#archive-feature .read[href="'+posts[0].href+'"]').waitFor();
+    const cards = page.locator('#archive-stories .issue:visible');
+    await page.locator('#archive-stories .issue:first-child a[href="'+posts[0].href+'"]').waitFor();
+    assert.equal(await cards.count(), posts.length + 5);
+    await page.locator('.saved-filter').click();
+    assert.match(await page.locator('#archive-empty').innerText(), /هنوز نوشته‌ای ذخیره نکردی/);
+    await page.locator('#reset-archive').click();
+    await page.locator('[data-topic="راهنمای تجربه"]').click();
+    assert.equal(await cards.count(), 2);
+    await page.fill('#journal-query', 'كارگاه');
+    assert.equal(await cards.count(), 1);
+    assert.ok(new URL(page.url()).searchParams.has('category'));
+    await page.goBack();
+    assert.equal(await cards.count(), 2);
+    await page.locator('#theme-toggle').click();
+    await page.locator('[data-save-story="first-meetup"]').click();
+    await page.locator('a[href="/magazine/first-meetup/"]').click();
+    await page.locator('.article-actions [aria-pressed="true"]').waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    const size = () => page.locator('#article-text').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const normal = await size();
+    await page.click('[data-size="1"]');
+    assert.ok(await size() > normal);
+    await page.reload();
+    await page.locator('.text-size').waitFor();
+    assert.ok(await size() > normal);
+    assert.equal(await page.locator('#related-stories .issue').count(), 3);
+    assert.equal(await page.locator('#related-stories .issue').first().getAttribute('data-category'), 'راهنمای تجربه');
+    await page.locator('#reading-index summary').click();
+    await page.click('a[href="#arrival"]');
+    assert.equal(new URL(page.url()).hash, '#arrival');
+    assert.equal(await page.locator('#reading-index').getAttribute('open'), null);
+    await page.goto(origin+'/blog?saved=1');
+    await page.locator('.saved-filter[aria-current]').waitFor();
+    assert.equal(await cards.count(), 1);
+    assert.equal(await cards.first().getAttribute('data-post'), 'first-meetup');
+    await page.locator('.saved-filter').click();
     await page.fill('#journal-query', 'کومر');
     await page.locator('#archive-stories a[href="'+href+'"]').click();
     await page.waitForURL(origin+href);
     await page.locator('article img[alt="اجرای زنده کومر"]').waitFor();
-    console.log('PASS public magazine: latest report, Persian caption search and inline photo');
+    await page.locator('.text-size').waitFor();
+    assert.ok(await size() > normal);
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    await page.locator('[data-size="0"]').click();
+    assert.equal(await size(), normal);
+    console.log('PASS public magazine: archive, filters, history, bookmarks, reader and CMS article');
   } finally {
     await page.close();
   }

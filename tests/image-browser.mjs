@@ -289,6 +289,8 @@ try {
     assert.ok(await closeSearch.evaluate(button => [button, button.querySelector("svg")]
       .every(node => getComputedStyle(node).outlineStyle === "none")));
     const booksTopic = page.locator('.topicIndex a[href="/?q=&category=cat3"]');
+    const booksCount = await booksTopic.locator("small").innerText();
+    assert.match(booksCount, /^[۱-۹][۰-۹]* رویداد$/);
     await booksTopic.hover();
     assert.equal(await booksTopic.evaluate(link => getComputedStyle(link).outlineStyle), "none");
     assert.ok(await booksTopic.locator("img").evaluate(async img => {
@@ -297,6 +299,7 @@ try {
     }));
     await booksTopic.click();
     const filters = page.locator('.topicStrip [data-do="filters"]');
+    assert.ok((await page.locator(".matchCount").innerText()).includes(booksCount.replace("رویداد", "نتیجه")));
     await filters.click();
     const resultsDialog = page.getByRole("dialog", { name: "فیلتر نتیجه‌ها" });
     assert.ok(await resultsDialog.getByRole("radio", { name: "کتاب", exact: true }).isChecked());
